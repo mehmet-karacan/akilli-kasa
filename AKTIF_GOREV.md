@@ -4,28 +4,28 @@
 DEVAM_EDIYOR
 
 ## Hedef
-SQLite ve Alembic kalicilik altyapisini kurmak.
+Temel finans domain ve ORM modellerini kurmak.
 
 ## Kapsam
-Senkron engine/session, foreign key zorlamasi ve batch migration.
+Kaynak, hesap, isyeri, kategori ve canonical islem modelleri.
 
 ## Kapsam Disi
-Domain modeli.
+Dosya ice aktarma.
 
 ## Kabul Kriterleri
-Gecici DB'de FK, rollback ve upgrade/downgrade smoke testleri gecer.
+Decimal, constraint, kategori ve transfer dogrulama testleri gecer.
 
 ## Yapilanlar
-Mimari baslangic ve Python uygulama iskeleti hazirlandi.
+Mimari, uygulama iskeleti ve kalicilik altyapisi hazirlandi.
 
 ## Testler ve Sonuclari
-Saglik, import ve config testleri gecer.
+FK, rollback ve Alembic smoke testleri gecer.
 
 ## Bilinen Riskler / Blokerler
 Yok.
 
 ## Sonraki Gorev
-SQLite ve Alembic altyapisi.
+Temel finans domain modelleri.
 
 ## Son Commit
 Henuz yok.

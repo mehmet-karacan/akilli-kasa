@@ -6,7 +6,7 @@ Her milestone icin ortak teslim olcutu: ilgili kapsam tamamlanir, sentetik testl
 |---|---|---|---|---|---|
 | M0 | Mimari baslangic, otorite belgeleri ve ADR'ler | Uygulama kodu | Belgeler tutarli; hassas veri ignore | Yok | TAMAMLANDI |
 | M1 | FastAPI iskeleti, config, logging, pytest, Ruff | DB | Saglik/config testleri | M0 | TAMAMLANDI |
-| M2 | Senkron SQLAlchemy, SQLite, Alembic | Domain semantigi | FK, rollback, migration smoke | M1 | BEKLIYOR |
+| M2 | Senkron SQLAlchemy, SQLite, Alembic | Domain semantigi | FK, rollback, migration smoke | M1 | TAMAMLANDI |
 | M3 | Ham/canonical finans domain modeli | Import | Decimal, constraint ve servis testleri | M2 | BEKLIYOR |
 | M4 | Idempotent dosya ice aktarma | Ozel parserlar | Hash, rollback, tekrar testleri | M3 | BEKLIYOR |
 | M5 | WhatsApp ZIP parser | OCR/LLM | Sentetik format ve gizlilik testleri | M4 | BEKLIYOR |
