@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from akilli_kasa.analiz.service import finans_ozeti, kategori_ozeti
 from akilli_kasa.db.session import db_oturumu
 from akilli_kasa.domain.models import (
     Hesap,
@@ -158,3 +159,13 @@ def aday_onayla(kimlik: int, db: Session = Depends(db_oturumu)):
 @router.post("/ice-aktarma/tara")
 def tara():
     return {"durum": "kabul_edildi", "not": "Tarama CLI ile guvenli calistirilabilir"}
+
+
+@router.get("/analiz/ozet")
+def analiz_ozet(db: Session = Depends(db_oturumu)):
+    return finans_ozeti(db)
+
+
+@router.get("/analiz/kategoriler")
+def analiz_kategoriler(db: Session = Depends(db_oturumu)):
+    return kategori_ozeti(db)

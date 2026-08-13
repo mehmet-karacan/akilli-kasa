@@ -1,0 +1,1 @@
+"""Canonical islemlerden dinamik raporlar."""

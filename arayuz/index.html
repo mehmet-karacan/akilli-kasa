@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Akıllı Kasa</title>
+<style>body{font:16px system-ui;max-width:900px;margin:3rem auto;padding:0 1rem;background:#f4f1e8;color:#17332d}header{border-bottom:3px solid #d96c3b}section{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:2rem}.kart{background:white;padding:1.5rem;border-radius:.5rem;box-shadow:0 3px 12px #0001}.deger{font-size:2rem;font-weight:700}@media(max-width:600px){section{grid-template-columns:1fr}}</style></head>
+<body><header><h1>Akıllı Kasa</h1><p>Canonical işlemlerden hesaplanan yerel finans özeti</p></header><section id="ozet"><div class="kart">Yükleniyor…</div></section>
+<script>fetch('/api/v1/analiz/ozet').then(r=>r.json()).then(x=>{document.querySelector('#ozet').innerHTML=['gelir','gider','net'].map(k=>`<div class="kart"><div>${k.toLocaleUpperCase('tr')}</div><div class="deger">${Number(x[k]).toLocaleString('tr-TR',{style:'currency',currency:'TRY'})}</div></div>`).join('')}).catch(()=>document.querySelector('#ozet').textContent='API bağlantısı kurulamadı.');</script></body></html>
