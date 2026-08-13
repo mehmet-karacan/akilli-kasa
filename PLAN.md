@@ -1,0 +1,18 @@
+# Akilli Kasa Plani
+
+Her milestone icin ortak teslim olcutu: ilgili kapsam tamamlanir, sentetik testler ve kalite kontrolleri gecer, gercek veri Git'e girmez. Kapsam disi kararlar `FINAL_ARCHITECTURE.md` ile belirlenir.
+
+| Milestone | Hedef ve kapsam | Kapsam disi | Kabul ve test kriterleri | Bagimlilik | Durum |
+|---|---|---|---|---|---|
+| M0 | Mimari baslangic, otorite belgeleri ve ADR'ler | Uygulama kodu | Belgeler tutarli; hassas veri ignore | Yok | TAMAMLANDI |
+| M1 | FastAPI iskeleti, config, logging, pytest, Ruff | DB | Saglik/config testleri | M0 | BEKLIYOR |
+| M2 | Senkron SQLAlchemy, SQLite, Alembic | Domain semantigi | FK, rollback, migration smoke | M1 | BEKLIYOR |
+| M3 | Ham/canonical finans domain modeli | Import | Decimal, constraint ve servis testleri | M2 | BEKLIYOR |
+| M4 | Idempotent dosya ice aktarma | Ozel parserlar | Hash, rollback, tekrar testleri | M3 | BEKLIYOR |
+| M5 | WhatsApp ZIP parser | OCR/LLM | Sentetik format ve gizlilik testleri | M4 | BEKLIYOR |
+| M6 | Normalizasyon, alias ve kurallar | Harici rule engine | Oncelik, catışma, audit testleri | M3 | BEKLIYOR |
+| M7 | Deterministik mutabakat | ML/otomatik merge | Aday, skor, red testleri | M5,M6 | BEKLIYOR |
+| M8 | Surumlu REST API | Auth | CRUD, validation ve izolasyon testleri | M7 | BEKLIYOR |
+| M9 | Analiz API ve mevcut arayuz entegrasyonu | Yeni JS framework | Rapor/API/UI smoke testleri | M8 | BEKLIYOR |
+| M10 | Planlama modulu | Tam butce motoru | Domain ve API testleri | M9 | BEKLIYOR |
+| M11 | Guvenli yayinlama hazirligi | Public SaaS | Secret/veri/yayin kontrolleri | M10 | BEKLIYOR |
