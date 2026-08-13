@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from akilli_kasa.api.routes import router as api_router
 from akilli_kasa.api.saglik import router as saglik_router
@@ -14,6 +17,9 @@ def uygulama_olustur() -> FastAPI:
     uygulama = FastAPI(title=ayarlar.uygulama_adi, version=ayarlar.surum)
     uygulama.include_router(saglik_router, prefix="/api/v1")
     uygulama.include_router(api_router, prefix="/api/v1")
+    arayuz = Path("arayuz")
+    if arayuz.exists():
+        uygulama.mount("/", StaticFiles(directory=arayuz, html=True), name="arayuz")
     return uygulama
 
 

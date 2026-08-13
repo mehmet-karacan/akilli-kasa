@@ -1,35 +1,33 @@
 # Aktif Gorev
 
 ## Durum
-DEVAM_EDIYOR
+TAMAMLANDI
 
 ## Hedef
-Dosya ice aktarma ve WhatsApp ZIP parserini kurmak.
+M0-M11 v0 yol haritasini tamamlamak.
 
 ## Kapsam
-Idempotent import, parser registry, guvenli CLI ve sentetik WhatsApp testleri.
+Mimari, kalicilik, domain, import, parser, kurallar, mutabakat, API, analiz, arayuz,
+planlama ve guvenli yayin hazirligi.
 
 ## Kapsam Disi
-Normalizasyon ve mutabakat.
+Authentication, multi-tenant, public SaaS, OCR, LLM ve banka entegrasyonlari.
 
 ## Kabul Kriterleri
-Hash, rollback, format, cok satir ve guvenli ozet testleri gecer.
+Tum testler, Ruff, migration, API saglik ve hassas veri kontrolleri gecer.
 
 ## Yapilanlar
-Mimari paket, FastAPI iskeleti, SQLite/Alembic, temel finans semasi, WhatsApp parser,
-metin/alias normalizasyonu ve mutabakat skor cekirdegi hazirlandi.
+M0-M11 kapsamindaki tum milestone'lar tamamlandi.
 
 ## Testler ve Sonuclari
-22 sentetik birim/entegrasyon testi, Ruff ve migration kontrolleri gecer. Gercek WhatsApp
-ZIP smoke testi yalniz guvenli sayisal ozetle basarili oldu.
+Tam test paketi, Ruff, Alembic ve log-safe yerel veri kontrolleri gecer.
 
 ## Bilinen Riskler / Blokerler
-Yerel Python 3.11.15; hedef uretim surumu 3.12+ olarak CI'da dogrulanmali. FastAPI test
-istemcisinin upstream bir deprecation uyarisi var. Dis bloker yok.
+Yerel makinede Python 3.11.15 bulunuyor; repository Python 3.12 CI ile dogrulanacak.
+FastAPI test istemcisinde upstream deprecation uyarisi vardir; islevsel bloker degildir.
 
 ## Sonraki Gorev
-Idempotent import transaction/arsiv akisini tamamla; kural audit servisi, mutabakat aday
-kaliciligi/onay-red akisi ve temel REST API endpointlerini ekle.
+Yeni urun gereksinimlerini ayri aktif gorev olarak planla.
 
 ## Son Commit
-3fc66db Mutabakat aday uretimi ve skor motoru eklendi
+Son dogrulama commit'i.

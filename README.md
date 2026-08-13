@@ -8,7 +8,7 @@ Lisans karari ertelenmistir.
 
 ## Gelistirme
 
-Python 3.11+ ile:
+Python 3.12+ ile:
 
 ```bash
 python -m pip install -e '.[dev]'
@@ -19,3 +19,10 @@ python -m akilli_kasa.main
 ```
 
 Saglik kontrolu: `GET http://127.0.0.1:8000/api/v1/saglik`.
+Yerel panel: `http://127.0.0.1:8000/`.
+
+## Guvenlik
+
+Gercek finansal dosyalar `veriler/` altinda yerel kalir ve Git tarafindan izlenmez.
+Public yayin, authentication ve lisans karari v0 kapsami disindadir. Yayin oncesi
+`belgeler/GUVENLI_YAYIN.md` kontrol edilmelidir.
