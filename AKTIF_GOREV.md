@@ -1,7 +1,7 @@
 # Aktif Gorev
 
 ## Durum
-DEVAM_EDIYOR
+TAMAMLANDI
 
 ## Hedef
 M12-M14 cok formatli belge analizi ve islem onay akisini tamamlamak.
@@ -16,10 +16,10 @@ Authentication, multi-tenant, public SaaS, LLM ve banka entegrasyonlari.
 Cok formatli sentetik testler ve import-onay-analiz uctan uca akisi gecer.
 
 ## Yapilanlar
-M0-M12 tamamlandi; yerel Tesseract OCR ve belge parserlari eklendi.
+M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 
 ## Testler ve Sonuclari
-32 sentetik test ve Ruff kontrolleri gecer.
+Python 3.12 ile 34 test, Ruff, migration ve import-onay-analiz akisi gecer.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -28,7 +28,7 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Finansal aday onayi ve panel inceleme akisini tamamla.
+Yeni urun gereksinimlerini ayri aktif gorev olarak planla.
 
 ## Son Commit
-d4e0f60 Guvenli yayinlama hazirligi tamamlandi
+Son M14 commit'i.

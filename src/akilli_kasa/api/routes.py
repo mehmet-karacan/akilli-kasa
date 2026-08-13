@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from akilli_kasa.analiz.service import finans_ozeti, kategori_ozeti
+from akilli_kasa.config import ayarlari_al
 from akilli_kasa.db.session import db_oturumu
 from akilli_kasa.domain.canonical import kaynaktan_islem_olustur
 from akilli_kasa.domain.models import (
@@ -20,6 +21,7 @@ from akilli_kasa.domain.models import (
     MutabakatAdayi,
     PlanKalemi,
 )
+from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
 from akilli_kasa.mutabakat.service import MutabakatServisi
 from akilli_kasa.planlama.service import plan_durumu
 
@@ -215,8 +217,8 @@ def aday_onayla(kimlik: int, db: Session = Depends(db_oturumu)):
 
 
 @router.post("/ice-aktarma/tara")
-def tara():
-    return {"durum": "kabul_edildi", "not": "Tarama CLI ile guvenli calistirilabilir"}
+def tara(db: Session = Depends(db_oturumu)):
+    return IceAktarmaServisi(db).dizin_tara(ayarlari_al().gelenler_dizini)
 
 
 @router.get("/analiz/ozet")
