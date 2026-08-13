@@ -4,28 +4,28 @@
 DEVAM_EDIYOR
 
 ## Hedef
-Temel finans domain ve ORM modellerini kurmak.
+Dosya ice aktarma ve WhatsApp ZIP parserini kurmak.
 
 ## Kapsam
-Kaynak, hesap, isyeri, kategori ve canonical islem modelleri.
+Idempotent import, parser registry, guvenli CLI ve sentetik WhatsApp testleri.
 
 ## Kapsam Disi
-Dosya ice aktarma.
+Normalizasyon ve mutabakat.
 
 ## Kabul Kriterleri
-Decimal, constraint, kategori ve transfer dogrulama testleri gecer.
+Hash, rollback, format, cok satir ve guvenli ozet testleri gecer.
 
 ## Yapilanlar
-Mimari, uygulama iskeleti ve kalicilik altyapisi hazirlandi.
+Temel finans semasi ve domain dogrulamalari hazirlandi.
 
 ## Testler ve Sonuclari
-FK, rollback ve Alembic smoke testleri gecer.
+Decimal, unique hash, kategori dongusu ve transfer testleri gecer.
 
 ## Bilinen Riskler / Blokerler
 Yok.
 
 ## Sonraki Gorev
-Temel finans domain modelleri.
+Dosya ice aktarma ve WhatsApp parser.
 
 ## Son Commit
 Henuz yok.
