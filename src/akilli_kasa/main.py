@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from akilli_kasa.api.routes import router as api_router
 from akilli_kasa.api.saglik import router as saglik_router
 from akilli_kasa.config import ayarlari_al
 from akilli_kasa.logging_config import logging_ayarla
@@ -12,6 +13,7 @@ def uygulama_olustur() -> FastAPI:
     logging_ayarla(ayarlar.log_seviyesi)
     uygulama = FastAPI(title=ayarlar.uygulama_adi, version=ayarlar.surum)
     uygulama.include_router(saglik_router, prefix="/api/v1")
+    uygulama.include_router(api_router, prefix="/api/v1")
     return uygulama
 
 

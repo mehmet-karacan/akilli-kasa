@@ -1,0 +1,160 @@
+from datetime import datetime
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from akilli_kasa.db.session import db_oturumu
+from akilli_kasa.domain.models import (
+    Hesap,
+    Islem,
+    Isyeri,
+    Kategori,
+    KaynakDosya,
+    KaynakKayit,
+    MutabakatAdayi,
+)
+from akilli_kasa.mutabakat.service import MutabakatServisi
+
+router = APIRouter()
+
+
+class HesapGirdi(BaseModel):
+    ad: str
+    tur: str
+    para_birimi: str = Field(default="TRY", min_length=3, max_length=3)
+
+
+class AdGirdi(BaseModel):
+    ad: str
+    tur: str = "GIDER"
+
+
+class IslemGirdi(BaseModel):
+    tur: str
+    islem_zamani: datetime
+    tutar: Decimal = Field(gt=0)
+    para_birimi: str = "TRY"
+    aciklama: str
+    kaynak_hesap_id: int | None = None
+    hedef_hesap_id: int | None = None
+
+
+def _sayfa(session: Session, model, limit: int, offset: int):
+    return list(session.scalars(select(model).limit(limit).offset(offset)))
+
+
+def _json(x, ham: bool = False) -> dict:
+    d = {c.name: getattr(x, c.name) for c in x.__table__.columns}
+    if not ham:
+        d.pop("ham_metin", None)
+        d.pop("ham_veri", None)
+    return d
+
+
+@router.get("/kaynak-dosyalari")
+def kaynak_dosyalari(
+    limit: int = Query(50, le=200), offset: int = 0, db: Session = Depends(db_oturumu)
+):
+    return [_json(x) for x in _sayfa(db, KaynakDosya, limit, offset)]
+
+
+@router.get("/kaynak-dosyalari/{kimlik}")
+def kaynak_dosyasi(kimlik: int, db: Session = Depends(db_oturumu)):
+    x = db.get(KaynakDosya, kimlik)
+    if not x:
+        raise HTTPException(404, "Kaynak dosya bulunamadi")
+    return _json(x)
+
+
+@router.get("/kaynak-kayitlari")
+def kaynak_kayitlari(
+    ham: bool = False,
+    limit: int = Query(50, le=200),
+    offset: int = 0,
+    db: Session = Depends(db_oturumu),
+):
+    return [_json(x, ham) for x in _sayfa(db, KaynakKayit, limit, offset)]
+
+
+@router.get("/islemler")
+def islemler(limit: int = Query(50, le=200), offset: int = 0, db: Session = Depends(db_oturumu)):
+    return [_json(x) for x in _sayfa(db, Islem, limit, offset)]
+
+
+@router.post("/islemler", status_code=201)
+def islem_ekle(g: IslemGirdi, db: Session = Depends(db_oturumu)):
+    x = Islem(**g.model_dump())
+    db.add(x)
+    db.flush()
+    return _json(x)
+
+
+@router.get("/hesaplar")
+def hesaplar(db: Session = Depends(db_oturumu)):
+    return [_json(x) for x in _sayfa(db, Hesap, 200, 0)]
+
+
+@router.post("/hesaplar", status_code=201)
+def hesap_ekle(g: HesapGirdi, db: Session = Depends(db_oturumu)):
+    x = Hesap(**g.model_dump())
+    db.add(x)
+    db.flush()
+    return _json(x)
+
+
+@router.get("/kategoriler")
+def kategoriler(db: Session = Depends(db_oturumu)):
+    return [_json(x) for x in _sayfa(db, Kategori, 200, 0)]
+
+
+@router.post("/kategoriler", status_code=201)
+def kategori_ekle(g: AdGirdi, db: Session = Depends(db_oturumu)):
+    x = Kategori(**g.model_dump())
+    db.add(x)
+    db.flush()
+    return _json(x)
+
+
+@router.get("/isyerleri")
+def isyerleri(db: Session = Depends(db_oturumu)):
+    return [_json(x) for x in _sayfa(db, Isyeri, 200, 0)]
+
+
+@router.post("/isyerleri", status_code=201)
+def isyeri_ekle(g: AdGirdi, db: Session = Depends(db_oturumu)):
+    from akilli_kasa.normalizasyon import metin_normalize
+
+    x = Isyeri(ad=g.ad, normalize_ad=metin_normalize(g.ad))
+    db.add(x)
+    db.flush()
+    return _json(x)
+
+
+@router.get("/mutabakat-adaylari")
+def adaylar(db: Session = Depends(db_oturumu)):
+    return [_json(x) for x in _sayfa(db, MutabakatAdayi, 200, 0)]
+
+
+@router.post("/mutabakat-adaylari/{kimlik}/reddet")
+def aday_reddet(kimlik: int, db: Session = Depends(db_oturumu)):
+    x = db.get(MutabakatAdayi, kimlik)
+    if not x:
+        raise HTTPException(404, "Aday bulunamadi")
+    MutabakatServisi(db).reddet(x)
+    return {"durum": "REDDEDILDI"}
+
+
+@router.post("/mutabakat-adaylari/{kimlik}/onayla")
+def aday_onayla(kimlik: int, db: Session = Depends(db_oturumu)):
+    x = db.get(MutabakatAdayi, kimlik)
+    if not x:
+        raise HTTPException(404, "Aday bulunamadi")
+    return _json(MutabakatServisi(db).onayla(x))
+
+
+@router.post("/ice-aktarma/tara")
+def tara():
+    return {"durum": "kabul_edildi", "not": "Tarama CLI ile guvenli calistirilabilir"}
