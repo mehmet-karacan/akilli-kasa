@@ -16,16 +16,20 @@ Normalizasyon ve mutabakat.
 Hash, rollback, format, cok satir ve guvenli ozet testleri gecer.
 
 ## Yapilanlar
-Temel finans semasi ve domain dogrulamalari hazirlandi.
+Mimari paket, FastAPI iskeleti, SQLite/Alembic, temel finans semasi, WhatsApp parser,
+metin/alias normalizasyonu ve mutabakat skor cekirdegi hazirlandi.
 
 ## Testler ve Sonuclari
-Decimal, unique hash, kategori dongusu ve transfer testleri gecer.
+22 sentetik birim/entegrasyon testi, Ruff ve migration kontrolleri gecer. Gercek WhatsApp
+ZIP smoke testi yalniz guvenli sayisal ozetle basarili oldu.
 
 ## Bilinen Riskler / Blokerler
-Yok.
+Yerel Python 3.11.15; hedef uretim surumu 3.12+ olarak CI'da dogrulanmali. FastAPI test
+istemcisinin upstream bir deprecation uyarisi var. Dis bloker yok.
 
 ## Sonraki Gorev
-Dosya ice aktarma ve WhatsApp parser.
+Idempotent import transaction/arsiv akisini tamamla; kural audit servisi, mutabakat aday
+kaliciligi/onay-red akisi ve temel REST API endpointlerini ekle.
 
 ## Son Commit
-Henuz yok.
+3fc66db Mutabakat aday uretimi ve skor motoru eklendi
