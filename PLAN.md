@@ -17,5 +17,5 @@ Her milestone icin ortak teslim olcutu: ilgili kapsam tamamlanir, sentetik testl
 | M10 | Planlama modulu | Tam butce motoru | Domain ve API testleri | M9 | TAMAMLANDI |
 | M11 | Guvenli yayinlama hazirligi | Public SaaS | Secret/veri/yayin kontrolleri | M10 | TAMAMLANDI |
 | M12 | TXT, Markdown, PDF, DOCX ve gorsel OCR ice aktarimi | Eski DOC/OCR disi medya | Sentetik format ve OCR testleri | M4 | TAMAMLANDI |
-| M13 | Finansal aday inceleme ve canonical onay akisi | Guvensiz otomatik donusum | API/domain onay testleri | M12 | DEVAM_EDIYOR |
-| M14 | Panel inceleme arayuzu ve uctan uca dogrulama | Yeni JS framework | Import-onay-analiz smoke testi | M13 | BEKLIYOR |
+| M13 | Finansal aday inceleme ve canonical onay akisi | Guvensiz otomatik donusum | API/domain onay testleri | M12 | TAMAMLANDI |
+| M14 | Panel inceleme arayuzu ve uctan uca dogrulama | Yeni JS framework | Import-onay-analiz smoke testi | M13 | DEVAM_EDIYOR |

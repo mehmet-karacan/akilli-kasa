@@ -8,9 +8,11 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.analiz.service import finans_ozeti, kategori_ozeti
 from akilli_kasa.db.session import db_oturumu
+from akilli_kasa.domain.canonical import kaynaktan_islem_olustur
 from akilli_kasa.domain.models import (
     Hesap,
     Islem,
+    IslemKaynagi,
     Isyeri,
     Kategori,
     KaynakDosya,
@@ -53,6 +55,16 @@ class PlanGirdi(BaseModel):
     kategori_id: int | None = None
 
 
+class KaynakOnayGirdi(BaseModel):
+    tur: str
+    islem_zamani: datetime
+    tutar: Decimal | None = Field(default=None, gt=0)
+    kaynak_hesap_id: int | None = None
+    hedef_hesap_id: int | None = None
+    kategori_id: int | None = None
+    isyeri_id: int | None = None
+
+
 def _sayfa(session: Session, model, limit: int, offset: int):
     return list(session.scalars(select(model).limit(limit).offset(offset)))
 
@@ -88,6 +100,42 @@ def kaynak_kayitlari(
     db: Session = Depends(db_oturumu),
 ):
     return [_json(x, ham) for x in _sayfa(db, KaynakKayit, limit, offset)]
+
+
+@router.get("/finansal-adaylar")
+def finansal_adaylar(
+    limit: int = Query(100, le=500), offset: int = 0, db: Session = Depends(db_oturumu)
+):
+    bagli = select(IslemKaynagi.kaynak_kayit_id)
+    sorgu = (
+        select(KaynakKayit)
+        .where(KaynakKayit.tutar.is_not(None), KaynakKayit.id.not_in(bagli))
+        .limit(limit)
+        .offset(offset)
+    )
+    return [
+        {
+            "id": x.id,
+            "kaynak_dosya_id": x.kaynak_dosya_id,
+            "islem_zamani": x.islem_zamani,
+            "tutar": x.tutar,
+            "para_birimi": x.para_birimi,
+            "aciklama": x.aciklama,
+            "kayit_turu": x.kayit_turu,
+        }
+        for x in db.scalars(sorgu)
+    ]
+
+
+@router.post("/finansal-adaylar/{kimlik}/onayla", status_code=201)
+def finansal_aday_onayla(kimlik: int, g: KaynakOnayGirdi, db: Session = Depends(db_oturumu)):
+    kaynak = db.get(KaynakKayit, kimlik)
+    if not kaynak:
+        raise HTTPException(404, "Kaynak kayit bulunamadi")
+    try:
+        return _json(kaynaktan_islem_olustur(db, kaynak, **g.model_dump()))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.get("/islemler")
