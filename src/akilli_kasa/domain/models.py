@@ -176,3 +176,16 @@ class MutabakatAdayi(Base):
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
     karar_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     karar_notu: Mapped[str | None] = mapped_column(String(500))
+
+
+class PlanKalemi(Base):
+    __tablename__ = "plan_kalemi"
+    __table_args__ = (UniqueConstraint("donem", "kategori_id", "ad"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ad: Mapped[str] = mapped_column(String(150))
+    donem: Mapped[str] = mapped_column(String(7), index=True)
+    hedef_tutar: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
+    kategori_id: Mapped[int | None] = mapped_column(ForeignKey("kategori.id"))
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)

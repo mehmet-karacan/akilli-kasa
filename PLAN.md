@@ -14,5 +14,5 @@ Her milestone icin ortak teslim olcutu: ilgili kapsam tamamlanir, sentetik testl
 | M7 | Deterministik mutabakat | ML/otomatik merge | Aday, skor, red testleri | M5,M6 | TAMAMLANDI |
 | M8 | Surumlu REST API | Auth | CRUD, validation ve izolasyon testleri | M7 | TAMAMLANDI |
 | M9 | Analiz API ve mevcut arayuz entegrasyonu | Yeni JS framework | Rapor/API/UI smoke testleri | M8 | TAMAMLANDI |
-| M10 | Planlama modulu | Tam butce motoru | Domain ve API testleri | M9 | BEKLIYOR |
+| M10 | Planlama modulu | Tam butce motoru | Domain ve API testleri | M9 | TAMAMLANDI |
 | M11 | Guvenli yayinlama hazirligi | Public SaaS | Secret/veri/yayin kontrolleri | M10 | BEKLIYOR |

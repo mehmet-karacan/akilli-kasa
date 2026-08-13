@@ -16,8 +16,10 @@ from akilli_kasa.domain.models import (
     KaynakDosya,
     KaynakKayit,
     MutabakatAdayi,
+    PlanKalemi,
 )
 from akilli_kasa.mutabakat.service import MutabakatServisi
+from akilli_kasa.planlama.service import plan_durumu
 
 router = APIRouter()
 
@@ -41,6 +43,14 @@ class IslemGirdi(BaseModel):
     aciklama: str
     kaynak_hesap_id: int | None = None
     hedef_hesap_id: int | None = None
+
+
+class PlanGirdi(BaseModel):
+    ad: str
+    donem: str = Field(pattern=r"^\d{4}-\d{2}$")
+    hedef_tutar: Decimal = Field(gt=0)
+    para_birimi: str = "TRY"
+    kategori_id: int | None = None
 
 
 def _sayfa(session: Session, model, limit: int, offset: int):
@@ -169,3 +179,16 @@ def analiz_ozet(db: Session = Depends(db_oturumu)):
 @router.get("/analiz/kategoriler")
 def analiz_kategoriler(db: Session = Depends(db_oturumu)):
     return kategori_ozeti(db)
+
+
+@router.get("/planlar")
+def planlar(donem: str, db: Session = Depends(db_oturumu)):
+    return plan_durumu(db, donem)
+
+
+@router.post("/planlar", status_code=201)
+def plan_ekle(g: PlanGirdi, db: Session = Depends(db_oturumu)):
+    x = PlanKalemi(**g.model_dump())
+    db.add(x)
+    db.flush()
+    return _json(x)
