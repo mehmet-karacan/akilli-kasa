@@ -16,6 +16,7 @@ Arayuz REST API tuketir. Kimlik dogrulama, roller ve multi-tenant simdilik yoktu
 - Tam double-entry muhasebe ertelendi.
 - Harici rule-engine ertelendi.
 - Async SQLAlchemy reddedildi.
-- OCR ve LLM parser ertelendi.
+- LLM parser ertelendi. Kullanici talebiyle yerel Tesseract OCR; gorseller ve metinsiz
+  PDF'ler icin denetlenebilir metin cikarimi amaciyla kabul edildi.
 - Authentication ve multi-tenant ertelendi.
 - Mikroservis, event sourcing, CQRS, mesaj kuyrugu, dagitik cache ve Kubernetes kapsam disidir.

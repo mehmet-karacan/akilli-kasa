@@ -1,11 +1,18 @@
 from pathlib import Path
 
+from akilli_kasa.ice_aktarma.belgeler import GorselParser, MetinParser, PdfParser, WordParser
 from akilli_kasa.ice_aktarma.whatsapp import WhatsAppZipParser
 
 
 class ParserRegistry:
     def __init__(self) -> None:
-        self.parserlar = [WhatsAppZipParser()]
+        self.parserlar = [
+            WhatsAppZipParser(),
+            MetinParser(),
+            PdfParser(),
+            WordParser(),
+            GorselParser(),
+        ]
 
     def sec(self, yol: Path):
         for parser in self.parserlar:

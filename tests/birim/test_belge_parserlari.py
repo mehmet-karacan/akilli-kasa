@@ -1,0 +1,46 @@
+from unittest.mock import patch
+
+from docx import Document
+from PIL import Image
+from reportlab.pdfgen.canvas import Canvas
+
+from akilli_kasa.ice_aktarma.belgeler import GorselParser, MetinParser, PdfParser, WordParser
+from akilli_kasa.ice_aktarma.registry import ParserRegistry
+
+
+def test_metin_parser(tmp_path) -> None:
+    yol = tmp_path / "ornek.txt"
+    yol.write_text("Ornek gider 125,50 TL", encoding="utf-8")
+    sonuc = MetinParser().parse(yol)
+    assert sonuc.kayitlar[0].ham_veri["tutar_adaylari"]
+    assert ParserRegistry().sec(yol).ad == "metin"
+
+
+def test_word_paragraf_ve_tablo(tmp_path) -> None:
+    yol = tmp_path / "ornek.docx"
+    belge = Document()
+    belge.add_paragraph("Ornek 42 TL")
+    tablo = belge.add_table(rows=1, cols=2)
+    tablo.cell(0, 0).text = "Kalem"
+    tablo.cell(0, 1).text = "80 TL"
+    belge.save(yol)
+    assert len(WordParser().parse(yol).kayitlar) == 2
+
+
+def test_metinli_pdf(tmp_path) -> None:
+    yol = tmp_path / "ornek.pdf"
+    c = Canvas(str(yol))
+    c.drawString(72, 720, "Ornek belge 75 TL")
+    c.save()
+    sonuc = PdfParser().parse(yol)
+    assert sonuc.kayitlar and sonuc.kayitlar[0].ham_veri["ocr"] is False
+
+
+def test_gorsel_ocr_sonucu(tmp_path) -> None:
+    yol = tmp_path / "ornek.png"
+    Image.new("RGB", (100, 50), "white").save(yol)
+    with patch(
+        "akilli_kasa.ice_aktarma.belgeler.pytesseract.image_to_string", return_value="Ornek 90 TL"
+    ):
+        sonuc = GorselParser().parse(yol)
+    assert sonuc.kayitlar[0].ham_veri["ocr"] is True
