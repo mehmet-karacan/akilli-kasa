@@ -4,28 +4,28 @@
 DEVAM_EDIYOR
 
 ## Hedef
-Python uygulama iskeleti ve kalite araclarini kurmak.
+SQLite ve Alembic kalicilik altyapisini kurmak.
 
 ## Kapsam
-FastAPI, ayarlar, saglik endpoint'i, logging, pytest ve Ruff.
+Senkron engine/session, foreign key zorlamasi ve batch migration.
 
 ## Kapsam Disi
-Kalicilik ve domain modeli.
+Domain modeli.
 
 ## Kabul Kriterleri
-Uygulama import edilir; saglik ve varsayilan ayar testleri gecer.
+Gecici DB'de FK, rollback ve upgrade/downgrade smoke testleri gecer.
 
 ## Yapilanlar
-Mimari baslangic paketi hazirlandi.
+Mimari baslangic ve Python uygulama iskeleti hazirlandi.
 
 ## Testler ve Sonuclari
-Dokuman ve ignore kontrolleri tamamlandi.
+Saglik, import ve config testleri gecer.
 
 ## Bilinen Riskler / Blokerler
 Yok.
 
 ## Sonraki Gorev
-Python uygulama iskeleti.
+SQLite ve Alembic altyapisi.
 
 ## Son Commit
 Henuz yok.

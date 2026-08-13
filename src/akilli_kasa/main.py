@@ -1,0 +1,24 @@
+from fastapi import FastAPI
+
+from akilli_kasa.api.saglik import router as saglik_router
+from akilli_kasa.config import ayarlari_al
+from akilli_kasa.logging_config import logging_ayarla
+
+
+def uygulama_olustur() -> FastAPI:
+    """Bagimliliklari bir araya getirip FastAPI uygulamasini olustur."""
+
+    ayarlar = ayarlari_al()
+    logging_ayarla(ayarlar.log_seviyesi)
+    uygulama = FastAPI(title=ayarlar.uygulama_adi, version=ayarlar.surum)
+    uygulama.include_router(saglik_router, prefix="/api/v1")
+    return uygulama
+
+
+app = uygulama_olustur()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("akilli_kasa.main:app", host="127.0.0.1", port=8000)

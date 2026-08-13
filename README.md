@@ -5,3 +5,17 @@ Local-first, moduler monolit bir kisisel finans uygulamasi. Ham kaynaklari kaybe
 Mimari otorite `belgeler/FINAL_ARCHITECTURE.md`, aktif calisma `AKTIF_GOREV.md`, yol haritasi `PLAN.md` dosyasidir. Gercek finansal veriler ve yerel veritabani Git'e alinmaz.
 
 Lisans karari ertelenmistir.
+
+## Gelistirme
+
+Python 3.11+ ile:
+
+```bash
+python -m pip install -e '.[dev]'
+pytest
+ruff check .
+ruff format --check .
+python -m akilli_kasa.main
+```
+
+Saglik kontrolu: `GET http://127.0.0.1:8000/api/v1/saglik`.
