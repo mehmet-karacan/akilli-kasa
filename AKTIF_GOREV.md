@@ -20,14 +20,16 @@ Tum testler, Ruff, migration, API saglik ve hassas veri kontrolleri gecer.
 M0-M11 kapsamindaki tum milestone'lar tamamlandi.
 
 ## Testler ve Sonuclari
-Tam test paketi, Ruff, Alembic ve log-safe yerel veri kontrolleri gecer.
+Python 3.12.14 ile 28 test, Ruff format/lint, Alembic upgrade, HTTP saglik/panel smoke
+testi ve log-safe yerel veri kontrolleri gecer.
 
 ## Bilinen Riskler / Blokerler
-Yerel makinede Python 3.11.15 bulunuyor; repository Python 3.12 CI ile dogrulanacak.
-FastAPI test istemcisinde upstream deprecation uyarisi vardir; islevsel bloker degildir.
+GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
+durdu. Ayni zincir Python 3.12.14 ile yerelde gecti. FastAPI test istemcisinde upstream
+deprecation uyarisi vardir; islevsel bloker degildir.
 
 ## Sonraki Gorev
 Yeni urun gereksinimlerini ayri aktif gorev olarak planla.
 
 ## Son Commit
-Son dogrulama commit'i.
+d4e0f60 Guvenli yayinlama hazirligi tamamlandi
