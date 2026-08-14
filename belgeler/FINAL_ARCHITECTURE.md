@@ -39,9 +39,10 @@ SQLite baglantilarinda foreign key zorlanir; migration'lar batch uyumludur. Veri
 Kurallar JSON kosul/eylem, oncelik, aktiflik, stop-processing ve audit ile deterministik calisir; `eval()` kullanilmaz. Mutabakat once tarih/tutar/kaynakla aday daraltir, sonra aciklanabilir agirlikli RapidFuzz skoru verir. Varsayilan politika otomatik merge yerine kullanici onayidir.
 
 Arayuz REST API tuketir. Kimlik dogrulama, roller ve multi-tenant simdilik yoktur. Config ve secret ayridir.
-Ana arayuz ortak yil baglamini kullanan `Genel Bakis`, `Hareketler`, `Borclar`,
-`Hesaplar ve Kartlar` ve `Bordrolar` sekmelerine sahiptir. Genel Bakis varsayilan
-acilir. Kategoriler icin ayri ekran uretilmez; kategori listesi ve halka grafik modali
+Ana arayuz ortak yil baglamini kullanan `Genel Bakis`, `Hareketler`,
+`Finansal Urunler` ve `Bordrolar` sekmelerine sahiptir. Borclar ayri ve baglamsiz bir
+sekme degildir; banka -> hesap/kart/kredi hiyerarsisindeki ilgili kaynaga baglidir.
+Genel Bakis varsayilan acilir. Kategoriler icin ayri ekran uretilmez; kategori listesi ve halka grafik modali
 secili tur/kategori baglamiyla ortak `Hareketler` ekranini acar. Detay ekranlari filtre,
 ozet ve detay sirasini korur; kategori halka grafigi secimi sayfa baglamini kaybetmeden
 modal acar.
@@ -89,6 +90,10 @@ bakiye anlik goruntusunu, `YanHakHareketi` ise yukleme ve kullanimlari ayri tuta
 Yukleme gelir toplamına, kullanim gider toplamına girmez. Tarih, tutar ve isyeriyle
 guclu eslesen eski kisisel gider `raporlama_disi` yapilir ve yan hak hareketine baglanir;
 belirsiz eslesme otomatik kapatilmaz. Eksik donemler tahmin edilmez.
+Bordro detayi kazanc, matrah, yasal kesinti, ek kesinti ve birden cok yan hak kalemini
+kaynak PDF'den yapilandirir. Yol, internet, yemek karti ve saglik vakfi gibi yan haklar
+bordro baglaminda gorunur; gelir ve gider toplamlarina eklenmez. Metropol gibi yan hak
+cuzdanlari da ayni ekranda, canonical finans toplamindan ayrilmis olarak sunulur.
 
 ## Ertelenen veya reddedilenler
 

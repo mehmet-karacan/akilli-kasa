@@ -44,10 +44,12 @@ class BordroServisi:
 
     def bordro_aktar(self, yol: Path) -> tuple[Bordro, bool]:
         sha = _sha256(yol)
+        metin = "\n".join(s.extract_text() or "" for s in PdfReader(yol).pages)
         mevcut = self.session.scalar(select(Bordro).where(Bordro.kaynak_sha256 == sha))
         if mevcut:
+            mevcut.kalemler = self._kalemler(metin)
+            self.session.commit()
             return mevcut, False
-        metin = "\n".join(s.extract_text() or "" for s in PdfReader(yol).pages)
         donem = re.search(r"\b(\d{2})\s*/\s*(20\d{2})\b", metin)
         if not donem or "ÜCRET BORDROSU" not in metin.upper():
             raise ValueError("Bordro donemi veya basligi bulunamadi")
@@ -64,10 +66,7 @@ class BordroServisi:
             yasal_kesintiler=yasal,
             ek_kesintiler=ek,
             toplam_odenen=toplam,
-            kalemler={
-                "ozel_odul_net": str(self._opsiyonel_alan(metin, r"Özel Ödül Ödemesi Net")),
-                "yemek_yardimi_net": str(self._opsiyonel_alan(metin, r"Yemek Yardımı Kart Net")),
-            },
+            kalemler=self._kalemler(metin),
             kaynak_sha256=sha,
         )
         ayni_donem = self.session.scalar(select(Bordro).where(Bordro.donem == bordro.donem))
@@ -113,3 +112,47 @@ class BordroServisi:
     def _opsiyonel_alan(metin: str, etiket: str) -> Decimal:
         eslesme = re.search(rf"{etiket}\s+({PARA})", metin, re.IGNORECASE)
         return _para(eslesme[1]) if eslesme else Decimal("0")
+
+    @classmethod
+    def _kalemler(cls, metin: str) -> dict:
+        """Bordroda gorunen finansal kalemleri yeniden acilabilir gruplarda saklar."""
+
+        gruplar = {
+            "kazanclar": {
+                "Aylık Net Ücret": r"Aylık Net Ücret",
+                "Aylık Brüt Ücret": r"Aylık NB",
+                "Özel Ödül": r"Özel Ödül Ödemesi Net",
+            },
+            "yan_haklar": {
+                "Yol Desteği": r"Yol Desteği Net",
+                "İnternet Desteği": r"İnternet Desteği(?! Brüt)",
+                "Yemek Kartı": r"Yemek Yardımı Kart Net(?:\d+(?:,\d+)?\s+)?",
+                "Sağlık Vakfı": r"TT Sağlık Vakfı Net",
+            },
+            "matrah_ve_kesintiler": {
+                "SGK Matrahı": r"SGK Matrahı",
+                "Gelir Vergisi Matrahı": r"Gelir Vergisi Matr\.?",
+                "Damga Vergisi Matrahı": r"Damga Vergisi Matr\.?",
+                "SGK İşçi Primi": r"SGK İşçi Primi",
+                "SGK İşçi İşsizlik Primi": r"SGK İşçi İşsizlik Primi",
+                "Gelir Vergisi": r"Gelir Vergisi İndirimli",
+                "Damga Vergisi": r"Damga vergisi",
+            },
+            "ek_kesintiler": {
+                "İnternet Desteği Kesintisi": r"İnternet Desteği Kesin",
+                "Yemek Kartı Ayni": r"Yemek Yrd\. Kart Ayni",
+                "Sağlık Vakfı Ayni": r"TT Sağlık Vakfı Ayni",
+                "Birikim": r"TT Biriktirme",
+            },
+        }
+        sonuc = {
+            grup: {
+                ad: str(deger)
+                for ad, etiket in alanlar.items()
+                if (deger := cls._opsiyonel_alan(metin, etiket)) != 0
+            }
+            for grup, alanlar in gruplar.items()
+        }
+        sonuc["ozel_odul_net"] = str(cls._opsiyonel_alan(metin, r"Özel Ödül Ödemesi Net"))
+        sonuc["yemek_yardimi_net"] = str(cls._opsiyonel_alan(metin, r"Yemek Yardımı Kart Net"))
+        return sonuc

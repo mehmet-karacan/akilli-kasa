@@ -124,6 +124,7 @@ def bordro_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> di
                 "yasal_kesintiler": x.yasal_kesintiler,
                 "ek_kesintiler": x.ek_kesintiler,
                 "toplam_odenen": x.toplam_odenen,
+                "kalemler": x.kalemler or {},
             }
             for x in bordrolar
         ],
@@ -537,6 +538,7 @@ def dashboard_ozeti(
         "gider_kategorileri": kategori_ozeti(session, "GIDER", yil, ay),
         "gelir_kategorileri": kategori_ozeti(session, "GELIR", yil, ay),
         "hesaplar": hesap_ozeti(session, yil, ay),
+        "banka_dosyalari": banka_dosyalari(session, yil, ay),
         "son_hareketler": son_hareketler(session, son_islem_limiti, yil, ay),
         "yan_haklar": yan_hak_ozeti(session, baslangic, bitis),
         "borclar": borc_ozeti(session),

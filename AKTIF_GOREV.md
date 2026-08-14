@@ -172,6 +172,17 @@ vadesiz hesap -> 8518 kart odemesi transferine cevrildi. Belgece acik iade/alaca
 hareketleri korunarak iade toplami 55.292,63 TL'ye indi. Gelecek aktarimlarda ayni
 aciklama kalibi otomatik olarak transfer olur. 70 test, Ruff, format, JavaScript ve
 canli yil/ay filtre dogrulamasi basarili oldu.
+Mobil panelde donem ozet hapi kaldirildi ve yapiskan filtre/sekme cakismasi giderildi.
+Ozet kartlara ortak cizgi ikonlari eklendi. Borclar ile hesap/kart ekrani `Finansal
+Urunler` altinda birlestirildi; banka -> urun hiyerarsisinde hesap, kart ve kredi
+hareketleri ile guncel borc birlikte gosterilir. Kart urun adlari kaynak ekranlara gore
+Maximum Premier, Maximiles Black, Paraf Troy Discover ve Parafly Platinum olarak
+duzeltildi. Bordro parser'i kazanc, yan hak, matrah/yasal kesinti ve ek kesinti gruplarini
+saklayacak sekilde genisletildi; mevcut yedi bordro yeniden yapilandirildi. Metropol
+cuzdani bordro/yan hak baglamina tasindi ve finans toplamlarindan ayri tutuldu.
+70 test, Ruff, format, JavaScript, SQLite butunluk ve canli 390 px mobil kontrolleri
+basarili oldu; Genel Bakis, Hareketler, Finansal Urunler ve Bordrolar ekranlarinda yatay
+tasma veya tarayici konsol hatasi bulunmadi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -212,10 +223,9 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Asama 2'de hareketlere ayri kisi sahipligi, kategori ve banka filtreleri ekle. Hesap ve
-kart ekranini kurum -> urun -> donem hiyerarsisinde derinlestir; kart ekstre ozeti ve
-banka odemesi mutabakatini urun dosyasina bagla. Bordro detayinda belge kalemlerini ve
-banka maas hareketi eslesmesini goster.
+Hareketlere ayri kisi sahipligi ve banka filtresi ekle. Kart urun dosyalarinda ekstre
+donemi secimini ve banka odemesi mutabakatini derinlestir. Bordrolarda unvan, gun ve
+banka maas hareketi eslesmesini kaynak belgeye dayali olarak ekle.
 
 ## Son Commit
 Panel detay mimarisinin ilk asamasini baslat. Sekme ve siniflandirma degisiklikleri
