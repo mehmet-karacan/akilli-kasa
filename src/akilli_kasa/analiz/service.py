@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from akilli_kasa.domain.models import Islem, Kategori
@@ -32,3 +32,29 @@ def kategori_ozeti(session: Session) -> list[dict]:
         .group_by(Kategori.id, Kategori.ad)
     ).all()
     return [{"kategori": ad, "tutar": tutar} for ad, tutar in satirlar]
+
+
+def aylik_ozet(session: Session) -> list[dict]:
+    """Transferleri dislayarak gelir ve giderleri ay bazinda hesapla."""
+
+    donem = func.strftime("%Y-%m", Islem.islem_zamani)
+    satirlar = session.execute(
+        select(
+            donem.label("donem"),
+            func.sum(case((Islem.tur == "GELIR", Islem.tutar), else_=0)).label("gelir"),
+            func.sum(case((Islem.tur == "GIDER", Islem.tutar), else_=0)).label("gider"),
+        )
+        .where(Islem.raporlama_disi.is_(False))
+        .group_by(donem)
+        .order_by(donem.desc())
+        .limit(12)
+    ).all()
+    return [
+        {
+            "donem": donem,
+            "gelir": Decimal(gelir),
+            "gider": Decimal(gider),
+            "net": Decimal(gelir) - Decimal(gider),
+        }
+        for donem, gelir, gider in satirlar
+    ]

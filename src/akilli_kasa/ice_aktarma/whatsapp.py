@@ -15,7 +15,9 @@ SATIRLAR = [
     ),
 ]
 TUTAR = re.compile(
-    r"(?<!\d)(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:,\d{1,2})?)\s*(TL|TRY|₺|USD|EUR)?", re.I
+    r"(?<!\d)(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)(?!\d)"
+    r"\s*(TL|TRY|₺|USD|EUR)?",
+    re.I,
 )
 
 
@@ -54,7 +56,7 @@ def tutar_adaylari(metin: str) -> list[dict[str, str]]:
 
 class WhatsAppZipParser:
     ad = "whatsapp_zip"
-    surum = "1.0"
+    surum = "1.1"
 
     def destekler_mi(self, yol: Path) -> bool:
         return yol.suffix.lower() == ".zip" and zipfile.is_zipfile(yol)

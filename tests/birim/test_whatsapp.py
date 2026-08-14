@@ -24,6 +24,10 @@ def test_tutar_bicimleri(metin) -> None:
     assert tutar_adaylari(metin)
 
 
+def test_dort_haneli_tutar_kesilmez() -> None:
+    assert tutar_adaylari("Ilaclar 1170 TL")[0]["deger"] == "1170"
+
+
 def test_mesaj_cok_satir_sistem_ve_tutar(tmp_path) -> None:
     yol = zip_yaz(
         tmp_path,

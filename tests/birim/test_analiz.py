@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from akilli_kasa.analiz.service import finans_ozeti
+from akilli_kasa.analiz.service import aylik_ozet, finans_ozeti
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
 from akilli_kasa.domain.models import Islem
@@ -37,6 +37,12 @@ def test_transfer_ozeti_bozmaz(tmp_path) -> None:
         )
         s.commit()
         assert finans_ozeti(s) == {
+            "gelir": Decimal("100.00"),
+            "gider": Decimal("30.00"),
+            "net": Decimal("70.00"),
+        }
+        assert aylik_ozet(s)[0] == {
+            "donem": "2026-01",
             "gelir": Decimal("100.00"),
             "gider": Decimal("30.00"),
             "net": Decimal("70.00"),

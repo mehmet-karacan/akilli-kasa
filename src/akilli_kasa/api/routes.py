@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.analiz.service import finans_ozeti, kategori_ozeti
+from akilli_kasa.analiz.service import aylik_ozet, finans_ozeti, kategori_ozeti
 from akilli_kasa.config import ayarlari_al
 from akilli_kasa.db.session import db_oturumu
 from akilli_kasa.domain.canonical import kaynaktan_islem_olustur
@@ -266,6 +266,11 @@ def analiz_ozet(db: Session = Depends(db_oturumu)):
 @router.get("/analiz/kategoriler")
 def analiz_kategoriler(db: Session = Depends(db_oturumu)):
     return kategori_ozeti(db)
+
+
+@router.get("/analiz/aylar")
+def analiz_aylar(db: Session = Depends(db_oturumu)):
+    return aylik_ozet(db)
 
 
 @router.get("/planlar")
