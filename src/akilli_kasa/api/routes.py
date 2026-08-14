@@ -1,9 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import extract, select
 from sqlalchemy.orm import Session
 
 from akilli_kasa.analiz.service import (
@@ -28,6 +28,7 @@ from akilli_kasa.domain.models import (
     MutabakatAdayi,
     PlanKalemi,
 )
+from akilli_kasa.gelenler.service import GelenBelgeHatasi, GelenKayitServisi
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
 from akilli_kasa.mutabakat.service import MutabakatServisi
 from akilli_kasa.planlama.service import plan_durumu
@@ -261,6 +262,67 @@ def aday_onayla(kimlik: int, db: Session = Depends(db_oturumu)):
 @router.post("/ice-aktarma/tara")
 def tara(db: Session = Depends(db_oturumu)):
     return IceAktarmaServisi(db).dizin_tara(ayarlari_al().gelenler_dizini)
+
+
+@router.get("/gelenler")
+def gelenler(
+    yil: int = Query(2026, ge=2026),
+    ay: int | None = Query(default=None, ge=1, le=12),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(db_oturumu),
+):
+    sorgu = (
+        select(KaynakDosya)
+        .where(extract("year", KaynakDosya.olusturulma_zamani) == yil)
+        .order_by(KaynakDosya.olusturulma_zamani.desc())
+        .limit(limit)
+    )
+    if ay:
+        sorgu = sorgu.where(extract("month", KaynakDosya.olusturulma_zamani) == ay)
+    return [
+        {
+            "id": kaynak.id,
+            "ad": kaynak.orijinal_ad,
+            "kaynak_turu": kaynak.kaynak_turu,
+            "boyut_bayt": kaynak.boyut_bayt,
+            "durum": kaynak.durum,
+            "olusturulma_zamani": kaynak.olusturulma_zamani,
+            "islenme_zamani": kaynak.islenme_zamani,
+        }
+        for kaynak in db.scalars(sorgu)
+    ]
+
+
+@router.post("/gelenler", status_code=201)
+async def gelen_kaydet(
+    belge: UploadFile | None = File(default=None),
+    aciklama: str | None = Form(default=None, max_length=4000),
+    db: Session = Depends(db_oturumu),
+):
+    ayarlar = ayarlari_al()
+    servis = GelenKayitServisi(
+        db,
+        dizin=ayarlar.gelenler_dizini,
+        boyut_siniri=ayarlar.gelen_belge_ust_siniri,
+    )
+    try:
+        yol, yeni = servis.kaydet(
+            dosya_adi=belge.filename if belge else None,
+            akis=belge.file if belge else None,
+            aciklama=aciklama,
+        )
+        if not yeni:
+            return {"durum": "TEKRAR", "islendi": False}
+        try:
+            kaynak, islendi = IceAktarmaServisi(db).ice_aktar(yol)
+        except (ValueError, OSError):
+            return {"durum": "KAYDEDILDI", "islendi": False}
+        return {"durum": kaynak.durum, "islendi": islendi, "kaynak_id": kaynak.id}
+    except GelenBelgeHatasi as exc:
+        raise HTTPException(422, str(exc)) from exc
+    finally:
+        if belge:
+            await belge.close()
 
 
 @router.get("/analiz/ozet")

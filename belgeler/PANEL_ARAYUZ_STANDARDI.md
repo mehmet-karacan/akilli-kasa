@@ -94,3 +94,5 @@ bolumlerin sirasi degistirilmez.
 - Ekran adi veya filtrelerden once ozet karti ya da kayit listesi gosterilmez.
 - Mobil arama, secim ve diger form kontrolleri en az 16 px metin kullanir; iOS Safari
   odaklanma sirasinda sayfayi otomatik yakinlastirmamalidir.
+- `Gelenler` ekrani ortak ust panelden sonra tarama ozetini, yeni kayit formunu ve son
+  gelen kayitlari gosterir. Kaydetme eylemi ile finansal onay ayni kontrol olamaz.

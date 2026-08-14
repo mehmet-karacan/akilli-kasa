@@ -229,6 +229,11 @@ ekranlarindaki yinelenen arama alani kaldirildi.
 Mobil form kontrollerinin metin boyutu 16 px tabanina getirildi. Boylece iOS Safari
 arama veya filtre alanina odaklanirken sayfayi otomatik buyutmez ve klavye kapandiginda
 yaklasmis gorunumde kalma sorunu olusmaz.
+Besinci ana sekme olarak Gelenler eklendi. Belge ve/veya aciklama standart multipart
+formuyla yerel gelenler alanina yazilir; uzanti, 25 MB boyut, guvenli ad ve SHA-256
+tekrar kontrolleri uygulanir. Belge aciklamasi tarama disi metadata, yalniz aciklama
+Markdown kaynagidir. Yeni kaynak mevcut parser ile taranir ancak otomatik onaylanmaz.
+Ekranda tarama ozeti, giris formu ve donem/arama baglamina uyan son kaynaklar bulunur.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.

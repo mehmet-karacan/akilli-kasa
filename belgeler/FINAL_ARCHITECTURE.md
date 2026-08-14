@@ -40,7 +40,7 @@ Kurallar JSON kosul/eylem, oncelik, aktiflik, stop-processing ve audit ile deter
 
 Arayuz REST API tuketir. Kimlik dogrulama, roller ve multi-tenant simdilik yoktur. Config ve secret ayridir.
 Ana arayuz ortak yil baglamini kullanan `Genel Bakis`, `Hareketler`,
-`Finansal Urunler` ve `Bordrolar` sekmelerine sahiptir. Borclar ayri ve baglamsiz bir
+`Finansal Urunler`, `Bordrolar` ve `Gelenler` sekmelerine sahiptir. Borclar ayri ve baglamsiz bir
 sekme degildir; banka -> hesap/kart/kredi hiyerarsisindeki ilgili kaynaga baglidir.
 Tum ekranlarin bilgi sirasi, metin dili, ikon renkleri, buton seviyeleri, bosluklari ve
 responsive kabul kriterleri `belgeler/PANEL_ARAYUZ_STANDARDI.md` sozlesmesine uyar.
@@ -97,6 +97,12 @@ kaynak PDF'den yapilandirir. Yol, internet, yemek karti ve saglik vakfi gibi yan
 bordro baglaminda gorunur; gelir ve gider toplamlarina eklenmez. Metropol gibi yan hak
 cuzdanlari da ayni ekranda, canonical finans toplamindan ayrilmis olarak sunulur.
 
+`Gelenler` ekrani belge veya yalniz aciklamayi yerel `veriler/gelenler/` alanina kabul
+eder. Belge yuklemeleri boyut ve uzanti sinirindan, guvenli dosya adindan ve SHA-256
+tekrar kontrolunden gecer. Belgeye ait kullanici aciklamasi tarama disi yerel metadata
+olarak baglanir; yalniz aciklama ise Markdown kaynak belgesi olur. Kaydetme mevcut parser
+zincirini calistirabilir fakat canonical finansal islemi otomatik onaylamaz.
+
 ## Ertelenen veya reddedilenler
 
 - DuckDB ve agir analitik ertelendi.
@@ -104,6 +110,6 @@ cuzdanlari da ayni ekranda, canonical finans toplamindan ayrilmis olarak sunulur
 - Harici rule-engine ertelendi.
 - Async SQLAlchemy reddedildi.
 - LLM parser ertelendi. Kullanici talebiyle yerel Tesseract OCR; gorseller ve metinsiz
-  PDF'ler icin denetlenebilir metin cikarimi amaciyla kabul edildi.
+PDF'ler icin denetlenebilir metin cikarimi amaciyla kabul edildi.
 - Authentication ve multi-tenant ertelendi.
 - Mikroservis, event sourcing, CQRS, mesaj kuyrugu, dagitik cache ve Kubernetes kapsam disidir.

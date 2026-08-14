@@ -14,6 +14,7 @@ class Ayarlar(BaseSettings):
     db_url: str = "sqlite:///veriler/akilli_kasa.db"
     log_seviyesi: str = "INFO"
     gelenler_dizini: Path = Path("veriler/gelenler")
+    gelen_belge_ust_siniri: int = 25 * 1024 * 1024
     arsiv_dizini: Path = Path("veriler/arsiv")
     hatali_dizini: Path = Path("veriler/hatali")
 

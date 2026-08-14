@@ -6,7 +6,7 @@ ARAYUZ = Path(__file__).parents[2] / "arayuz" / "index.html"
 def test_mobil_ana_gezinme_yatay_kaymaz() -> None:
     html = ARAYUZ.read_text(encoding="utf-8")
 
-    assert "grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible" in html
+    assert "grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible" in html
     assert ".nav-tab{min-width:0" in html
     assert 'data-nav="debts"' not in html
 

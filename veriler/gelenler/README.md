@@ -64,6 +64,9 @@ Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullani
 - Ortak cizgi tabanli SVG kategori/finans ikonlari.
 - Yerel Cloudflare Tunnel ve Access arkasinda yayin.
 - Uygulama ve tunel icin macOS LaunchAgent.
+- Panelde belge veya yalniz aciklama kabul eden `Gelenler` ekrani. Yuklemeler uzanti,
+  boyut ve SHA-256 tekrar kontrolunden sonra yerel klasore yazilir ve taranir; bulunan
+  finansal adaylar kullanici onayi olmadan canonical isleme donusmez.
 
 Son kontrol durumunda onceki kullanici onayi kapsamindaki pozitif finansal adaylar
 tamamlanmistir. Bundan sonra gelen yeni ham hareketler yeni bir onay kesim noktasi
@@ -102,6 +105,8 @@ servisle islenir; genel finansal aday havuzuna satir satir atilmaz.
 
 - Gercek gelen dosyalar `veriler/gelenler/` altinda kaynak turune gore alt klasorde
   tutulur.
+- Panelden yuklenen belge aciklamalari `veriler/gelenler/.aciklamalar/` altinda tarama
+  disi metadata olarak tutulur; belge yoksa aciklama tarihli `.md` kaynagi olur.
 - Veritabani ve geri donus yedekleri `veriler/yedekler/` altindadir.
 - Gercek PDF, resim, ekstre, metin ciktisi ve `.db` dosyasi Git'e alinmaz.
 - Bu `README.md` ile `.gitkeep` gelenler klasorundeki tek takip edilebilir dosyalardir.
