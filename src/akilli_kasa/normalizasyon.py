@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 
 def metin_normalize(metin: str) -> str:
-    metin = unicodedata.normalize("NFKC", metin).casefold()
+    metin = unicodedata.normalize("NFKC", metin).casefold().replace("\u0307", "")
     metin = re.sub(r"[^\w\s]", " ", metin)
     return " ".join(metin.split())
 

@@ -74,6 +74,7 @@ class IceAktarmaServisi:
                         para_birimi=k.para_birimi,
                         aciklama=k.aciklama,
                         gonderen=k.gonderen,
+                        kaynak_hesap_referansi=k.kaynak_hesap_referansi,
                         kayit_turu=k.kayit_turu,
                     )
                     for k in kayitlar

@@ -33,3 +33,14 @@ ardindan gercek dosya yerel `veriler/` alaninda islenir.
 - Tarih, imzali tutar ve normalize aciklamadan olusan SHA-256 parmak izi, cakisan
   ekstrelerdeki ayni hareketin tekrar kaydini engeller.
 - Ham banka kayitlari mutabakat/onay tamamlanmadan canonical finans toplamlarina girmez.
+
+## Is Bankasi Kredi Karti PDF Profili
+
+- Kart yalniz banka, kart turu ve son dort hane referansiyla yerel olarak tanimlanir.
+- Ekstre satirlari harcama, iade, kart odemesi ve diger alacak hareketi olarak ayrilir.
+- Onceki donem borcu, limit, faiz orani ve ekstre toplam satirlari finansal hareket olmaz.
+- Taksit sirasi ve toplam taksit sayisi ham hareket uzerinde korunur.
+- Kart odemeleri gider degil, banka hesabi ile kredi karti arasinda transfer adayidir.
+- Gelecek taksitler gerceklesen harcamadan ayri plan kalemi olarak izlenir; yeniden gider
+  yazilmaz.
+- PDF ve ekran goruntuleri yalniz Git disindaki yerel veri alaninda saklanir.

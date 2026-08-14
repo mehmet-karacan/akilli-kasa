@@ -13,6 +13,10 @@ def test_turkce_buyuk_i_ile_baslayan_ilac_saglik_kategorisine_girer() -> None:
     assert kategori_karari("İlaçlar", "GIDER").alt == "Eczane ve ilaç"
 
 
+def test_sigorta_hareketi_sigorta_kategorisine_girer() -> None:
+    assert kategori_karari("Anadolu Sigorta taksiti", "GIDER").alt == "Diğer sigorta"
+
+
 def test_kategoriler_ve_ozel_finansal_hareketler(tmp_path) -> None:
     engine = engine_olustur(f"sqlite:///{tmp_path / 'kategori.db'}")
     Base.metadata.create_all(engine)

@@ -9,6 +9,7 @@ from akilli_kasa.normalizasyon import Alias, alias_eslestir, metin_normalize
 
 def test_normalizasyon_ve_alias_onceligi() -> None:
     assert metin_normalize("  Ornek, MARKET! ") == "ornek market"
+    assert metin_normalize("İADE İLAÇ") == "iade ilaç"
     aliaslar = [Alias(1, "market", "contains"), Alias(2, "ornek market", "exact")]
     assert alias_eslestir("ORNEK MARKET", aliaslar) == 2
 

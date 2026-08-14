@@ -32,6 +32,7 @@ class HamKayitDTO:
     tutar: Decimal | None = None
     para_birimi: str = "TRY"
     ham_veri: dict = field(default_factory=dict)
+    kaynak_hesap_referansi: str | None = None
 
 
 @dataclass

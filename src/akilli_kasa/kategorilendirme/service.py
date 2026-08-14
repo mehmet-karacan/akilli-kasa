@@ -17,6 +17,7 @@ KATEGORI_AGACI = {
         "Eğlence": ("Etkinlik", "Dijital abonelik", "Hobi"),
         "Eğitim": ("Kurs", "Kitap ve kırtasiye"),
         "Finansal giderler": ("Banka komisyonu", "Faiz", "Vergi ve harç"),
+        "Sigorta": ("Sağlık sigortası", "Araç sigortası", "Diğer sigorta"),
         "Diğer": ("Diğer gider",),
     },
     "GELIR": {
@@ -50,6 +51,7 @@ KURALLAR = (
         KategoriKarari("GIDER", "Sağlık", "Doktor ve hastane"),
     ),
     (("saglik", "vitamin"), KategoriKarari("GIDER", "Sağlık", "Sağlık ürünleri")),
+    (("anadolu sigorta", "sigorta"), KategoriKarari("GIDER", "Sigorta", "Diğer sigorta")),
     (
         ("yemek siparis", "yemeksepeti", "getir yemek"),
         KategoriKarari("GIDER", "Yeme ve içme", "Yemek siparişi"),
@@ -107,8 +109,7 @@ KURALLAR = (
 
 
 def _arama_metni(metin: str) -> str:
-    normalize = metin_normalize(metin).translate(str.maketrans("çğıöşü", "cgiosu"))
-    return normalize.replace("i lac", "ilac")
+    return metin_normalize(metin).translate(str.maketrans("çğıöşü", "cgiosu"))
 
 
 def kategori_karari(aciklama: str, tur: str) -> KategoriKarari:

@@ -88,6 +88,7 @@ const icons={
   education:'<path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H12v18H7.5A3.5 3.5 0 0 0 4 23V5.5Z"/><path d="M20 5.5A3.5 3.5 0 0 0 16.5 2H12v18h4.5A3.5 3.5 0 0 1 20 23V5.5Z"/>',
   finance:'<path d="M3 10h18M5 10v8m4-8v8m6-8v8m4-8v8M3 21h18M12 3 3 7v3h18V7l-9-4Z"/>',
   transfer:'<path d="m7 7 3-3m-3 3 3 3M7 7h11M17 17l-3 3m3-3-3-3m3 3H6"/>',
+  insurance:'<path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-5"/>',
   other:'<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>'
 };
 const iconSvg=name=>`<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name]||icons.other}</svg>`;
@@ -103,6 +104,7 @@ function categoryIcon(category,type='GIDER'){
   if(/eğlence|kültür/.test(value))return 'fun';
   if(/eğitim|kitap/.test(value))return 'education';
   if(/banka|finans|vergi/.test(value))return 'finance';
+  if(/sigorta/.test(value))return 'insurance';
   if(/transfer|kart ödeme/.test(value))return 'transfer';
   return 'other';
 }

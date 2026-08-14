@@ -2,6 +2,7 @@ from pathlib import Path
 
 from akilli_kasa.ice_aktarma.belgeler import GorselParser, MetinParser, PdfParser, WordParser
 from akilli_kasa.ice_aktarma.isbankasi import IsBankasiHesapOzetiParser
+from akilli_kasa.ice_aktarma.isbankasi_kart import IsBankasiKrediKartiParser
 from akilli_kasa.ice_aktarma.whatsapp import WhatsAppZipParser
 
 
@@ -10,6 +11,7 @@ class ParserRegistry:
         self.parserlar = [
             WhatsAppZipParser(),
             MetinParser(),
+            IsBankasiKrediKartiParser(),
             IsBankasiHesapOzetiParser(),
             PdfParser(),
             WordParser(),

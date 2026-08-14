@@ -4,8 +4,8 @@
 TAMAMLANDI
 
 ## Hedef
-Is Bankasi hesap ozetini 1 Ocak 2026 itibariyla guvenli ham kayit havuzuna almak ve
-Dashboard kategori ikonlarini tutarli bir gorsel dile kavusturmak.
+Is Bankasi hesap ve kredi karti ozetlerini 1 Ocak 2026 itibariyla guvenli ham kayit
+havuzuna almak; taksit ve kapanis yukumluluklerini ayri izlemek.
 
 ## Kapsam
 Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
@@ -34,6 +34,11 @@ atlanir; dosya hash'i ve islem parmak izi tekrar aktarimi engeller. Gercek ekstr
 disindaki yerel ham havuza alindi ve mutabakat olmadan finans toplamlarina eklenmez.
 Kategori ve son islem ikonlari ortak cizgi tabanli SVG ailesine gecirildi. Turkce buyuk
 `I` ile baslayan ilac aciklamalari da saglik kategorisine alindi.
+Is Bankasi kredi karti PDF ekstre profili eklendi. Harcama, iade, kart odemesi ve taksit
+bilgileri ayrilir; onceki donem borcu, limit ve ekstre toplamlari hareket sayilmaz.
+Gercek kart ekstreleri ve ekran goruntuleri Git disindaki yerel kasada saklanir. Kart
+kullanima kapali, kalan sigorta taksitleri tamamlanana kadar aktif yukumluluk olarak
+izlenir. Kalan taksitler `Sigorta > Diger sigorta` plan kalemlerine kaydedildi.
 
 ## Testler ve Sonuclari
 Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
@@ -50,9 +55,9 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Ham banka hareketlerini mevcut WhatsApp ve belge kayitlariyla tarih, tutar ve aciklama
-benzerligine gore mutabakat adaylarina donustur. Onaylanan eslesmeleri tek canonical
-islemde birlestir; eslesmeyen banka hareketlerini yon bilgisine gore onaya sun.
+Ham banka ve kredi karti hareketlerini mevcut WhatsApp ve belge kayitlariyla tarih,
+tutar ve aciklama benzerligine gore mutabakat adaylarina donustur. Kart odemelerini
+harcama degil transfer olarak eslestir; onaylanan kayitlari tek canonical islemde tut.
 
 ## Son Commit
-Is Bankasi ekstre aktarimi ve profesyonel kategori ikonlari.
+Is Bankasi kredi karti ekstre ve taksit altyapisi.
