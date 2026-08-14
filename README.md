@@ -20,6 +20,7 @@ python -m akilli_kasa.main
 
 Saglik kontrolu: `GET http://127.0.0.1:8000/api/v1/saglik`.
 Yerel panel: `http://127.0.0.1:8000/`.
+Guvenli uzak panel: `https://hesap.mkaracan.com/` (Cloudflare Access girisi gerekir).
 
 ## Desteklenen kaynaklar
 
@@ -38,5 +39,6 @@ donusturmez.
 ## Guvenlik
 
 Gercek finansal dosyalar `veriler/` altinda yerel kalir ve Git tarafindan izlenmez.
-Public yayin, authentication ve lisans karari v0 kapsami disindadir. Yayin oncesi
-`belgeler/GUVENLI_YAYIN.md` kontrol edilmelidir.
+Uzak erisim Cloudflare Tunnel uzerinden saglanir ve Cloudflare Access ile hesap
+sahibinin e-posta adresine sinirlanir. Uygulama dogrudan internete port acmaz.
+Yayin ayarlari icin `belgeler/GUVENLI_YAYIN.md` kontrol edilmelidir.

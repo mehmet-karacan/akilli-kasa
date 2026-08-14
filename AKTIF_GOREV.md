@@ -4,7 +4,7 @@
 TAMAMLANDI
 
 ## Hedef
-M12-M14 cok formatli belge analizi ve islem onay akisini tamamlamak.
+M12-M14 cok formatli belge analizini tamamlamak ve paneli guvenli olarak yayinlamak.
 
 ## Kapsam
 TXT, Markdown, PDF, DOCX, fotograf OCR; finansal aday inceleme/onay API ve paneli.
@@ -17,9 +17,14 @@ Cok formatli sentetik testler ve import-onay-analiz uctan uca akisi gecer.
 
 ## Yapilanlar
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
+Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
+Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda
+LaunchAgent olarak otomatik baslar.
 
 ## Testler ve Sonuclari
-Python 3.12 ile 34 test, Ruff, migration ve import-onay-analiz akisi gecer.
+Python 3.12 ile 36 test, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
+kontrolu basarili; anonim dis istek uygulamaya ulasmadan Cloudflare Access girisine
+yonlenir.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -31,4 +36,4 @@ tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 Yeni urun gereksinimlerini ayri aktif gorev olarak planla.
 
 ## Son Commit
-Son M14 commit'i.
+Cloudflare guvenli yayin kaydi.
