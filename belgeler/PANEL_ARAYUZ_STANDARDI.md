@@ -72,3 +72,12 @@ bolumlerin sirasi degistirilmez.
 - Kategori adinin yaninda tutari gorunur; grafik cubugu mobilde gizlenebilir.
 - Eylem metinleri iki satira bolunmez.
 
+## 8. Tema
+
+- Acik ve koyu tema ayni bilgi hiyerarsisini, ikon anlamini ve durum renklerini korur.
+- Ilk acilista cihaz tercihi kullanilir; kullanici secimi cihazda saklanir ve sonraki
+  ziyaretlerde cihaz tercihinin onune gecer.
+- Tema dugmesi ust cubukta tek bir 34 px ikon dugmesidir; gunes ve ay simgesi mevcut
+  durumun tersine gecilecegini anlatir.
+- Koyu tema saf siyah kullanmaz; finansal okunabilirlik icin lacivert sayfa, kart ve
+  ayirici yuzeyleri kullanir.

@@ -205,6 +205,11 @@ modallar mobil dahil ekran merkezine, filtre ve detay arasi bosluk 16 px'e getir
 Mobil kategori satirinda ad ve tutar birlikte gorunur; grafik cubugu dar ekranda gizlenir.
 Tum ekranlara ortalanmis `© 2026 Mehmet Karacan` alt bilgisi eklendi. Canli 639 px
 kontrolde modal merkez farki sifir ve yatay tasma sifir olarak dogrulandi.
+OSB referansindaki sistem tercihi, elle degistirme ve cihazda hatirlama davranisi panelin
+ortak tema standardina uyarlandi. Acik temanin finansal anlam renkleri korunurken koyu
+tema saf siyah yerine lacivert sayfa ve kart yuzeyleri kullanir. Ust cubuktaki gunes/ay
+dugmesi erisilebilir etiketini mevcut temaya gore gunceller. Canli 390 px kontrolde dort
+ana ekran koyu temada yatay tasma olmadan calisti ve tercih yenileme sonrasinda korundu.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
