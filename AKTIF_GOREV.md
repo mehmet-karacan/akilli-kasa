@@ -280,6 +280,7 @@ banka maas hareketi eslesmesini kaynak belgeye dayali olarak ekle.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.
+Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
 Panel detay mimarisinin ilk asamasini baslat. Sekme ve siniflandirma degisiklikleri

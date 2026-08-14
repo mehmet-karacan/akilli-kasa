@@ -51,3 +51,9 @@ def test_ust_cubukta_gorunur_guncel_rozeti_yoktur() -> None:
 
     assert 'class="live" id="status"' not in html
     assert 'class="sr-only" id="status" role="status" aria-live="polite"' in html
+
+
+def test_belge_yukleme_ana_gezinmede_acikca_adlandirilmistir() -> None:
+    html = ARAYUZ.read_text(encoding="utf-8")
+
+    assert 'data-nav="incoming">Belge Yükle</button>' in html
