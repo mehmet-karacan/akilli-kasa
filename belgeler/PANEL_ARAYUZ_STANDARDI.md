@@ -92,3 +92,5 @@ bolumlerin sirasi degistirilmez.
 - Arama alani tekrar edilmez. Hareketlerde aciklama, kisi, banka ve kategori;
   Finansal Urunlerde banka ve urun; Bordrolarda donem ve isveren icin kullanilir.
 - Ekran adi veya filtrelerden once ozet karti ya da kayit listesi gosterilmez.
+- Mobil arama, secim ve diger form kontrolleri en az 16 px metin kullanir; iOS Safari
+  odaklanma sirasinda sayfayi otomatik yakinlastirmamalidir.

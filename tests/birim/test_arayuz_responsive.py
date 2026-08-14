@@ -18,6 +18,15 @@ def test_mobil_grafik_sutunlari_daralabilir() -> None:
     assert ".bar{width:min(12px,42%)}" in html
 
 
+def test_mobil_form_alanlari_ios_yakinlastirmasini_tetiklemez() -> None:
+    html = ARAYUZ.read_text(encoding="utf-8")
+
+    assert (
+        ".period-field input,.period-field select,.filter-field input,.filter-field "
+        "select{width:100%;min-width:0;font-size:16px}"
+    ) in html
+
+
 def test_detay_akisi_ortak_filtre_ozet_liste_sirasindadir() -> None:
     html = ARAYUZ.read_text(encoding="utf-8")
 

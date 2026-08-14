@@ -226,6 +226,9 @@ Ana ekranlarin bilgi sirasi ortaklastirildi. Ekran adi/aciklamasi, yil, ay, tek 
 alani ve varsa ekrana ozgu filtreler ayni ust panelde yer alir; bunun ardindan ozetler
 ve kayitlar gelir. Donem secimi acik sekme dahil tum panel verisini yeniler; detay
 ekranlarindaki yinelenen arama alani kaldirildi.
+Mobil form kontrollerinin metin boyutu 16 px tabanina getirildi. Boylece iOS Safari
+arama veya filtre alanina odaklanirken sayfayi otomatik buyutmez ve klavye kapandiginda
+yaklasmis gorunumde kalma sorunu olusmaz.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
