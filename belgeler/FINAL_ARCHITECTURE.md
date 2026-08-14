@@ -10,6 +10,9 @@ hesabina yazilmaz.
 Toplu onay acik kaynak kimligi kesim noktasi ile atomik calisir; sonradan gelen dosyalari
 onceki onaya katmaz. Kart odemesi ve hesaplar arasi hareketler gider degil transferdir.
 Bakiye, limit, ekstre toplami ve sifir tutarli puan/bilgi satirlari finansal islem olmaz.
+Kart limiti nullable `Hesap.limit_tutari` alaninda hesap ozelligi olarak tutulur. Kartin
+kullanima acik veya kapali olmasi `Hesap.aktif` ile izlenir; kullanilmamis kart icin
+yapay hareket uretilmez.
 
 Gelecek nakit akisi `PlanKalemi` ile canonical islemlerden ayri tutulur. Kredi borcu
 `Kredi` ve `KrediTaksiti` modellerinde anapara, faiz, vergiler, kalan anapara ve odeme

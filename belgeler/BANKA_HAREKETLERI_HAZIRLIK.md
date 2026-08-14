@@ -55,6 +55,17 @@ ardindan gercek dosya yerel `veriler/` alaninda islenir.
 - Tam odeme plani yoksa yalniz acikca bildirilen sonraki taksit `PlanKalemi` olur;
   bilinmeyen aylar veya anapara/faiz dagilimi tahmin edilmez.
 
+## Halkbank Kredi Karti PDF Profili
+
+- Paraf ekstreleri kart numarasi ve toplam kredi limiti alanlariyla otomatik taninir.
+- Tarihli satirlar harcama, iade/alacak ve kart odemesi olarak ayrilir; sarmali
+  aciklamalar tek harekette birlestirilir.
+- Ekstre bakiyesi, limit, kullanilabilir limit ve puan ozetleri hareket sayilmaz.
+- Kart limiti hesap ozelligidir. Kapali kart pasif tutulur; aktif fakat hic
+  kullanilmamis kart icin finansal hareket uretilmez.
+- Halkbank icin hesap, kredi ve kart kaynak toplama asamasi tamamlanmistir. Yeni belge
+  gelirse mevcut idempotent aktarim ve acik onay kesim noktasi kurallari uygulanir.
+
 ## Toplu Onay ve Kesim Noktasi
 
 - Toplu onay acik bir en fazla kaynak kaydi kimligiyle sinirlanir; sonradan eklenen

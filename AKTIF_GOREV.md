@@ -57,6 +57,10 @@ Halkbank hesap ozeti icin 1 Ocak 2026 tarih filtresi, imzali tutar yonu, bakiye,
 aciklama, hesap referansi ve banka bazli parmak izi koruyan parser eklendi. Mobil kredi
 ozeti ayri borc hesabi olarak yerel kayda alindi. Tam odeme plani olmadigi icin yalniz
 bilinen sonraki taksit planlandi; kalan aylar icin veri uydurulmadi.
+Halkbank Paraf kredi karti ekstresi profili eklendi. Kapali kartin ekstre hareketleri
+aktarilip kullanici onayiyla canonical akisa alindi. Kapali kart pasif, kullanilmamis
+ve borcsuz mevcut kart aktif olarak kaydedildi; kart limitleri finansal hareketten ayri
+hesap ozelliginde tutulur. Halkbank icin hesap, kredi ve kart veri toplama tamamlandi.
 
 ## Testler ve Sonuclari
 Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
@@ -69,6 +73,10 @@ Toplu onay sonrasi eski kesim noktasinda pozitif bekleyen aday kalmadigi; yeni B
 kart ekstrelerinin ayri bekleyen grup olarak gorundugu dogrulandi.
 Black kart grubu onaylandiktan sonra pozitif finansal aday sayisinin sifira indigi;
 kredi PDF'sindeki odeme planinin eksiksiz ve tekrar aktarimsiz kaydedildigi dogrulandi.
+Halkbank hesap hareketleri ile kapali kart ekstreleri kullanici onayiyla canonical
+akisa alindi; farkli kaynaklardaki eslesen hareketler birlestirildi ve pozitif bekleyen
+aday sayisinin sifir oldugu dogrulandi.
+Halkbank kart parser'i dahil 49 test, Ruff ve migration head kontrolu basarili oldu.
 Yeni yapay zeka ve gelistiriciler icin `veriler/gelenler/README.md` ana gelen veri rehberi
 olarak eklendi. Kaynak yonlendirme, onay kesim noktasi, finansal anlam, gizlilik, kod
 haritasi, dogrulama ve sonraki isler tek dokumanda toplandi.
@@ -80,9 +88,9 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Yeni Halkbank hesap hareketlerini kullanici onayindan sonra canonical akisa al.
 Dashboard'a varlik, kredi/kart borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri
-gercek banka odemeleri geldikce kapat.
+gercek banka odemeleri geldikce kapat. Yeni banka belgesi gelirse acik bir onay kesim
+noktasi kullan; mevcut onayi gelecekteki kayitlara tasima.
 
 ## Son Commit
-Halkbank hesap ve kredi bilgileri aktarimi.
+Halkbank kart ekstreleri ve hesap durumlari aktarimi.

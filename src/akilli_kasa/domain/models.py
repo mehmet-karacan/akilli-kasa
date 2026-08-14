@@ -69,6 +69,7 @@ class Hesap(Base):
     ad: Mapped[str] = mapped_column(String(150))
     tur: Mapped[str] = mapped_column(String(30))
     para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
+    limit_tutari: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     aktif: Mapped[bool] = mapped_column(Boolean, default=True)
     aciklama: Mapped[str | None] = mapped_column(Text)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
