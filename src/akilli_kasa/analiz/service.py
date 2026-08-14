@@ -230,12 +230,18 @@ def hesap_ozeti(session: Session, yil: int = 2026) -> list[dict]:
     return sonuc
 
 
-def son_hareketler(session: Session, limit: int = 10, yil: int = 2026) -> list[dict]:
+def son_hareketler(
+    session: Session,
+    limit: int = 10,
+    yil: int = 2026,
+    tur: str | None = None,
+    kategori: str | None = None,
+) -> list[dict]:
     """Canonical islemleri hesap bazli arti/eksi defter ayaklarina acar."""
 
     baslangic, bitis = _yil_araligi(yil)
     hesaplar = {x.id: x for x in session.scalars(select(Hesap))}
-    satirlar = session.execute(
+    sorgu = (
         select(Islem, Kategori.ad)
         .outerjoin(Kategori, Islem.kategori_id == Kategori.id)
         .where(
@@ -244,8 +250,16 @@ def son_hareketler(session: Session, limit: int = 10, yil: int = 2026) -> list[d
             Islem.islem_zamani < bitis,
         )
         .order_by(Islem.islem_zamani.desc(), Islem.id.desc())
-        .limit(limit)
-    ).all()
+    )
+    if tur == "GELIR":
+        sorgu = sorgu.where(Islem.tur == "GELIR")
+    elif tur == "GIDER":
+        sorgu = sorgu.where(Islem.tur.in_(("GIDER", "IADE")))
+    elif tur in {"IADE", "TRANSFER"}:
+        sorgu = sorgu.where(Islem.tur == tur)
+    if kategori:
+        sorgu = sorgu.where(Kategori.ad == kategori)
+    satirlar = session.execute(sorgu.limit(limit)).all()
     hareketler = []
 
     def hesap_adi(hesap_id: int | None) -> str | None:

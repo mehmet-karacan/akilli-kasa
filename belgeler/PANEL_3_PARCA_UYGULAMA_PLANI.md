@@ -7,6 +7,79 @@ finansal varligin ve kaynak belgenin kendi profesyonel dosyasina sahip oldugu bi
 bilgi mimarisine gecirmek. Mevcut tema, tipografi ve renk dili korunur; finansal anlam
 canonical modellerde, sunum mantigi salt-okunur analiz katmaninda kalir.
 
+## Yeni Bilgi Mimarisi ve Etkilesim Plani
+
+Dashboard tek basina bir detay ekrani degil, tum finansal alanlara acilan salt-okunur
+bir kontrol merkezidir. Akis her yerde `bilgi -> ozet -> detay -> kaynak` sirasini izler.
+Rapor yili tum ekranlarin ortak baglamidir ve 01.01.2026 taban tarihinden onceye inmez.
+
+### Asama 1 - Navigasyon, Modal ve Ortak Bilesen Temeli
+
+Durum: Uygulaniyor.
+
+- Ana vurgu kartinda kaynakli `Toplam Borc` gosterilir.
+- Dort ozet karti `Toplam Gelir`, `Net Gider`, `Islem Sayisi` ve
+  `<Yil> Gelir - Gider Farki` olur.
+- Kart ve grup basliklarinda Turkce baslik duzeni kullanilir; ortak bilesenlerde ayni
+  metin, odak, hover ve klavye davranisi uygulanir.
+- Ozet kartlarinin tamami klavye ile de etkinlestirilebilir ve ilgili detay gorunumune
+  gider.
+- Gider payi halka dilimi veya lejant satiri secildiginde ayni Dashboard uzerinde
+  kategori detay modali acilir. Modal toplam, oran, islem sayisi ve ilgili hareketleri
+  gosterir; daha genis kategori calismasina gecis icin ayrica eylem sunar.
+- `Tumunu Gor` kontrolleri listeyi Dashboard icinde uzatmak yerine ilgili detay
+  gorunumune gider.
+- Hareket, kategori, hesap/kart ve bordro ekranlari icin ortak sayfa kabugu, filtre
+  cubugu, ozet karti, liste satiri, bos durum ve durum rozeti sozlesmesi kurulur.
+- Modal odak tuzagi, Escape ile kapanma, arka plan kaydirma kilidi ve mobil alt
+  panel davranisi desteklenir.
+
+### Asama 2 - Uzmanlasmis Detay Ekranlari
+
+Durum: Asama 1 sonrasinda.
+
+- `Hareketler`: gelir, gider, iade ve transfer sekmeleri; yil, tarih, banka, hesap,
+  kart, kategori ve kisi filtreleri; transferin iki ayagini koruyan defter gorunumu.
+- `Kategoriler`: gider ve gelir dagilimi, alt kategori kirilimi, aylik degisim,
+  banka/kart/kisi dagilimi ve secili kategori hareketleri.
+- `Borclar`: banka bazli kart, kredi ve ek hesap borcu; kaynak tarihi, taksit ve
+  yaklasan odeme gorunumu.
+- `Hesaplar ve Kartlar`: kurum -> urun -> donem hiyerarsisi; hesap ve kart dosyalari,
+  harcama, odeme, iade, faiz, vergi/komisyon ve ekstre mutabakati.
+- `Bordrolar`: aylik brut/net, kazanc, kesinti, vergi, prim, ozel odul, yan hak ve
+  banka maas hareketi mutabakati.
+
+### Asama 3 - Siniflandirma Denetimi ve Kaynak Dosyalari
+
+Durum: Asama 2 ile birlikte kademeli uygulanir.
+
+- `Diger gider` altindaki kayitlar aciklama, isyeri, kaynak banka/kart ve tekrar eden
+  metin oruntusune gore aday gruplara ayrilir.
+- Bir aday grup ancak aciklanabilir kural, ornek kayit denetimi ve kullanici onayi
+  sonrasinda canonical kategoriye tasinir; sadece tutara bakarak kategori verilmez.
+- Kart odemesi, kredi kullandirimi, hesaplar arasi transfer, bakiye/limit bildirimi ve
+  gercek harcama birbirinden ayrilir. Gider olmayan kayitlar kategori degistirmek yerine
+  dogru finansal ture alinir.
+- Kategori kurallari oncelik, eslesen kayit sayisi ve toplam etkiyle denetlenebilir
+  bicimde raporlanir. Belirsiz kalanlar yapay kategoriye zorlanmaz.
+- Kaynak belge merkezleri, parser sonucu ve canonical hareket bagini `kaynak -> kayit
+  -> islem` zinciriyle gosterir; gercek belgeler Git disinda kalir.
+
+### Ekran Haritasi
+
+| Dashboard girisi | Hedef | Acilis baglami |
+| --- | --- | --- |
+| Toplam Borc | Borclar | Guncel, tum kurumlar |
+| Toplam Gelir | Hareketler | Secili yil + gelir |
+| Net Gider | Hareketler | Secili yil + gider/iade |
+| Islem Sayisi | Hareketler | Secili yil + tum rapor kayitlari |
+| Gelir - Gider Farki | Aylik Analiz | Secili yil |
+| Gider Payi dilimi | Kategori modali | Secili yil + kategori |
+| Kategoriler / Tumunu Gor | Kategoriler | Secili yil + gelir/gider sekmesi |
+| Son Hareketler / Tumunu Gor | Hareketler | Secili yil |
+| Hesap veya kart | Urun dosyasi | Secili yil + hesap/kart |
+| Bordro ozeti | Bordrolar | Secili yil |
+
 ## Parca 1 - Gorsel Butunluk ve Hareket Defteri
 
 Durum: Tamamlandi.

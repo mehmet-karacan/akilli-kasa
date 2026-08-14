@@ -9,10 +9,11 @@ from akilli_kasa.analiz.service import (
     borc_ozeti,
     dashboard_ozeti,
     finans_ozeti,
+    son_hareketler,
 )
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
-from akilli_kasa.domain.models import BorcKalemi, Hesap, Islem, KaynakDosya
+from akilli_kasa.domain.models import BorcKalemi, Hesap, Islem, Kategori, KaynakDosya
 
 
 def test_transfer_ozeti_bozmaz(tmp_path) -> None:
@@ -122,6 +123,49 @@ def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:
         hareketler = dashboard_ozeti(s)["son_hareketler"]
         assert [x["hesap"] for x in hareketler[:2]] == ["Sentetik banka", "Sentetik kart 9999"]
         assert [x["yon"] for x in hareketler[:2]] == ["CIKIS", "GIRIS"]
+
+
+def test_hareket_detayi_tur_ve_kategoriyle_filtrelenir(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'hareket-detayi.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        market = Kategori(ad="Sentetik Market", tur="GIDER")
+        diger = Kategori(ad="Sentetik Diger", tur="GIDER")
+        s.add_all([market, diger])
+        s.flush()
+        s.add_all(
+            [
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 2, 1),
+                    tutar=Decimal("25"),
+                    aciklama="Sentetik market",
+                    kategori_id=market.id,
+                ),
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 2, 2),
+                    tutar=Decimal("40"),
+                    aciklama="Sentetik diger",
+                    kategori_id=diger.id,
+                ),
+                Islem(
+                    tur="GELIR",
+                    islem_zamani=datetime(2026, 2, 3),
+                    tutar=Decimal("100"),
+                    aciklama="Sentetik gelir",
+                ),
+            ]
+        )
+        s.commit()
+
+        market_hareketleri = son_hareketler(
+            s, yil=2026, tur="GIDER", kategori="Sentetik Market", limit=20
+        )
+        gelir_hareketleri = son_hareketler(s, yil=2026, tur="GELIR", limit=20)
+
+        assert [x["aciklama"] for x in market_hareketleri] == ["Sentetik market"]
+        assert [x["aciklama"] for x in gelir_hareketleri] == ["Sentetik gelir"]
 
 
 def test_raporlar_2026_oncesini_dislar_ve_banka_bazinda_gruplar(tmp_path) -> None:

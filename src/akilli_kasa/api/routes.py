@@ -12,6 +12,7 @@ from akilli_kasa.analiz.service import (
     dashboard_ozeti,
     finans_ozeti,
     kategori_ozeti,
+    son_hareketler,
 )
 from akilli_kasa.config import ayarlari_al
 from akilli_kasa.db.session import db_oturumu
@@ -284,6 +285,17 @@ def analiz_dashboard(
     db: Session = Depends(db_oturumu),
 ):
     return dashboard_ozeti(db, son_islem_limiti=son_islem_limiti, yil=yil)
+
+
+@router.get("/analiz/hareketler")
+def analiz_hareketler(
+    yil: int = Query(2026, ge=2026),
+    tur: str | None = Query(default=None, pattern=r"^(GELIR|GIDER|IADE|TRANSFER)$"),
+    kategori: str | None = Query(default=None, min_length=1, max_length=120),
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(db_oturumu),
+):
+    return son_hareketler(db, limit=limit, yil=yil, tur=tur, kategori=kategori)
 
 
 @router.get("/analiz/banka-dosyalari")

@@ -40,3 +40,9 @@ def test_crud_validation_ve_404(tmp_path) -> None:
     assert dashboard.status_code == 200
     assert dashboard.json()["ozet"]["islem_sayisi"] == 0
     assert dashboard.json()["ozet"]["bekleyen_aday_sayisi"] >= 0
+    hareketler = client.get(
+        "/api/v1/analiz/hareketler",
+        params={"yil": 2026, "tur": "GIDER", "kategori": "Sentetik", "limit": 20},
+    )
+    assert hareketler.status_code == 200
+    assert hareketler.json() == []
