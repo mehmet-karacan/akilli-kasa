@@ -193,6 +193,11 @@ modalina ayrildi; teknik kaynak metinleri ile ayri Metropol/yemek cuzdan karti k
 Bordro detayi calisma gunleri ve daha genis yasal kesinti/matrah alanlariyla tamamlandi.
 74 test, Ruff, format, JavaScript ve 320 px canli dort ekran regresyonu basarili oldu;
 belge ve ana gezinmede yatay kayma bulunmadi.
+Hareketler, Finansal Urunler ve Bordrolar ekranlari Genel Bakis ile ayni anlamsal ikon
+diline getirildi. Ozet kartlari gelir, gider, banka, urun ve bordro anlamina uygun
+cizgi ikonlari ile renklendirildi; hesap, kart ve kredi urunleri ayri renk aileleriyle,
+bordro kazanc, kesinti ve yan haklari kendi simgeleriyle gosterilir. Canli 639 px mobil
+gorunumde her detay ekraninda ikonlarin olustugu ve yatay tasma bulunmadigi dogrulandi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
