@@ -125,6 +125,34 @@ def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:
         assert [x["yon"] for x in hareketler[:2]] == ["CIKIS", "GIRIS"]
 
 
+def test_dis_transfer_banka_adi_aciklamadan_gosterilir(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'dis-transfer.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        halkbank = Hesap(ad="Halkbank sentetik hesap", tur="banka")
+        dis_hesap = Hesap(ad="Dış transfer karşı hesabı", tur="gecis", aktif=False)
+        s.add_all([halkbank, dis_hesap])
+        s.flush()
+        s.add(
+            Islem(
+                tur="TRANSFER",
+                islem_zamani=datetime(2026, 2, 13),
+                tutar=Decimal("250"),
+                aciklama="Sentetik transfer, Yapi ve Kredi Bankasi A.S.",
+                kaynak_hesap_id=halkbank.id,
+                hedef_hesap_id=dis_hesap.id,
+            )
+        )
+        s.commit()
+
+        hareketler = son_hareketler(s, yil=2026, tur="TRANSFER", limit=20)
+
+        assert hareketler[0]["hesap"] == "Halkbank sentetik hesap"
+        assert hareketler[0]["karsi_hesap"] == "Yapı Kredi"
+        assert hareketler[1]["hesap"] == "Yapı Kredi"
+        assert hareketler[1]["karsi_hesap"] == "Halkbank sentetik hesap"
+
+
 def test_hareket_detayi_tur_ve_kategoriyle_filtrelenir(tmp_path) -> None:
     engine = engine_olustur(f"sqlite:///{tmp_path / 'hareket-detayi.db'}")
     Base.metadata.create_all(engine)

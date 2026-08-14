@@ -154,6 +154,11 @@ Degisiklikler 68 test, Ruff, JavaScript soz dizimi ve diff kontrolunden gecti. C
 panelde kategori seciminin Hareketler sekmesini dogru tur/kategoriyle actigi, ayri
 Kategoriler sekmesi kalmadigi, borc aciklamasi ile cizgi arasinda 20 px bosluk oldugu
 ve masaustunde yatay tasma bulunmadigi dogrulandi.
+Dis transferlerde canonical kaynak hesap bagi korunurken genel gecis hesabi etiketi
+aciklamadaki dogrulanabilir banka adiyla zenginlestirildi. Yapı Kredi bilgisi tasiyan
+Halkbank cikisi artik `Halkbank vadesiz hesap •••• 0964 -> Yapı Kredi` olarak gorunur;
+`Kaynak hesap belirtilmemis` genel etiketi kaldirildi. 69 test, Ruff, format ve canli
+API dogrulamasi basarili oldu.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.

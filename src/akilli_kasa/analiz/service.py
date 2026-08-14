@@ -41,6 +41,25 @@ def _banka_adi(hesap: Hesap) -> str:
     return hesap.ad.split(" vadesiz", 1)[0].split(" kredi", 1)[0]
 
 
+def _aciklamadaki_karsi_banka(aciklama: str) -> str | None:
+    """Transfer aciklamasindaki acik banka adini sunum etiketi olarak kullanir."""
+
+    metin = aciklama.casefold()
+    banka_kaliplari = (
+        (("yapı ve kredi", "yapi ve kredi", "yapı kredi", "yapi kredi"), "Yapı Kredi"),
+        (("garanti",), "Garanti BBVA"),
+        (("ziraat",), "Ziraat Bankası"),
+        (("vakıfbank", "vakifbank"), "VakıfBank"),
+        (("akbank",), "Akbank"),
+        (("qnb",), "QNB"),
+        (("denizbank",), "DenizBank"),
+    )
+    return next(
+        (banka for kaliplar, banka in banka_kaliplari if any(x in metin for x in kaliplar)),
+        None,
+    )
+
+
 def borc_ozeti(session: Session) -> dict:
     """Yalniz aktif ve kaynakli guncel borc stoklarini bir kez toplar."""
 
@@ -295,15 +314,16 @@ def son_hareketler(
     satirlar = session.execute(sorgu.limit(limit)).all()
     hareketler = []
 
-    def hesap_adi(hesap_id: int | None) -> str | None:
+    def hesap_adi(hesap_id: int | None, islem: Islem) -> str | None:
         hesap = hesaplar.get(hesap_id)
         if hesap is None:
             return None
-        if hesap.tur != "gecis":
+        if hesap.tur != "gecis" and hesap.ad != "Diğer banka hesabı":
             return hesap.ad
-        return (
-            "Kart ödeme hesabı" if "kart" in hesap.ad.casefold() else "Kaynak hesap belirtilmemiş"
-        )
+        banka = _aciklamadaki_karsi_banka(islem.aciklama)
+        if banka:
+            return banka
+        return "Kart ödeme hesabı" if "kart" in hesap.ad.casefold() else "Dış transfer karşı hesabı"
 
     def ayak_ekle(islem: Islem, kategori: str, yon: str, hesap_id: int | None) -> None:
         karsi_id = islem.hedef_hesap_id if yon == "CIKIS" else islem.kaynak_hesap_id
@@ -317,8 +337,8 @@ def son_hareketler(
                 "para_birimi": islem.para_birimi,
                 "aciklama": islem.aciklama,
                 "kategori": kategori,
-                "hesap": hesap_adi(hesap_id) or "Hesap bilgisi yok",
-                "karsi_hesap": hesap_adi(karsi_id),
+                "hesap": hesap_adi(hesap_id, islem) or "Hesap bilgisi yok",
+                "karsi_hesap": hesap_adi(karsi_id, islem),
             }
         )
 
