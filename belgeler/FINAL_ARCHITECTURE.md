@@ -39,6 +39,10 @@ SQLite baglantilarinda foreign key zorlanir; migration'lar batch uyumludur. Veri
 Kurallar JSON kosul/eylem, oncelik, aktiflik, stop-processing ve audit ile deterministik calisir; `eval()` kullanilmaz. Mutabakat once tarih/tutar/kaynakla aday daraltir, sonra aciklanabilir agirlikli RapidFuzz skoru verir. Varsayilan politika otomatik merge yerine kullanici onayidir.
 
 Arayuz REST API tuketir. Kimlik dogrulama, roller ve multi-tenant simdilik yoktur. Config ve secret ayridir.
+Ana arayuz ortak yil baglamini kullanan `Genel Bakis`, `Hareketler`, `Kategoriler`,
+`Borclar`, `Hesaplar ve Kartlar` ve `Bordrolar` sekmelerine sahiptir. Genel Bakis
+varsayilan acilir. Detay ekranlari filtre, ozet ve detay sirasini korur; kategori halka
+grafigi secimi sayfa baglamini kaybetmeden modal acar.
 Dashboard ozetten detaya ilerler: kategori listeleri varsayilan olarak sinirlidir ve
 kullanici isterse acilir. Banka hesabi ile kredi karti ayni salt-okunur hesap ozetinde
 turune gore ayrilir; hareket toplamlari canonical `Islem` kaynak/hedef baglarindan uretilir.

@@ -15,7 +15,7 @@ Rapor yili tum ekranlarin ortak baglamidir ve 01.01.2026 taban tarihinden onceye
 
 ### Asama 1 - Navigasyon, Modal ve Ortak Bilesen Temeli
 
-Durum: Uygulaniyor.
+Durum: Tamamlandi.
 
 - Ana vurgu kartinda kaynakli `Toplam Borc` gosterilir.
 - Dort ozet karti `Toplam Gelir`, `Net Gider`, `Islem Sayisi` ve
@@ -33,10 +33,15 @@ Durum: Uygulaniyor.
   cubugu, ozet karti, liste satiri, bos durum ve durum rozeti sozlesmesi kurulur.
 - Modal odak tuzagi, Escape ile kapanma, arka plan kaydirma kilidi ve mobil alt
   panel davranisi desteklenir.
+- Ust ana sekmeler `Genel Bakis`, `Hareketler`, `Kategoriler`, `Borclar`, `Hesaplar ve
+  Kartlar` ve `Bordrolar` olarak her ekranda gorunur; varsayilan sekme `Genel Bakis`tir.
+- Her detay ekrani ayni sirayi izler: yil/arama ve alana ozgu filtreler, uc kartli ozet,
+  ardindan kaydirilabilir detay listesi.
 
 ### Asama 2 - Uzmanlasmis Detay Ekranlari
 
-Durum: Asama 1 sonrasinda.
+Durum: Uygulaniyor. Ortak ekran kabuklari hazir; banka urun dosyalari, kisi sahipligi
+ve belge kaynak gecisleri derinlestirilecektir.
 
 - `Hareketler`: gelir, gider, iade ve transfer sekmeleri; yil, tarih, banka, hesap,
   kart, kategori ve kisi filtreleri; transferin iki ayagini koruyan defter gorunumu.

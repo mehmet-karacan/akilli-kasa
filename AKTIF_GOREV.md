@@ -4,8 +4,8 @@
 DEVAM EDIYOR
 
 ## Hedef
-Yeni panel bilgi mimarisinde Asama 1'i tamamlamak: Toplam Borc vurgusu, tiklanabilir
-ozet kartlari, kategori modal ayrintisi, ortak detay kabugu ve siniflandirma denetimi.
+Yeni panel bilgi mimarisinde Asama 2'yi uygulamak: banka urun dosyalari, kisi filtreleri
+ve belge kaynak gecislerini uzmanlasmis detay ekranlarinda derinlestirmek.
 
 ## Kapsam
 Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
@@ -133,6 +133,19 @@ kategori degisikligi yapilmadi.
 Filtreli hareket API'si dahil 65 test, Ruff ve JavaScript kontrolu basarili oldu.
 Canli panelde kategori modali ile Toplam Gelir detay gecisi; masaustunde konsol hatasi
 olmadan, 390 px mobilde yatay tasma olmadan dogrulandi.
+Ana sekmeler ilk ekrana eklendi; Genel Bakis varsayilan acilir. Hareketler,
+Kategoriler, Borclar, Hesaplar ve Kartlar ile Bordrolar ekranlari ortak filtre, ozet ve
+detay sirasina gecirildi. Hareketlerde yil, tur, hesap/kart ve metin aramasi; diger
+ekranlarda yil ve alana uygun arama filtresi calisir. Hesap ve kart kartlari kendi
+detay baglamina tiklanabilir hale geldi.
+Diger Gider altindaki tum rapor kayitlari yedek sonrasinda yeniden siniflandirildi.
+Kart ekstrelerindeki isyeri kaliplari yeme-icme, market, ulasim, dijital abonelik,
+alisveris, sigorta ve diger acik kategorilere dagitildi. Kart odemesi, dahili transfer,
+nakit cekim, kredi anapara odemesi ve yatirim hareketleri giderden ayrildi; puan/bilgi
+kayitlari rapor disina alindi. Diger Gider grubunda kayit kalmadi.
+Ortak sekme ve bordro ozetleri dahil 69 test, Ruff ve JavaScript kontrolu basarili oldu.
+Canli masaustu panelde tum sekmeler, hareket filtreleri, hesap ve bordro listeleri;
+390 px mobilde yatay tasma ve konsol hatasi olmadan dogrulandi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -173,10 +186,11 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Asama 1'de hesap/kart kartlarini urun dosyasi kabuguna bagla; hareket detayina banka,
-hesap, kart, kategori ve kisi filtre cubugunu ekle. Diger Gider adaylarini kaynak turu
-ve normalize isyeri oruntusuyla denetleyip kullanici onayina sun; ardindan Asama 2'nin
-uzmanlasmis Borclar, Hesaplar ve Kartlar ile Bordrolar ekranlarina gec.
+Asama 2'de hareketlere ayri kisi sahipligi, kategori ve banka filtreleri ekle. Hesap ve
+kart ekranini kurum -> urun -> donem hiyerarsisinde derinlestir; kart ekstre ozeti ve
+banka odemesi mutabakatini urun dosyasina bagla. Bordro detayinda belge kalemlerini ve
+banka maas hareketi eslesmesini goster.
 
 ## Son Commit
-Kaynakli toplam borc hesabini duzelt. Yeni panel Asama 1 degisiklikleri commit bekliyor.
+Panel detay mimarisinin ilk asamasini baslat. Sekme ve siniflandirma degisiklikleri
+commit bekliyor.

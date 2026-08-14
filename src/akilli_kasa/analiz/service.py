@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.domain.models import (
     BorcKalemi,
+    Bordro,
     Hesap,
     Islem,
     IslemKaynagi,
@@ -65,6 +66,38 @@ def borc_ozeti(session: Session) -> dict:
                 "aciklama": x.aciklama,
             }
             for x in kalemler
+        ],
+    }
+
+
+def bordro_ozeti(session: Session, yil: int = 2026) -> dict:
+    """Secilen yilin bordrolarini belgeyi ikinci kez gelir yapmadan ozetler."""
+
+    bordrolar = list(
+        session.scalars(
+            select(Bordro)
+            .where(Bordro.donem >= f"{yil}-01", Bordro.donem <= f"{yil}-12")
+            .order_by(Bordro.donem.desc())
+        )
+    )
+    return {
+        "yil": yil,
+        "toplam_odenen": sum((x.toplam_odenen for x in bordrolar), Decimal("0")),
+        "toplam_kesinti": sum(
+            (x.yasal_kesintiler + x.ek_kesintiler for x in bordrolar), Decimal("0")
+        ),
+        "bordrolar": [
+            {
+                "donem": x.donem,
+                "isveren": x.isveren,
+                "aylik_net_ucret": x.aylik_net_ucret,
+                "aylik_brut_ucret": x.aylik_brut_ucret,
+                "kazanc_toplami": x.kazanc_toplami,
+                "yasal_kesintiler": x.yasal_kesintiler,
+                "ek_kesintiler": x.ek_kesintiler,
+                "toplam_odenen": x.toplam_odenen,
+            }
+            for x in bordrolar
         ],
     }
 
@@ -472,4 +505,5 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 10, yil: int = 202
         "son_hareketler": son_hareketler(session, son_islem_limiti, yil),
         "yan_haklar": yan_hak_ozeti(session, baslangic, bitis),
         "borclar": borc_ozeti(session),
+        "bordrolar": bordro_ozeti(session, yil),
     }

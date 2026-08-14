@@ -292,7 +292,7 @@ def analiz_hareketler(
     yil: int = Query(2026, ge=2026),
     tur: str | None = Query(default=None, pattern=r"^(GELIR|GIDER|IADE|TRANSFER)$"),
     kategori: str | None = Query(default=None, min_length=1, max_length=120),
-    limit: int = Query(200, ge=1, le=500),
+    limit: int = Query(500, ge=1, le=2000),
     db: Session = Depends(db_oturumu),
 ):
     return son_hareketler(db, limit=limit, yil=yil, tur=tur, kategori=kategori)
