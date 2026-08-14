@@ -81,3 +81,14 @@ bolumlerin sirasi degistirilmez.
 - Tema secici ust cubukta bilgisayar, gunes ve ay ikonlu tek bir kompakt kontrol grubudur.
 - Koyu tema saf siyah kullanmaz; finansal okunabilirlik icin lacivert sayfa, kart ve
   ayirici yuzeyleri kullanir.
+
+## 9. Ekran Sirasi ve Ortak Filtreler
+
+- Her ana ekran ayni bilgi sirasini izler: ortak ust panel, ozetler ve kayitlar.
+- Ortak ust panel ekran adi ve aciklamasi ile yil, ay ve tek arama alanini birlikte
+  tasir. Ekrana ozgu filtreler varsa ayni panelin ikinci satirinda gosterilir.
+- Yil ve ay secimi Genel Bakis, Hareketler, Finansal Urunler ve Bordrolar dahil tum
+  ekran verisini yeniden yukler; ekran icinde ikinci bir donem secici bulunmaz.
+- Arama alani tekrar edilmez. Hareketlerde aciklama, kisi, banka ve kategori;
+  Finansal Urunlerde banka ve urun; Bordrolarda donem ve isveren icin kullanilir.
+- Ekran adi veya filtrelerden once ozet karti ya da kayit listesi gosterilmez.

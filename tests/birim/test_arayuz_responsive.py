@@ -18,13 +18,15 @@ def test_mobil_grafik_sutunlari_daralabilir() -> None:
     assert ".bar{width:min(12px,42%)}" in html
 
 
-def test_detay_akisi_ozet_filtre_liste_sirasindadir() -> None:
+def test_detay_akisi_ortak_filtre_ozet_liste_sirasindadir() -> None:
     html = ARAYUZ.read_text(encoding="utf-8")
 
+    title = html.index('id="detailTitle"')
+    filters = html.index('id="detailFilterGroup"')
     summary = html.index('id="detailSummary"')
-    filters = html.index('class="detail-filters"')
     details = html.index('id="detailList"')
-    assert summary < filters < details
+    assert title < filters < summary < details
+    assert html.count('id="detailSearch"') == 1
 
 
 def test_bordro_listesi_teknik_kaynak_metni_gostermez() -> None:

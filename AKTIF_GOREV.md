@@ -222,6 +222,10 @@ ikon zemini dogrulandi.
 Kategori listesindeki kayitlar, Son Hareketler ile ayni liste dilini kullanacak bicimde
 ince ayirici cizgilerle ayrildi; ilk satirda gereksiz ust cizgi gosterilmez ve koyu tema
 ayirici rengi ortak yuzey standardini izler.
+Ana ekranlarin bilgi sirasi ortaklastirildi. Ekran adi/aciklamasi, yil, ay, tek arama
+alani ve varsa ekrana ozgu filtreler ayni ust panelde yer alir; bunun ardindan ozetler
+ve kayitlar gelir. Donem secimi acik sekme dahil tum panel verisini yeniler; detay
+ekranlarindaki yinelenen arama alani kaldirildi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
