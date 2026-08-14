@@ -36,3 +36,7 @@ def test_crud_validation_ve_404(tmp_path) -> None:
         == 422
     )
     assert client.post("/api/v1/ice-aktarma/tara").status_code == 200
+    dashboard = client.get("/api/v1/analiz/dashboard")
+    assert dashboard.status_code == 200
+    assert dashboard.json()["ozet"]["islem_sayisi"] == 0
+    assert dashboard.json()["ozet"]["bekleyen_aday_sayisi"] >= 0

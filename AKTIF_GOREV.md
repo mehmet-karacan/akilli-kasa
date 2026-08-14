@@ -4,27 +4,34 @@
 TAMAMLANDI
 
 ## Hedef
-M12-M14 cok formatli belge analizini tamamlamak ve paneli guvenli olarak yayinlamak.
+Onayli finansal veriyi salt-okunur, kategori odakli bir Dashboard olarak sunmak.
 
 ## Kapsam
-TXT, Markdown, PDF, DOCX, fotograf OCR; finansal aday inceleme/onay API ve paneli.
+Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
+onay bekleyen kaynak kaydi bildirimi.
 
 ## Kapsam Disi
 Authentication, multi-tenant, public SaaS, LLM ve banka entegrasyonlari.
 
 ## Kabul Kriterleri
-Cok formatli sentetik testler ve import-onay-analiz uctan uca akisi gecer.
+Dashboard veri degistiren kontrol icermez; kategori ve aylik grafikler etiketli,
+responsive ve bos veri durumunda anlasilir olur. Tum testler ve Ruff gecer.
 
 ## Yapilanlar
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
 Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda
 LaunchAgent olarak otomatik baslar.
+Ana ekran salt-okunur Dashboard olarak yenilendi. Aylik gelir/gider grafigi, ayri gelir
+ve gider kategori listeleri, gider halka grafigi, son islemler ve onay bekleyen kayit
+uyarisi eklendi.
 
 ## Testler ve Sonuclari
 Python 3.12 ile 36 test, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
 kontrolu basarili; anonim dis istek uygulamaya ulasmadan Cloudflare Access girisine
 yonlenir.
+Dashboard masaustu ve 390 px mobil genislikte yatay tasma, konsol hatasi ve veri
+degistiren form bulunmadan kontrol edildi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -33,7 +40,7 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Yeni urun gereksinimlerini ayri aktif gorev olarak planla.
+Onay bekleyen kayitlari ayri bir yonetim ekraninda kategorilendirme akisini planla.
 
 ## Son Commit
-Cloudflare guvenli yayin kaydi.
+Dashboard yenilemesi.
