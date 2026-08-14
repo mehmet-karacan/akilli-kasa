@@ -69,7 +69,7 @@ def test_toplu_onay_yonleri_korur_ve_farkli_kaynaklari_birlestirir(tmp_path) -> 
 
         assert sonuc.olusturulan == 1
         assert sonuc.eslestirilen == 1
-        assert sonuc.atlanan == 1
+        assert sonuc.atlanan == 0
         assert session.scalar(select(func.count()).select_from(Islem)) == 1
         assert session.scalar(select(func.count()).select_from(IslemKaynagi)) == 2
         islem = session.scalar(select(Islem))

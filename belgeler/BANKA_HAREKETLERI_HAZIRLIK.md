@@ -57,3 +57,16 @@ ardindan gercek dosya yerel `veriler/` alaninda islenir.
   canonical isleme baglanabilir.
 - Sifir tutarli puan, indirim ve bilgi satirlari finansal aday sayacina girmez.
 - Toplu onay tek veritabani transaction'inda tamamlanir; hata halinde tum grup geri alinir.
+
+## Kredi Odeme Plani
+
+- Kredi, banka hesabindan ve kredi kartindan ayri bir borc hesabi olarak modellenir.
+- Yalniz kredi referansinin son dort hanesi uygulama veritabaninda tanimlayici olarak
+  kullanilir; kaynak PDF Git disinda saklanir.
+- Her taksitte tarih, taksit tutari, anapara, faiz, KKDF, BSMV, kalan anapara, odeme
+  tarihi/tutari ve durum ayri alanlarda tutulur.
+- Kredi tutari veya kalan toplam borc tek seferlik gider degildir. Bekleyen taksitler
+  planlanan nakit cikisi; gercek odemeler banka hareketiyle eslestirilecek transfer/borc
+  kapama hareketidir.
+- Ayni PDF hash ile tekrar aktarilmaz. Yeni bir odeme plani ayni kredi hesabini ve taksit
+  satirlarini gunceller; ikinci bir kredi olusturmaz.

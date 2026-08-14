@@ -189,3 +189,38 @@ class PlanKalemi(Base):
     kategori_id: Mapped[int | None] = mapped_column(ForeignKey("kategori.id"))
     aktif: Mapped[bool] = mapped_column(Boolean, default=True)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+
+
+class Kredi(Base):
+    __tablename__ = "kredi"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    hesap_id: Mapped[int] = mapped_column(ForeignKey("hesap.id"), unique=True)
+    banka: Mapped[str] = mapped_column(String(100))
+    referans_sonu: Mapped[str] = mapped_column(String(4))
+    acilis_tarihi: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    kredi_tutari: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    kalan_toplam_borc: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    faiz_orani: Mapped[Decimal] = mapped_column(Numeric(8, 4))
+    toplam_taksit: Mapped[int] = mapped_column(Integer)
+    odenen_taksit: Mapped[int] = mapped_column(Integer)
+    kaynak_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+
+
+class KrediTaksiti(Base):
+    __tablename__ = "kredi_taksiti"
+    __table_args__ = (UniqueConstraint("kredi_id", "sira_no"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kredi_id: Mapped[int] = mapped_column(ForeignKey("kredi.id", ondelete="CASCADE"))
+    sira_no: Mapped[int] = mapped_column(Integer)
+    taksit_tarihi: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    taksit_tutari: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    anapara: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    faiz: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    kkdf: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    bsmv: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    kalan_anapara: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    odeme_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    odeme_tutari: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    durum: Mapped[str] = mapped_column(String(20))

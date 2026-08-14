@@ -19,6 +19,7 @@ KATEGORI_AGACI = {
         "Finansal giderler": ("Banka komisyonu", "Faiz", "Vergi ve harç"),
         "Sigorta": ("Sağlık sigortası", "Araç sigortası", "Diğer sigorta"),
         "Kredi kartı": ("Gelecek dönem taksitleri",),
+        "Kredi": ("Kredi taksiti", "Kredi faizi"),
         "Diğer": ("Diğer gider",),
     },
     "GELIR": {

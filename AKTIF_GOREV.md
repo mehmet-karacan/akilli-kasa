@@ -4,8 +4,8 @@
 TAMAMLANDI
 
 ## Hedef
-Is Bankasi hesap ve kredi karti ozetlerini guvenli ham havuza almak; kaynaklar arasi
-tekrarlari birlestirerek kullanici onayli canonical finans akisina donusturmek.
+Is Bankasi hesap, kredi karti ve kredi odeme planlarini guvenli yerel finans modeline
+almak; gerceklesen hareketlerle borc ve gelecek nakit akisini ayri izlemek.
 
 ## Kapsam
 Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
@@ -46,6 +46,13 @@ Kullanici onayi kesim noktasina kadar toplu uygulandi. Kart hareketleri once isl
 kart odemeleri transfer olur, banka hareketleri isaretli yonunu korur. Ayni ekstredeki
 gercek tekrarlar korunur; yalniz farkli kaynaklardaki guclu eslesmeler bir canonical
 islemde birlesir. Sifir tutarli puan/bilgi satirlari finansal aday sayilmaz.
+Black kart bekleyen grubu kullanici onayiyla canonical akisa alindi. Sonraki kredi
+belgeleri bu onay kesim noktasinin disinda tutuldu.
+Is Bankasi kredi odeme plani icin ayri `kredi` ve `kredi_taksiti` modeli eklendi. Kredi
+anaparasi, faiz, KKDF, BSMV, kalan anapara, odeme tarihi/tutari ve taksit durumu ayri
+alanlarda tutulur. Kalan kredi bakiyesi gider toplamlarina tek seferde yazilmaz; bekleyen
+taksitler nakit akis planina eklenir. Ayni dosya tekrar islenmez, yeni plan mevcut kredi
+kaydini gunceller.
 
 ## Testler ve Sonuclari
 Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
@@ -56,6 +63,8 @@ degistiren form bulunmadan kontrol edildi. Banka aktarimi tekrarlandiginda yeni 
 kayit uretilmedigi dogrulandi.
 Toplu onay sonrasi eski kesim noktasinda pozitif bekleyen aday kalmadigi; yeni Black
 kart ekstrelerinin ayri bekleyen grup olarak gorundugu dogrulandi.
+Black kart grubu onaylandiktan sonra pozitif finansal aday sayisinin sifira indigi;
+kredi PDF'sindeki odeme planinin eksiksiz ve tekrar aktarimsiz kaydedildigi dogrulandi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -64,9 +73,8 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Yeni Black kart ham hareketlerini kullanici karariyla onayla. Eslesmeyen isyeri
-aciklamalari icin kategori kurallarini genislet; planlanan taksitleri gerceklesen ekstre
-satirlari geldikce kapat.
+Dashboard'a varlik, kredi/kart borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri
+gercek banka odemeleri geldikce kapat; eslesmeyen isyeri kategorilerini genislet.
 
 ## Son Commit
-Kaynak yonlu atomik toplu onay ve ikinci kart aktarimi.
+Kredi odeme plani ve onceki bekleyenlerin onayi.

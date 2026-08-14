@@ -30,7 +30,7 @@ class KaynakTopluOnayServisi:
                 select(KaynakKayit)
                 .where(
                     KaynakKayit.id <= en_fazla_kayit_id,
-                    KaynakKayit.tutar.is_not(None),
+                    KaynakKayit.tutar > 0,
                     KaynakKayit.id.not_in(bagli),
                 )
                 .order_by(self._onay_onceligi(), KaynakKayit.islem_zamani, KaynakKayit.id)
