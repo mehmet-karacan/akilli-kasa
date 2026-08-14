@@ -56,6 +56,13 @@ PDF ve XLSX kaniti varsa yeni para hareketi yaratmak yerine mevcut canonical isl
 kaynak bagi eklenir. Halkbank kredi izleme XLSX'indeki birlesik faiz+vergi+fon tutari
 `KrediTaksiti.finansman_maliyeti` alanindadir; bilesenler kaynakta ayrismiyorsa tahmin
 edilmez. Kalan taksitlerin tamami `KrediTaksiti` ve gelecek `PlanKalemi` olarak izlenir.
+Is Bankasi eski Excel `.xls` hesap dis aktarimlari hesap sonu, imzali tutar, bakiye ve
+referansla okunur. Kart hesap ozeti ile donem ici hareket PDF'leri ayri parser profilleridir;
+donem ici belgedeki sondaki arti isareti odeme/iade, eksi isareti harcama anlaminda
+normalize edilir. Ayni hareket baska ekstrede veya hesap dokumunde varsa parmak izi ve
+mutabakatla yeni islem yerine mevcut canonical isleme kaynak kaniti olarak baglanir.
+Dashboard ana sayfasinda gecici banka dosyalari listesi gosterilmez; bu veri ileride
+kurum ve belge merkezine ozetten detaya inen ayri bir deneyim olarak yerlestirilecektir.
 Isveren yemek ve benzeri yan haklari banka hesabi veya gelir degildir. `YanHakCuzdani`
 bakiye anlik goruntusunu, `YanHakHareketi` ise yukleme ve kullanimlari ayri tutar.
 Yukleme gelir toplamına, kullanim gider toplamına girmez. Tarih, tutar ve isyeriyle

@@ -5,6 +5,8 @@ from akilli_kasa.ice_aktarma.halkbank import HalkbankHesapOzetiParser
 from akilli_kasa.ice_aktarma.halkbank_excel import HalkbankHesapExcelParser
 from akilli_kasa.ice_aktarma.halkbank_kart import HalkbankKrediKartiParser
 from akilli_kasa.ice_aktarma.isbankasi import IsBankasiHesapOzetiParser
+from akilli_kasa.ice_aktarma.isbankasi_donem_ici import IsBankasiDonemIciParser
+from akilli_kasa.ice_aktarma.isbankasi_excel import IsBankasiHesapExcelParser
 from akilli_kasa.ice_aktarma.isbankasi_kart import IsBankasiKrediKartiParser
 from akilli_kasa.ice_aktarma.whatsapp import WhatsAppZipParser
 
@@ -15,7 +17,9 @@ class ParserRegistry:
             WhatsAppZipParser(),
             MetinParser(),
             HalkbankHesapExcelParser(),
+            IsBankasiHesapExcelParser(),
             HalkbankKrediKartiParser(),
+            IsBankasiDonemIciParser(),
             IsBankasiKrediKartiParser(),
             IsBankasiHesapOzetiParser(),
             HalkbankHesapOzetiParser(),

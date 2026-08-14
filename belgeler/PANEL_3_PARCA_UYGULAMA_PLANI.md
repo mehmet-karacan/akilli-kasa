@@ -38,7 +38,9 @@ Durum: Tamamlandi.
 ## Parca 2 - Banka ve Kart Dosyalari
 
 Durum: Uygulaniyor. Banka bazli hesap, kart ve kredi dosyalari ile 2026 yil siniri
-tamamlandi; ekstre donem mutabakati ve aylik kart karsilastirmasi siradaki adimdir.
+tamamlandi. Ana ekrandaki gecici banka dosyasi listesi kaldirildi; banka ve belge detayi
+ozetten detaya inen ayri deneyimde yeniden ele alinacaktir. Ekstre donem mutabakati ve
+aylik kart karsilastirmasi siradaki adimdir.
 
 ### Bilgi Mimarisi
 

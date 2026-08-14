@@ -278,8 +278,12 @@ def analiz_aylar(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturu
 
 
 @router.get("/analiz/dashboard")
-def analiz_dashboard(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturumu)):
-    return dashboard_ozeti(db, yil=yil)
+def analiz_dashboard(
+    yil: int = Query(2026, ge=2026),
+    son_islem_limiti: int = Query(50, ge=5, le=200),
+    db: Session = Depends(db_oturumu),
+):
+    return dashboard_ozeti(db, son_islem_limiti=son_islem_limiti, yil=yil)
 
 
 @router.get("/analiz/banka-dosyalari")

@@ -43,7 +43,9 @@ Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullani
 - WhatsApp ZIP sohbet aktarimi ve tutar adaylari.
 - TXT/Markdown, Word, PDF ve yerel Tesseract OCR ile gorsel aktarimi.
 - Is Bankasi vadesiz hesap ozeti PDF parser'i.
+- Is Bankasi vadesiz hesap `.xls` dis aktarim parser'i.
 - Is Bankasi kredi karti hesap ozeti PDF parser'i.
+- Is Bankasi kredi karti donem ici hareket PDF parser'i.
 - Is Bankasi kredi odeme plani parser'i ve yapilandirilmis kredi modeli.
 - Halkbank vadesiz hesap ozeti parser'i ve mobil kredi ozeti modeli.
 - Halkbank vadesiz hesap XLSX parser'i; birden cok hesabi son dort haneyle ayri tutar.
@@ -76,7 +78,9 @@ alinana kadar bekleyen kalir.
 | Genel PDF | Banka/kart profiline uymayan PDF | `ice_aktarma/belgeler.py` | Metin veya OCR kayitlari |
 | Gorsel | PNG, JPEG, TIFF, WebP | `ice_aktarma/belgeler.py` | Yerel OCR kayitlari |
 | Is Bankasi hesap ozeti | Hesap ozeti hareket tablosu | `ice_aktarma/isbankasi.py` | `BANKA_HAREKETI` |
+| Is Bankasi hesap XLS | Tarih/saat, imzali tutar, bakiye ve aciklama sutunlari | `ice_aktarma/isbankasi_excel.py` | Hesap referansli `BANKA_HAREKETI` |
 | Is Bankasi kart ekstresi | Kredi karti hesap ozeti ve taksit sutunu | `ice_aktarma/isbankasi_kart.py` | Harcama, iade ve kart odemesi |
+| Is Bankasi donem ici kart | Sonunda arti/eksi isareti bulunan hareket tablosu | `ice_aktarma/isbankasi_donem_ici.py` | Harcama, iade ve kart odemesi |
 | Is Bankasi kredi plani | Kredi odeme plani tablosu | `kredi/isbankasi.py` | Kredi ve kredi taksitleri |
 | Halkbank hesap ozeti | Tarih, imzali tutar, bakiye ve aciklama tablosu | `ice_aktarma/halkbank.py` | `BANKA_HAREKETI` |
 | Halkbank hesap XLSX | Hesap bilgileri ile islem tarihi/aciklama/tutar/bakiye sutunlari | `ice_aktarma/halkbank_excel.py` | Hesap referansli `BANKA_HAREKETI` |
@@ -227,7 +231,7 @@ Yeni kural eklerken genel alt dize cakismalarina dikkat et. Ornegin `taksiti` ic
 | Parser secimi | `src/akilli_kasa/ice_aktarma/registry.py` |
 | Banka hesabi parser'i | `src/akilli_kasa/ice_aktarma/isbankasi.py` |
 | Halkbank parser'i | `src/akilli_kasa/ice_aktarma/halkbank.py` |
-| Kredi karti parser'lari | `src/akilli_kasa/ice_aktarma/isbankasi_kart.py`, `src/akilli_kasa/ice_aktarma/halkbank_kart.py` |
+| Kredi karti parser'lari | `src/akilli_kasa/ice_aktarma/isbankasi_kart.py`, `src/akilli_kasa/ice_aktarma/isbankasi_donem_ici.py`, `src/akilli_kasa/ice_aktarma/halkbank_kart.py` |
 | Kredi odeme plani | `src/akilli_kasa/kredi/isbankasi.py` |
 | Halkbank kredi ozeti | `src/akilli_kasa/kredi/halkbank.py` |
 | Bordro ve ucret bildirimi | `src/akilli_kasa/bordro/service.py` |

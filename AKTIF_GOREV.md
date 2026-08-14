@@ -102,6 +102,16 @@ Rapor yili secimi banka/kart bolumunden ust cubuga tasindi ve tum Dashboard icin
 filtre yapildi. Toplamlar, aylik seri, kategoriler, son hareketler, hesap/kart ozetleri,
 banka dosyalari, bekleyen adaylar ve yan hak hareketleri ayni yil araligini kullanir.
 Global yil filtresi dahil 61 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
+Is Bankasi tam kaynak paketi yeniden denetlendi. Eski `.xls` vadesiz hesap dis aktarimi
+ve donem ici kart hareketi PDF profilleri eklendi; uc kart ayri referanslarla korunup
+mevcut canonical kayitlara kaynak kaniti olarak baglandi. Gercekten eksik hareketler
+olusturuldu, ikinci aktarim yeni dosya veya hareket uretmedi. Pozitif bekleyen kaynak ve
+kaynaksiz canonical islem sayisi sifirdir. Paket ile veritabani yedegi Git disindadir.
+Kategoriler ve son hareketler ilk bes satirda kapanir; `Tumunu gor` acildiginda panel
+boyu uzamaz, liste kendi icinde dikey kayar. Gecici `Banka dosyalari` bolumu ana ekrandan
+kaldirildi; banka ve belge detayi daha anlamli ayri deneyimde yeniden tasarlanacaktir.
+Yeni Is Bankasi parser profilleri dahil 63 test, Ruff, migration ve JavaScript kontrolu
+basarili oldu.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -148,4 +158,4 @@ ve ekstre belge merkezlerini uygula. Yeni banka belgesi gelirse acik bir onay ke
 noktasi kullan.
 
 ## Son Commit
-Global rapor yilini tum Dashboard'a uygula.
+Is Bankasi kaynak paketini tamamla ve panel listelerini duzenle.
