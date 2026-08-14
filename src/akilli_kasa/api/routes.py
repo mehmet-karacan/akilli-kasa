@@ -281,26 +281,32 @@ def analiz_aylar(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturu
 @router.get("/analiz/dashboard")
 def analiz_dashboard(
     yil: int = Query(2026, ge=2026),
+    ay: int | None = Query(default=None, ge=1, le=12),
     son_islem_limiti: int = Query(50, ge=5, le=200),
     db: Session = Depends(db_oturumu),
 ):
-    return dashboard_ozeti(db, son_islem_limiti=son_islem_limiti, yil=yil)
+    return dashboard_ozeti(db, son_islem_limiti=son_islem_limiti, yil=yil, ay=ay)
 
 
 @router.get("/analiz/hareketler")
 def analiz_hareketler(
     yil: int = Query(2026, ge=2026),
+    ay: int | None = Query(default=None, ge=1, le=12),
     tur: str | None = Query(default=None, pattern=r"^(GELIR|GIDER|IADE|TRANSFER)$"),
     kategori: str | None = Query(default=None, min_length=1, max_length=120),
     limit: int = Query(500, ge=1, le=2000),
     db: Session = Depends(db_oturumu),
 ):
-    return son_hareketler(db, limit=limit, yil=yil, tur=tur, kategori=kategori)
+    return son_hareketler(db, limit=limit, yil=yil, ay=ay, tur=tur, kategori=kategori)
 
 
 @router.get("/analiz/banka-dosyalari")
-def analiz_banka_dosyalari(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturumu)):
-    return banka_dosyalari(db, yil)
+def analiz_banka_dosyalari(
+    yil: int = Query(2026, ge=2026),
+    ay: int | None = Query(default=None, ge=1, le=12),
+    db: Session = Depends(db_oturumu),
+):
+    return banka_dosyalari(db, yil, ay)
 
 
 @router.get("/planlar")

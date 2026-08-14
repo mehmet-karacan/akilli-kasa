@@ -26,9 +26,15 @@ GORUNMEYEN_HESAPLAR = {
 RAPOR_BASLANGICI = datetime(2026, 1, 1)
 
 
-def _yil_araligi(yil: int) -> tuple[datetime, datetime]:
+def _yil_araligi(yil: int, ay: int | None = None) -> tuple[datetime, datetime]:
     if yil < RAPOR_BASLANGICI.year:
         raise ValueError("Raporlama 01.01.2026 tarihinde baslar")
+    if ay is not None and not 1 <= ay <= 12:
+        raise ValueError("Ay 1 ile 12 arasinda olmalidir")
+    if ay is not None:
+        baslangic = datetime(yil, ay, 1)
+        bitis = datetime(yil + (ay == 12), 1 if ay == 12 else ay + 1, 1)
+        return baslangic, bitis
     return datetime(yil, 1, 1), datetime(yil + 1, 1, 1)
 
 
@@ -89,13 +95,16 @@ def borc_ozeti(session: Session) -> dict:
     }
 
 
-def bordro_ozeti(session: Session, yil: int = 2026) -> dict:
+def bordro_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> dict:
     """Secilen yilin bordrolarini belgeyi ikinci kez gelir yapmadan ozetler."""
 
     bordrolar = list(
         session.scalars(
             select(Bordro)
-            .where(Bordro.donem >= f"{yil}-01", Bordro.donem <= f"{yil}-12")
+            .where(
+                Bordro.donem >= (f"{yil}-{ay:02d}" if ay else f"{yil}-01"),
+                Bordro.donem <= (f"{yil}-{ay:02d}" if ay else f"{yil}-12"),
+            )
             .order_by(Bordro.donem.desc())
         )
     )
@@ -121,8 +130,8 @@ def bordro_ozeti(session: Session, yil: int = 2026) -> dict:
     }
 
 
-def finans_ozeti(session: Session, yil: int = 2026) -> dict[str, Decimal]:
-    baslangic, bitis = _yil_araligi(yil)
+def finans_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> dict[str, Decimal]:
+    baslangic, bitis = _yil_araligi(yil, ay)
     gelir = session.scalar(
         select(func.coalesce(func.sum(Islem.tutar), 0)).where(
             Islem.tur == "GELIR",
@@ -156,10 +165,12 @@ def finans_ozeti(session: Session, yil: int = 2026) -> dict[str, Decimal]:
     }
 
 
-def kategori_ozeti(session: Session, tur: str = "GIDER", yil: int = 2026) -> list[dict]:
+def kategori_ozeti(
+    session: Session, tur: str = "GIDER", yil: int = 2026, ay: int | None = None
+) -> list[dict]:
     """Kategori atanmamis islemleri de gorunur tutarak buyukten kucuge ozetle."""
 
-    baslangic, bitis = _yil_araligi(yil)
+    baslangic, bitis = _yil_araligi(yil, ay)
     kategori = func.coalesce(Kategori.ad, "Kategorisiz")
     satirlar = session.execute(
         select(kategori, func.sum(Islem.tutar), func.count(Islem.id))
@@ -198,10 +209,10 @@ def kategori_ozeti(session: Session, tur: str = "GIDER", yil: int = 2026) -> lis
     return sonuc
 
 
-def aylik_ozet(session: Session, yil: int = 2026) -> list[dict]:
+def aylik_ozet(session: Session, yil: int = 2026, ay: int | None = None) -> list[dict]:
     """Transferleri dislayarak gelir ve giderleri ay bazinda hesapla."""
 
-    baslangic, bitis = _yil_araligi(yil)
+    baslangic, bitis = _yil_araligi(yil, ay)
     donem = func.strftime("%Y-%m", Islem.islem_zamani)
     satirlar = session.execute(
         select(
@@ -235,10 +246,10 @@ def aylik_ozet(session: Session, yil: int = 2026) -> list[dict]:
     ]
 
 
-def hesap_ozeti(session: Session, yil: int = 2026) -> list[dict]:
+def hesap_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> list[dict]:
     """Banka ve kart hesaplarinin onayli hareket ozetini dondur."""
 
-    baslangic, bitis = _yil_araligi(yil)
+    baslangic, bitis = _yil_araligi(yil, ay)
     hesaplar = list(
         session.scalars(
             select(Hesap)
@@ -286,12 +297,13 @@ def son_hareketler(
     session: Session,
     limit: int = 10,
     yil: int = 2026,
+    ay: int | None = None,
     tur: str | None = None,
     kategori: str | None = None,
 ) -> list[dict]:
     """Canonical islemleri hesap bazli arti/eksi defter ayaklarina acar."""
 
-    baslangic, bitis = _yil_araligi(yil)
+    baslangic, bitis = _yil_araligi(yil, ay)
     hesaplar = {x.id: x for x in session.scalars(select(Hesap))}
     sorgu = (
         select(Islem, Kategori.ad)
@@ -354,10 +366,10 @@ def son_hareketler(
     return hareketler[:limit]
 
 
-def banka_dosyalari(session: Session, yil: int = 2026) -> dict:
+def banka_dosyalari(session: Session, yil: int = 2026, ay: int | None = None) -> dict:
     """Secilen yildaki banka, hesap, kart ve kredi ozetlerini kurum bazinda toplar."""
 
-    baslangic, bitis = _yil_araligi(yil)
+    baslangic, bitis = _yil_araligi(yil, ay)
     hesaplar = list(
         session.scalars(
             select(Hesap)
@@ -490,10 +502,12 @@ def banka_dosyalari(session: Session, yil: int = 2026) -> dict:
     }
 
 
-def dashboard_ozeti(session: Session, son_islem_limiti: int = 10, yil: int = 2026) -> dict:
+def dashboard_ozeti(
+    session: Session, son_islem_limiti: int = 10, yil: int = 2026, ay: int | None = None
+) -> dict:
     """Salt-okunur ana panel icin gereken canonical veriyi tek cevapta dondur."""
 
-    baslangic, bitis = _yil_araligi(yil)
+    baslangic, bitis = _yil_araligi(yil, ay)
     islem_sayisi = session.scalar(
         select(func.count(Islem.id)).where(
             Islem.raporlama_disi.is_(False),
@@ -513,17 +527,18 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 10, yil: int = 202
     )
     return {
         "yil": yil,
+        "ay": ay,
         "ozet": {
-            **finans_ozeti(session, yil),
+            **finans_ozeti(session, yil, ay),
             "islem_sayisi": islem_sayisi or 0,
             "bekleyen_aday_sayisi": bekleyen_aday_sayisi or 0,
         },
-        "aylar": aylik_ozet(session, yil),
-        "gider_kategorileri": kategori_ozeti(session, "GIDER", yil),
-        "gelir_kategorileri": kategori_ozeti(session, "GELIR", yil),
-        "hesaplar": hesap_ozeti(session, yil),
-        "son_hareketler": son_hareketler(session, son_islem_limiti, yil),
+        "aylar": aylik_ozet(session, yil, ay),
+        "gider_kategorileri": kategori_ozeti(session, "GIDER", yil, ay),
+        "gelir_kategorileri": kategori_ozeti(session, "GELIR", yil, ay),
+        "hesaplar": hesap_ozeti(session, yil, ay),
+        "son_hareketler": son_hareketler(session, son_islem_limiti, yil, ay),
         "yan_haklar": yan_hak_ozeti(session, baslangic, bitis),
         "borclar": borc_ozeti(session),
-        "bordrolar": bordro_ozeti(session, yil),
+        "bordrolar": bordro_ozeti(session, yil, ay),
     }

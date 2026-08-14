@@ -127,3 +127,18 @@ def test_halkbank_hesap_referansi_ayri_hesaba_yazilir(tmp_path) -> None:
         islem = session.scalar(select(Islem))
         hesap = session.get(Hesap, islem.kaynak_hesap_id)
         assert hesap.ad == "Halkbank vadesiz hesap •••• 9999"
+
+
+def test_kart_hesaptan_aktarim_alacagi_iade_degil_transferdir() -> None:
+    kaynak = KaynakKayit(
+        kaynak_dosya_id=1,
+        sira_no=1,
+        ham_metin="4214-2181645HESAPTANAKTARIM4370İNTERAKTİF",
+        ham_veri={"kart_sonu": "8518"},
+        islem_zamani=datetime(2026, 2, 1),
+        tutar=Decimal("91216.16"),
+        aciklama="4214-2181645HESAPTANAKTARIM4370İNTERAKTİF",
+        kayit_turu="KART_ALACAK_HAREKETI",
+    )
+
+    assert KaynakTopluOnayServisi._tur(kaynak) == "TRANSFER"

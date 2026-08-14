@@ -159,6 +159,19 @@ aciklamadaki dogrulanabilir banka adiyla zenginlestirildi. Yapı Kredi bilgisi t
 Halkbank cikisi artik `Halkbank vadesiz hesap •••• 0964 -> Yapı Kredi` olarak gorunur;
 `Kaynak hesap belirtilmemis` genel etiketi kaldirildi. 69 test, Ruff, format ve canli
 API dogrulamasi basarili oldu.
+OSB paneli tasarim referansi olarak incelendi. Ust basliktaki Rapor Yili kontrolu
+kaldirildi; sekmelerin altina tum ekranlarda gorunen yil/ay Donem filtresi eklendi.
+Varsayilan `2026 / Tum Yil`dir, ay secimi dashboard, hareketler, kategoriler,
+hesap/kart ozetleri, banka ozetleri, yan haklar ve bordrolari ayni anda filtreler.
+Ozet kartlarindaki dekoratif oklar kaldirildi. Detay ekran basliklari 22 px kompakt
+bilesene tasindi ve gereksiz geri oku kaldirildi. Hareket satirlarina ortak kategori
+rozeti, daha dengeli ikon kutusu, hover yuzeyi ve tabular tutar hiyerarsisi eklendi.
+Iade denetiminde 150.720,44 TL'nin 95.427,81 TL'lik dort `HESAPTAN AKTARIM` kaydinin
+yanlislikla iade sayildigi bulundu. Yerel yedek alindiktan sonra bu kayitlar Is Bankasi
+vadesiz hesap -> 8518 kart odemesi transferine cevrildi. Belgece acik iade/alacak
+hareketleri korunarak iade toplami 55.292,63 TL'ye indi. Gelecek aktarimlarda ayni
+aciklama kalibi otomatik olarak transfer olur. 70 test, Ruff, format, JavaScript ve
+canli yil/ay filtre dogrulamasi basarili oldu.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.

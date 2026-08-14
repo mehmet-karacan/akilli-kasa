@@ -112,6 +112,11 @@ class KaynakTopluOnayServisi:
 
     @staticmethod
     def _tur(kaynak: KaynakKayit) -> str:
+        aciklama = metin_normalize(kaynak.aciklama or "")
+        if kaynak.kayit_turu == "KART_ALACAK_HAREKETI" and any(
+            kalip in aciklama for kalip in ("hesaptan aktarim", "hesaptanaktarim")
+        ):
+            return "TRANSFER"
         if kaynak.kayit_turu == "KART_ODEMESI":
             return "TRANSFER"
         if kaynak.kayit_turu in {"KART_IADESI", "KART_ALACAK_HAREKETI"}:

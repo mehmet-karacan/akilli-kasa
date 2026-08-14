@@ -268,6 +268,8 @@ def test_dashboard_secilen_yili_tum_ozetlere_uygular(tmp_path) -> None:
         s.commit()
 
         rapor_2026 = dashboard_ozeti(s, yil=2026)
+        rapor_haziran_2026 = dashboard_ozeti(s, yil=2026, ay=6)
+        rapor_mayis_2026 = dashboard_ozeti(s, yil=2026, ay=5)
         rapor_2027 = dashboard_ozeti(s, yil=2027)
 
         assert rapor_2026["yil"] == 2026
@@ -276,6 +278,10 @@ def test_dashboard_secilen_yili_tum_ozetlere_uygular(tmp_path) -> None:
         assert rapor_2026["aylar"][0]["donem"] == "2026-06"
         assert rapor_2026["hesaplar"][0]["giris"] == Decimal("100.00")
         assert [x["aciklama"] for x in rapor_2026["son_hareketler"]] == ["2026 sentetik gelir"]
+        assert rapor_haziran_2026["ay"] == 6
+        assert rapor_haziran_2026["ozet"]["gelir"] == Decimal("100.00")
+        assert rapor_mayis_2026["ozet"]["gelir"] == Decimal("0")
+        assert rapor_mayis_2026["son_hareketler"] == []
 
         assert rapor_2027["yil"] == 2027
         assert rapor_2027["ozet"]["gelir"] == Decimal("0")

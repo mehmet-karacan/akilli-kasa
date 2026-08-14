@@ -38,6 +38,9 @@ Durum: Tamamlandi.
   ayrintisi yeni ekran yerine `Hareketler` icindeki kategori filtresini kullanir.
 - Her detay ekrani ayni sirayi izler: yil/arama ve alana ozgu filtreler, uc kartli ozet,
   ardindan kaydirilabilir detay listesi.
+- OSB referansindaki sabit filtre mantigi Akilli Kasa temasina uyarlandi: sekmelerin
+  altindaki tek `Donem` seridi yil ve ayi Genel Bakis dahil tum ekranlara uygular.
+  Ekran basliklari kompakt, geri oku olmadan ve ortak sekme navigasyonuyla sunulur.
 
 ### Asama 2 - Uzmanlasmis Detay Ekranlari
 

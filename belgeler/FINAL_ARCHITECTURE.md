@@ -65,6 +65,10 @@ cubugundaki tek secim toplamlar, grafikler, kategoriler, hareket defteri, hesap/
 ozetleri, banka dosyalari ve yan hak hareketleri icin ortak donem baglamidir. Kurum
 giris/cikis toplamlari ayni banka icindeki hesap-kart transferini iki
 kez saymaz; transfer hacmi canonical islem basina bir kez hesaplanir.
+Ust baslikta ayri rapor yili kontrolu yoktur. Sekmelerin altindaki sabit `Donem`
+filtresi yil ve istege bagli ayi tum ekranlara birlikte uygular; varsayilan baglam
+`2026 / Tum Yil`dir. Detay ekranlari bu global donemi tekrar eden yerel yil filtresi
+uretmez.
 Halkbank XLSX hesap dis aktarimlari `HalkbankHesapExcelParser` ile okunur; hesap sonu
 canonical yonlendirmede korunur ve farkli vadesiz hesaplar birlestirilmez. Ayni hareketin
 PDF ve XLSX kaniti varsa yeni para hareketi yaratmak yerine mevcut canonical isleme
@@ -76,6 +80,8 @@ referansla okunur. Kart hesap ozeti ile donem ici hareket PDF'leri ayri parser p
 donem ici belgedeki sondaki arti isareti odeme/iade, eksi isareti harcama anlaminda
 normalize edilir. Ayni hareket baska ekstrede veya hesap dokumunde varsa parmak izi ve
 mutabakatla yeni islem yerine mevcut canonical isleme kaynak kaniti olarak baglanir.
+Kart ekstresindeki `HESAPTAN AKTARIM` alacak hareketi iade degil, vadesiz hesaptan
+karta yapilan odemedir ve `TRANSFER` olarak modellenir.
 Dashboard ana sayfasinda gecici banka dosyalari listesi gosterilmez; bu veri ileride
 kurum ve belge merkezine ozetten detaya inen ayri bir deneyim olarak yerlestirilecektir.
 Isveren yemek ve benzeri yan haklari banka hesabi veya gelir degildir. `YanHakCuzdani`
