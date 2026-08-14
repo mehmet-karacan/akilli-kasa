@@ -25,9 +25,12 @@ LaunchAgent olarak otomatik baslar.
 Ana ekran salt-okunur Dashboard olarak yenilendi. Aylik gelir/gider grafigi, ayri gelir
 ve gider kategori listeleri, gider halka grafigi, son islemler ve onay bekleyen kayit
 uyarisi eklendi.
+Onayli kategori agaci ve deterministik metin kurallari eklendi. Kategorisiz islemler
+otomatik olarak uygun alt kategoriye, eslesmeyenler `Diger gider` veya `Diger gelir`
+kategorisine atanir. Bakiye bildirimleri rapor disi, kart odemeleri transfer sayilir.
 
 ## Testler ve Sonuclari
-Python 3.12 ile 36 test, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
+Python 3.12 ile 37 test, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
 kontrolu basarili; anonim dis istek uygulamaya ulasmadan Cloudflare Access girisine
 yonlenir.
 Dashboard masaustu ve 390 px mobil genislikte yatay tasma, konsol hatasi ve veri
@@ -40,7 +43,10 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Onay bekleyen kayitlari ayri bir yonetim ekraninda kategorilendirme akisini planla.
+Kullanicinin saglayacagi banka hareketlerini 1 Ocak 2026 tarihinden itibaren ice aktar.
+CSV/XLSX/PDF sutunlarini banka hesaplarina esle; benzersiz islem parmak izi ile tekrar
+aktarimi engelle; WhatsApp ve belge kayitlariyla mutabakat yap; bakiye satirlarini islem
+olarak alma. Gercek dosya gelmeden banka formatina ozel varsayim veya fixture ekleme.
 
 ## Son Commit
-Dashboard yenilemesi.
+Kategori agaci ve otomatik siniflandirma.

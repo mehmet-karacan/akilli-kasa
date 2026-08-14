@@ -1,0 +1,185 @@
+from dataclasses import dataclass
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from akilli_kasa.domain.models import Hesap, Islem, Kategori
+from akilli_kasa.normalizasyon import metin_normalize
+
+KATEGORI_AGACI = {
+    "GIDER": {
+        "Sağlık": ("Eczane ve ilaç", "Doktor ve hastane", "Sağlık ürünleri"),
+        "Yeme ve içme": ("Restoran ve kafe", "Market", "Yemek siparişi"),
+        "Faturalar": ("Elektrik", "Su", "Doğalgaz", "İnternet", "Telefon"),
+        "Ulaşım": ("Akaryakıt", "Taksi", "Toplu taşıma", "Uçak ve otobüs", "Otopark"),
+        "Konut": ("Kira", "Aidat", "Bakım ve onarım"),
+        "Alışveriş": ("Giyim", "Ev ve yaşam", "Elektronik", "Kişisel bakım"),
+        "Eğlence": ("Etkinlik", "Dijital abonelik", "Hobi"),
+        "Eğitim": ("Kurs", "Kitap ve kırtasiye"),
+        "Finansal giderler": ("Banka komisyonu", "Faiz", "Vergi ve harç"),
+        "Diğer": ("Diğer gider",),
+    },
+    "GELIR": {
+        "Gelirler": ("Maaş", "Ek gelir", "Satış", "İade", "Hediye", "Diğer gelir"),
+    },
+    "TRANSFER": {"Finansal hareketler": ("Kart ödemesi", "Hesaplar arası transfer")},
+    "RAPOR_DISI": {"Rapor dışı": ("Bakiye bildirimi", "Bilgi kaydı")},
+}
+
+
+@dataclass(frozen=True)
+class KategoriKarari:
+    tur: str
+    ust: str
+    alt: str
+    raporlama_disi: bool = False
+
+
+KURALLAR = (
+    (
+        ("guncel bakiye", "mevcut bakiye", "kullanilabilir bakiye"),
+        KategoriKarari("RAPOR_DISI", "Rapor dışı", "Bakiye bildirimi", True),
+    ),
+    (
+        ("kart odeme", "kredi karti odeme", "ek kart odeme"),
+        KategoriKarari("TRANSFER", "Finansal hareketler", "Kart ödemesi"),
+    ),
+    (("eczane", "ilac", "medikal"), KategoriKarari("GIDER", "Sağlık", "Eczane ve ilaç")),
+    (
+        ("doktor", "hastane", "muayene", "klinik"),
+        KategoriKarari("GIDER", "Sağlık", "Doktor ve hastane"),
+    ),
+    (("saglik", "vitamin"), KategoriKarari("GIDER", "Sağlık", "Sağlık ürünleri")),
+    (
+        ("yemek siparis", "yemeksepeti", "getir yemek"),
+        KategoriKarari("GIDER", "Yeme ve içme", "Yemek siparişi"),
+    ),
+    (
+        ("kafe", "cafe", "kahve", "starbucks", "restoran", "restaurant", "yemek", "icecek"),
+        KategoriKarari("GIDER", "Yeme ve içme", "Restoran ve kafe"),
+    ),
+    (
+        ("market", "migros", "carrefour", "a101", "bim", "sok market"),
+        KategoriKarari("GIDER", "Yeme ve içme", "Market"),
+    ),
+    (("aski", "su faturasi"), KategoriKarari("GIDER", "Faturalar", "Su")),
+    (("elektrik", "enerjisa", "edas"), KategoriKarari("GIDER", "Faturalar", "Elektrik")),
+    (("dogalgaz", "igdas"), KategoriKarari("GIDER", "Faturalar", "Doğalgaz")),
+    (("internet", "turknet"), KategoriKarari("GIDER", "Faturalar", "İnternet")),
+    (
+        ("telefon", "turkcell", "vodafone", "turk telekom"),
+        KategoriKarari("GIDER", "Faturalar", "Telefon"),
+    ),
+    (("benzin", "motorin", "akaryakit", "petrol"), KategoriKarari("GIDER", "Ulaşım", "Akaryakıt")),
+    (("taksi", "uber", "bitaksi"), KategoriKarari("GIDER", "Ulaşım", "Taksi")),
+    (("metro", "otobus", "ulasim kart"), KategoriKarari("GIDER", "Ulaşım", "Toplu taşıma")),
+    (
+        ("ucak", "havayolu", "thy", "pegasus", "otobus bileti"),
+        KategoriKarari("GIDER", "Ulaşım", "Uçak ve otobüs"),
+    ),
+    (("otopark", "park ucreti"), KategoriKarari("GIDER", "Ulaşım", "Otopark")),
+    (("kira",), KategoriKarari("GIDER", "Konut", "Kira")),
+    (("aidat",), KategoriKarari("GIDER", "Konut", "Aidat")),
+    (("tamir", "bakim", "servis"), KategoriKarari("GIDER", "Konut", "Bakım ve onarım")),
+    (("giyim", "ayakkabi", "magaza"), KategoriKarari("GIDER", "Alışveriş", "Giyim")),
+    (
+        ("elektronik", "bilgisayar", "telefon alimi"),
+        KategoriKarari("GIDER", "Alışveriş", "Elektronik"),
+    ),
+    (
+        ("kozmetik", "kisisel bakim", "kuafor"),
+        KategoriKarari("GIDER", "Alışveriş", "Kişisel bakım"),
+    ),
+    (
+        ("netflix", "spotify", "youtube premium", "abonelik"),
+        KategoriKarari("GIDER", "Eğlence", "Dijital abonelik"),
+    ),
+    (("sinema", "konser", "etkinlik"), KategoriKarari("GIDER", "Eğlence", "Etkinlik")),
+    (("kitap", "kirtasiye"), KategoriKarari("GIDER", "Eğitim", "Kitap ve kırtasiye")),
+    (("kurs", "egitim"), KategoriKarari("GIDER", "Eğitim", "Kurs")),
+    (("komisyon", "islem ucreti"), KategoriKarari("GIDER", "Finansal giderler", "Banka komisyonu")),
+    (("faiz",), KategoriKarari("GIDER", "Finansal giderler", "Faiz")),
+    (
+        ("vergi", "harc ucreti", "harc odemesi"),
+        KategoriKarari("GIDER", "Finansal giderler", "Vergi ve harç"),
+    ),
+)
+
+
+def _arama_metni(metin: str) -> str:
+    return metin_normalize(metin).translate(str.maketrans("çğıöşü", "cgiosu"))
+
+
+def kategori_karari(aciklama: str, tur: str) -> KategoriKarari:
+    metin = _arama_metni(aciklama)
+    for desenler, karar in KURALLAR:
+        if any(_arama_metni(desen) in metin for desen in desenler):
+            return karar
+    if tur == "GELIR":
+        return KategoriKarari("GELIR", "Gelirler", "Diğer gelir")
+    if tur == "TRANSFER":
+        return KategoriKarari("TRANSFER", "Finansal hareketler", "Hesaplar arası transfer")
+    return KategoriKarari("GIDER", "Diğer", "Diğer gider")
+
+
+def kategori_agacini_olustur(session: Session) -> dict[tuple[str, str, str], Kategori]:
+    mevcut = list(session.scalars(select(Kategori)))
+    indeks = {(x.tur, x.ad, x.ust_kategori_id): x for x in mevcut}
+    sonuc: dict[tuple[str, str, str], Kategori] = {}
+    for tur, ustler in KATEGORI_AGACI.items():
+        for sira, (ust_ad, altlar) in enumerate(ustler.items()):
+            ust = indeks.get((tur, ust_ad, None))
+            if ust is None:
+                ust = Kategori(ad=ust_ad, tur=tur, sira=sira)
+                session.add(ust)
+                session.flush()
+                indeks[(tur, ust_ad, None)] = ust
+            for alt_sira, alt_ad in enumerate(altlar):
+                alt = indeks.get((tur, alt_ad, ust.id))
+                if alt is None:
+                    alt = Kategori(ad=alt_ad, tur=tur, ust_kategori_id=ust.id, sira=alt_sira)
+                    session.add(alt)
+                    session.flush()
+                    indeks[(tur, alt_ad, ust.id)] = alt
+                sonuc[(tur, ust_ad, alt_ad)] = alt
+    return sonuc
+
+
+def _hesap_bul_veya_olustur(session: Session, ad: str, tur: str) -> Hesap:
+    hesap = session.scalar(select(Hesap).where(Hesap.ad == ad))
+    if hesap is None:
+        hesap = Hesap(ad=ad, tur=tur)
+        session.add(hesap)
+        session.flush()
+    return hesap
+
+
+def islemi_kategorilendir(
+    session: Session, islem: Islem, kategoriler: dict[tuple[str, str, str], Kategori] | None = None
+) -> KategoriKarari:
+    kategoriler = kategoriler or kategori_agacini_olustur(session)
+    karar = kategori_karari(islem.aciklama, islem.tur)
+    islem.kategori_id = kategoriler[(karar.tur, karar.ust, karar.alt)].id
+    islem.raporlama_disi = karar.raporlama_disi
+    if karar.tur == "TRANSFER":
+        kaynak = _hesap_bul_veya_olustur(session, "Genel hesap", "diger")
+        hedef = _hesap_bul_veya_olustur(session, "Kredi kartı", "kredi_karti")
+        islem.tur = "TRANSFER"
+        islem.kaynak_hesap_id = kaynak.id
+        islem.hedef_hesap_id = hedef.id
+    return karar
+
+
+def kategorisiz_islemleri_siniflandir(session: Session) -> dict[str, int]:
+    kategoriler = kategori_agacini_olustur(session)
+    islemler = list(session.scalars(select(Islem).where(Islem.kategori_id.is_(None))))
+    sonuc = {"kategorilendirilen": 0, "transfer": 0, "rapor_disi": 0}
+    for islem in islemler:
+        karar = islemi_kategorilendir(session, islem, kategoriler)
+        sonuc["kategorilendirilen"] += 1
+        if karar.tur == "TRANSFER":
+            sonuc["transfer"] += 1
+        if karar.raporlama_disi:
+            sonuc["rapor_disi"] += 1
+    session.commit()
+    return sonuc

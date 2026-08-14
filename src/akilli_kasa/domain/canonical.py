@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.domain.models import Islem, IslemKaynagi, KaynakKayit
 from akilli_kasa.domain.services import IslemGirdisi
+from akilli_kasa.kategorilendirme.service import islemi_kategorilendir
 
 
 def kaynaktan_islem_olustur(
@@ -46,6 +47,8 @@ def kaynaktan_islem_olustur(
     )
     session.add(islem)
     session.flush()
+    if kategori_id is None:
+        islemi_kategorilendir(session, islem)
     session.add(
         IslemKaynagi(
             islem_id=islem.id,

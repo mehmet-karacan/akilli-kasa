@@ -1,0 +1,58 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy.orm import Session
+
+from akilli_kasa.db.base import Base
+from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.domain.models import Islem, Kategori
+from akilli_kasa.kategorilendirme.service import kategorisiz_islemleri_siniflandir
+
+
+def test_kategoriler_ve_ozel_finansal_hareketler(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'kategori.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        session.add_all(
+            [
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 1, 2),
+                    tutar=Decimal("10"),
+                    aciklama="Örnek ilaç ödemesi",
+                ),
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 1, 3),
+                    tutar=Decimal("20"),
+                    aciklama="Kredi kartı ödeme",
+                ),
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 1, 4),
+                    tutar=Decimal("30"),
+                    aciklama="Güncel bakiye",
+                ),
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 1, 5),
+                    tutar=Decimal("40"),
+                    aciklama="Bilinmeyen harcama",
+                ),
+            ]
+        )
+        session.commit()
+        sonuc = kategorisiz_islemleri_siniflandir(session)
+        assert sonuc == {"kategorilendirilen": 4, "transfer": 1, "rapor_disi": 1}
+        islemler = list(session.query(Islem).order_by(Islem.id))
+        kategori_adlari = [session.get(Kategori, x.kategori_id).ad for x in islemler]
+        assert kategori_adlari == [
+            "Eczane ve ilaç",
+            "Kart ödemesi",
+            "Bakiye bildirimi",
+            "Diğer gider",
+        ]
+        assert islemler[1].tur == "TRANSFER"
+        assert islemler[1].kaynak_hesap_id != islemler[1].hedef_hesap_id
+        assert islemler[2].raporlama_disi
+        assert all(x.kategori_id is not None for x in islemler)
