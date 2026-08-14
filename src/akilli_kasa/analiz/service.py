@@ -86,7 +86,7 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 8) -> dict:
     bagli_kayitlar = select(IslemKaynagi.kaynak_kayit_id)
     bekleyen_aday_sayisi = session.scalar(
         select(func.count(KaynakKayit.id)).where(
-            KaynakKayit.tutar.is_not(None), KaynakKayit.id.not_in(bagli_kayitlar)
+            KaynakKayit.tutar > 0, KaynakKayit.id.not_in(bagli_kayitlar)
         )
     )
     return {

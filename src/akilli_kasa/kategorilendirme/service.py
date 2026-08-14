@@ -18,6 +18,7 @@ KATEGORI_AGACI = {
         "Eğitim": ("Kurs", "Kitap ve kırtasiye"),
         "Finansal giderler": ("Banka komisyonu", "Faiz", "Vergi ve harç"),
         "Sigorta": ("Sağlık sigortası", "Araç sigortası", "Diğer sigorta"),
+        "Kredi kartı": ("Gelecek dönem taksitleri",),
         "Diğer": ("Diğer gider",),
     },
     "GELIR": {
@@ -56,6 +57,7 @@ KURALLAR = (
         ("yemek siparis", "yemeksepeti", "getir yemek"),
         KategoriKarari("GIDER", "Yeme ve içme", "Yemek siparişi"),
     ),
+    (("iade", "iptal"), KategoriKarari("GELIR", "Gelirler", "İade")),
     (
         ("kafe", "cafe", "kahve", "starbucks", "restoran", "restaurant", "yemek", "icecek"),
         KategoriKarari("GIDER", "Yeme ve içme", "Restoran ve kafe"),
@@ -168,13 +170,15 @@ def islemi_kategorilendir(
     islem.kategori_id = kategoriler[(karar.tur, karar.ust, karar.alt)].id
     islem.raporlama_disi = karar.raporlama_disi
     if karar.tur == "TRANSFER":
-        kaynak = _hesap_bul_veya_olustur(session, "Genel hesap", "diger")
-        hedef_ad = "Kredi kartı" if karar.alt == "Kart ödemesi" else "Diğer banka hesabı"
-        hedef_tur = "kredi_karti" if karar.alt == "Kart ödemesi" else "banka"
-        hedef = _hesap_bul_veya_olustur(session, hedef_ad, hedef_tur)
+        if islem.kaynak_hesap_id is None:
+            kaynak = _hesap_bul_veya_olustur(session, "Genel hesap", "diger")
+            islem.kaynak_hesap_id = kaynak.id
+        if islem.hedef_hesap_id is None:
+            hedef_ad = "Kredi kartı" if karar.alt == "Kart ödemesi" else "Diğer banka hesabı"
+            hedef_tur = "kredi_karti" if karar.alt == "Kart ödemesi" else "banka"
+            hedef = _hesap_bul_veya_olustur(session, hedef_ad, hedef_tur)
+            islem.hedef_hesap_id = hedef.id
         islem.tur = "TRANSFER"
-        islem.kaynak_hesap_id = kaynak.id
-        islem.hedef_hesap_id = hedef.id
     return karar
 
 

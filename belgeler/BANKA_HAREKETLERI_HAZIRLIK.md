@@ -44,3 +44,16 @@ ardindan gercek dosya yerel `veriler/` alaninda islenir.
 - Gelecek taksitler gerceklesen harcamadan ayri plan kalemi olarak izlenir; yeniden gider
   yazilmaz.
 - PDF ve ekran goruntuleri yalniz Git disindaki yerel veri alaninda saklanir.
+
+## Toplu Onay ve Kesim Noktasi
+
+- Toplu onay acik bir en fazla kaynak kaydi kimligiyle sinirlanir; sonradan eklenen
+  dosyalar ayni onaya yanlislikla dahil olmaz.
+- Kredi karti hareketleri banka hareketlerinden once islenir; kart odemesi banka
+  hesabindan ilgili kredi kartina transfer olur.
+- Banka hareketinin isaretli yonu gelir/gider kararinda korunur.
+- Ayni kaynak dosyadaki esit tarih, tutar ve aciklamali hareketler gercek tekrar kabul
+  edilerek ayri tutulur. Farkli dosyalardaki guclu tarih, tutar ve metin eslesmeleri tek
+  canonical isleme baglanabilir.
+- Sifir tutarli puan, indirim ve bilgi satirlari finansal aday sayacina girmez.
+- Toplu onay tek veritabani transaction'inda tamamlanir; hata halinde tum grup geri alinir.

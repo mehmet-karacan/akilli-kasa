@@ -117,7 +117,7 @@ def finansal_adaylar(
     bagli = select(IslemKaynagi.kaynak_kayit_id)
     sorgu = (
         select(KaynakKayit)
-        .where(KaynakKayit.tutar.is_not(None), KaynakKayit.id.not_in(bagli))
+        .where(KaynakKayit.tutar > 0, KaynakKayit.id.not_in(bagli))
         .limit(limit)
         .offset(offset)
     )
@@ -154,9 +154,7 @@ def finansal_adaylari_toplu_siniflandir(
         raise HTTPException(404, "Hesap bulunamadi")
     bagli = select(IslemKaynagi.kaynak_kayit_id)
     adaylar = list(
-        db.scalars(
-            select(KaynakKayit).where(KaynakKayit.tutar.is_not(None), KaynakKayit.id.not_in(bagli))
-        )
+        db.scalars(select(KaynakKayit).where(KaynakKayit.tutar > 0, KaynakKayit.id.not_in(bagli)))
     )
     sonuc = {"gelir": 0, "gider": 0, "atlanan": 0}
     for kaynak in adaylar:

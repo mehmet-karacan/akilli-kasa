@@ -4,8 +4,8 @@
 TAMAMLANDI
 
 ## Hedef
-Is Bankasi hesap ve kredi karti ozetlerini 1 Ocak 2026 itibariyla guvenli ham kayit
-havuzuna almak; taksit ve kapanis yukumluluklerini ayri izlemek.
+Is Bankasi hesap ve kredi karti ozetlerini guvenli ham havuza almak; kaynaklar arasi
+tekrarlari birlestirerek kullanici onayli canonical finans akisina donusturmek.
 
 ## Kapsam
 Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
@@ -39,6 +39,13 @@ bilgileri ayrilir; onceki donem borcu, limit ve ekstre toplamlari hareket sayilm
 Gercek kart ekstreleri ve ekran goruntuleri Git disindaki yerel kasada saklanir. Kart
 kullanima kapali, kalan sigorta taksitleri tamamlanana kadar aktif yukumluluk olarak
 izlenir. Kalan taksitler `Sigorta > Diger sigorta` plan kalemlerine kaydedildi.
+Ikinci Is Bankasi Black karti ayri hesap olarak yerel kasaya eklendi. Aylik ekstreleri
+ham hareket havuzuna alindi; gelecek donem taksit toplamlari gerceklesen giderlerden
+ayri plan kalemleri olarak tutuldu.
+Kullanici onayi kesim noktasina kadar toplu uygulandi. Kart hareketleri once islenir,
+kart odemeleri transfer olur, banka hareketleri isaretli yonunu korur. Ayni ekstredeki
+gercek tekrarlar korunur; yalniz farkli kaynaklardaki guclu eslesmeler bir canonical
+islemde birlesir. Sifir tutarli puan/bilgi satirlari finansal aday sayilmaz.
 
 ## Testler ve Sonuclari
 Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
@@ -47,6 +54,8 @@ yonlenir.
 Dashboard masaustu ve 390 px mobil genislikte yatay tasma, konsol hatasi ve veri
 degistiren form bulunmadan kontrol edildi. Banka aktarimi tekrarlandiginda yeni ham
 kayit uretilmedigi dogrulandi.
+Toplu onay sonrasi eski kesim noktasinda pozitif bekleyen aday kalmadigi; yeni Black
+kart ekstrelerinin ayri bekleyen grup olarak gorundugu dogrulandi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -55,9 +64,9 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Ham banka ve kredi karti hareketlerini mevcut WhatsApp ve belge kayitlariyla tarih,
-tutar ve aciklama benzerligine gore mutabakat adaylarina donustur. Kart odemelerini
-harcama degil transfer olarak eslestir; onaylanan kayitlari tek canonical islemde tut.
+Yeni Black kart ham hareketlerini kullanici karariyla onayla. Eslesmeyen isyeri
+aciklamalari icin kategori kurallarini genislet; planlanan taksitleri gerceklesen ekstre
+satirlari geldikce kapat.
 
 ## Son Commit
-Is Bankasi kredi karti ekstre ve taksit altyapisi.
+Kaynak yonlu atomik toplu onay ve ikinci kart aktarimi.

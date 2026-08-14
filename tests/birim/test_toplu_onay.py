@@ -1,0 +1,77 @@
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from akilli_kasa.db.base import Base
+from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.domain.models import Islem, IslemKaynagi, KaynakDosya, KaynakKayit
+from akilli_kasa.onay.service import KaynakTopluOnayServisi
+
+
+def _kaynak_dosya(session: Session, sira: int) -> KaynakDosya:
+    dosya = KaynakDosya(
+        sha256=str(sira).zfill(64),
+        orijinal_ad=f"sentetik-{sira}.pdf",
+        saklanan_yol=f"/sentetik/{sira}.pdf",
+        kaynak_turu="sentetik",
+        boyut_bayt=1,
+    )
+    session.add(dosya)
+    session.flush()
+    return dosya
+
+
+def test_toplu_onay_yonleri_korur_ve_farkli_kaynaklari_birlestirir(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'onay.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        kart = _kaynak_dosya(session, 1)
+        banka = _kaynak_dosya(session, 2)
+        session.add_all(
+            [
+                KaynakKayit(
+                    kaynak_dosya_id=kart.id,
+                    sira_no=1,
+                    ham_metin="Sentetik kart ödemesi",
+                    ham_veri={"kart_sonu": "9999"},
+                    islem_zamani=datetime(2026, 1, 2),
+                    tutar=Decimal("100"),
+                    aciklama="Sentetik kart ödemesi",
+                    kayit_turu="KART_ODEMESI",
+                ),
+                KaynakKayit(
+                    kaynak_dosya_id=banka.id,
+                    sira_no=1,
+                    ham_metin="Sentetik kart odeme",
+                    ham_veri={"yon": "GIDER"},
+                    islem_zamani=datetime(2026, 1, 2),
+                    tutar=Decimal("100"),
+                    aciklama="Sentetik kart odeme",
+                    kayit_turu="BANKA_HAREKETI",
+                ),
+                KaynakKayit(
+                    kaynak_dosya_id=banka.id,
+                    sira_no=2,
+                    ham_metin="Sentetik bilgi",
+                    ham_veri={"yon": "GIDER"},
+                    islem_zamani=datetime(2026, 1, 2),
+                    tutar=Decimal("0"),
+                    aciklama="Sentetik bilgi",
+                    kayit_turu="BANKA_HAREKETI",
+                ),
+            ]
+        )
+        session.commit()
+
+        sonuc = KaynakTopluOnayServisi(session).onayla(999)
+
+        assert sonuc.olusturulan == 1
+        assert sonuc.eslestirilen == 1
+        assert sonuc.atlanan == 1
+        assert session.scalar(select(func.count()).select_from(Islem)) == 1
+        assert session.scalar(select(func.count()).select_from(IslemKaynagi)) == 2
+        islem = session.scalar(select(Islem))
+        assert islem.tur == "TRANSFER"
+        assert islem.kaynak_hesap_id != islem.hedef_hesap_id

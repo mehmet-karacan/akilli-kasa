@@ -19,6 +19,7 @@ def kaynaktan_islem_olustur(
     hedef_hesap_id: int | None = None,
     kategori_id: int | None = None,
     isyeri_id: int | None = None,
+    commit: bool = True,
 ) -> Islem:
     """Kullanici onayli kaynak kaydini bir kez canonical isleme cevir."""
 
@@ -58,5 +59,6 @@ def kaynaktan_islem_olustur(
             birincil=True,
         )
     )
-    session.commit()
+    if commit:
+        session.commit()
     return islem
