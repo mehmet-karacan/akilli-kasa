@@ -4,8 +4,8 @@
 TAMAMLANDI
 
 ## Hedef
-Banka hesaplari, kredi kartlari ve kredi bilgilerini guvenli yerel finans modeline
-almak; gerceklesen hareketlerle borc ve gelecek nakit akisini ayri izlemek.
+Dashboard gorsel butunlugunu kurmak ve canonical islemleri hesap bazli, yonlu bir
+hareket defteri olarak gostermek.
 
 ## Kapsam
 Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
@@ -82,6 +82,10 @@ gecirildi. Banka hesaplari ile kredi kartlari ayri sekmelerde; aktiflik, limit v
 onayli giris/cikis ozetleriyle gosterilir. Kapali ama taksiti suren kart ayri durum
 etiketi tasir. Mobil ve masaustu gorunumde yatay tasma olmadigi dogrulandi.
 Kart hesap ozeti dahil 50 test, Ruff ve JavaScript soz dizimi kontrolu basarili oldu.
+Panel butunlugu ve hareket defteri degisikligi dahil 55 test, Ruff ve JavaScript soz
+dizimi kontrolu basarili oldu. Masaustunde iki ana panel satirinin esit yuksekligi,
+hesap listesindeki ic gecis hesaplarinin gizlendigi ve transferin iki yonlu gosterildigi
+canli Dashboard uzerinde dogrulandi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -94,6 +98,14 @@ odulu ikinci kez gelir yapmaz. Belirsiz banka-bordro eslesmeleri zorlanmadi.
 Yeni yapay zeka ve gelistiriciler icin `veriler/gelenler/README.md` ana gelen veri rehberi
 olarak eklendi. Kaynak yonlendirme, onay kesim noktasi, finansal anlam, gizlilik, kod
 haritasi, dogrulama ve sonraki isler tek dokumanda toplandi.
+Uc parcalik profesyonel panel yol haritasi `belgeler/PANEL_3_PARCA_UYGULAMA_PLANI.md`
+dosyasina yazildi. Birinci parca tamamlandi: baslik ve rozetler cumle duzenine getirildi;
+aylik nakit ritmi ile gider paylari, kategoriler ile son hareketler esit yukseklikte
+yerlestirildi. Gelir ve gider kategorileri tek sekmeli panelde birlestirildi.
+Son hareketler canonical kaydi degistirmeyen hesap defteri gorunumune gecirildi. Transfer
+kaynak hesapta kirmizi cikis ve hedef hesapta yesil giris olmak uzere iki ayakla gorunur.
+Belirsiz kaynaklar sahte banka veya kart olarak sunulmaz; ic `gecis` hesaplari kullanici
+hesap listesinden gizlenir ve hareket satirinda anlasilir karsi hesap etiketi kullanilir.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -102,11 +114,10 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Dashboard gelir detayina bordro donemleri, net/brut ve kesinti ozetini ekle. Kategori
-detayinda ilgili islemleri listeleyen salt-okunur inceleme katmanini ekle;
-`Diger gider` grubundaki aciklamalari kontrollu yeni kurallarla azalt. Dashboard'a kredi
-borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri gercek banka odemeleri geldikce
-kapat. Yeni banka belgesi gelirse acik bir onay kesim noktasi kullan.
+Uc parcalik planda Parca 2'ye gec: banka bazli dosyalari, yillik donem secimini ve
+kartlarda harcama, odeme, iade, faiz, vergi, komisyon, taksit ve donem borcu mutabakatini
+kur. Ardindan Parca 3'te bordro, kredi ve ekstre belge merkezlerini uygula. Yeni banka
+belgesi gelirse acik bir onay kesim noktasi kullan.
 
 ## Son Commit
 Bordro ve ucret bildirimlerini yapilandir.

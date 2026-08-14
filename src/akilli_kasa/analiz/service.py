@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, Kategori, KaynakKayit
 
+GORUNMEYEN_HESAPLAR = {"Diğer banka hesabı", "Kredi kartı", "Genel hesap"}
+
 
 def finans_ozeti(session: Session) -> dict[str, Decimal]:
     gelir = session.scalar(
@@ -102,7 +104,10 @@ def hesap_ozeti(session: Session) -> list[dict]:
     hesaplar = list(
         session.scalars(
             select(Hesap)
-            .where(Hesap.tur.in_(("banka", "kredi_karti")))
+            .where(
+                Hesap.tur.in_(("banka", "kredi_karti")),
+                Hesap.ad.not_in(GORUNMEYEN_HESAPLAR),
+            )
             .order_by(Hesap.tur, Hesap.aktif.desc(), Hesap.id)
         )
     )
@@ -131,16 +136,61 @@ def hesap_ozeti(session: Session) -> list[dict]:
     return sonuc
 
 
-def dashboard_ozeti(session: Session, son_islem_limiti: int = 8) -> dict:
-    """Salt-okunur ana panel icin gereken canonical veriyi tek cevapta dondur."""
+def son_hareketler(session: Session, limit: int = 10) -> list[dict]:
+    """Canonical islemleri hesap bazli arti/eksi defter ayaklarina acar."""
 
-    islemler = session.execute(
+    hesaplar = {x.id: x for x in session.scalars(select(Hesap))}
+    satirlar = session.execute(
         select(Islem, Kategori.ad)
         .outerjoin(Kategori, Islem.kategori_id == Kategori.id)
-        .where(Islem.raporlama_disi.is_(False), Islem.tur.in_(("GELIR", "GIDER", "IADE")))
+        .where(Islem.raporlama_disi.is_(False))
         .order_by(Islem.islem_zamani.desc(), Islem.id.desc())
-        .limit(son_islem_limiti)
+        .limit(limit)
     ).all()
+    hareketler = []
+
+    def hesap_adi(hesap_id: int | None) -> str | None:
+        hesap = hesaplar.get(hesap_id)
+        if hesap is None:
+            return None
+        if hesap.tur != "gecis":
+            return hesap.ad
+        return (
+            "Kart ödeme hesabı" if "kart" in hesap.ad.casefold() else "Kaynak hesap belirtilmemiş"
+        )
+
+    def ayak_ekle(islem: Islem, kategori: str, yon: str, hesap_id: int | None) -> None:
+        karsi_id = islem.hedef_hesap_id if yon == "CIKIS" else islem.kaynak_hesap_id
+        hareketler.append(
+            {
+                "islem_id": islem.id,
+                "islem_zamani": islem.islem_zamani,
+                "islem_turu": islem.tur,
+                "yon": yon,
+                "tutar": islem.tutar,
+                "para_birimi": islem.para_birimi,
+                "aciklama": islem.aciklama,
+                "kategori": kategori,
+                "hesap": hesap_adi(hesap_id) or "Hesap bilgisi yok",
+                "karsi_hesap": hesap_adi(karsi_id),
+            }
+        )
+
+    for islem, kategori_ad in satirlar:
+        kategori = kategori_ad or ("Transfer" if islem.tur == "TRANSFER" else "Kategorisiz")
+        if islem.tur == "TRANSFER":
+            ayak_ekle(islem, kategori, "CIKIS", islem.kaynak_hesap_id)
+            ayak_ekle(islem, kategori, "GIRIS", islem.hedef_hesap_id)
+        elif islem.tur == "GIDER":
+            ayak_ekle(islem, kategori, "CIKIS", islem.kaynak_hesap_id)
+        else:
+            ayak_ekle(islem, kategori, "GIRIS", islem.hedef_hesap_id)
+    return hareketler[:limit]
+
+
+def dashboard_ozeti(session: Session, son_islem_limiti: int = 10) -> dict:
+    """Salt-okunur ana panel icin gereken canonical veriyi tek cevapta dondur."""
+
     islem_sayisi = session.scalar(
         select(func.count(Islem.id)).where(
             Islem.raporlama_disi.is_(False), Islem.tur.in_(("GELIR", "GIDER", "IADE"))
@@ -162,16 +212,5 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 8) -> dict:
         "gider_kategorileri": kategori_ozeti(session, "GIDER"),
         "gelir_kategorileri": kategori_ozeti(session, "GELIR"),
         "hesaplar": hesap_ozeti(session),
-        "son_islemler": [
-            {
-                "id": islem.id,
-                "tur": islem.tur,
-                "islem_zamani": islem.islem_zamani,
-                "tutar": islem.tutar,
-                "para_birimi": islem.para_birimi,
-                "aciklama": islem.aciklama,
-                "kategori": kategori_ad or "Kategorisiz",
-            }
-            for islem, kategori_ad in islemler
-        ],
+        "son_hareketler": son_hareketler(session, son_islem_limiti),
     }

@@ -37,6 +37,11 @@ Arayuz REST API tuketir. Kimlik dogrulama, roller ve multi-tenant simdilik yoktu
 Dashboard ozetten detaya ilerler: kategori listeleri varsayilan olarak sinirlidir ve
 kullanici isterse acilir. Banka hesabi ile kredi karti ayni salt-okunur hesap ozetinde
 turune gore ayrilir; hareket toplamlari canonical `Islem` kaynak/hedef baglarindan uretilir.
+Dashboard hareket defteri canonical kaydi degistirmeden sunum ayaklarina acar: gider
+kaynak hesapta cikis, gelir ve iade hedef hesapta giris, transfer ise kaynakta cikis ve
+hedefte giris olarak gorunur. Bu iki satir yeni finansal islem degildir ve toplam geliri
+veya gideri degistirmez. Kaynagi belirsiz kayitlar icin kullanilan `gecis` hesaplari ic
+mutabakat aracidir; hesap ve kart listesinde banka varligi gibi gosterilmez.
 
 ## Ertelenen veya reddedilenler
 

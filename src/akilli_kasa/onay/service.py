@@ -76,7 +76,7 @@ class KaynakTopluOnayServisi:
     def _hesaplar(self, kayitlar: list[KaynakKayit]) -> dict[str, Hesap]:
         isbankasi = self._hesap("İş Bankası vadesiz hesap", "banka")
         halkbank = self._hesap("Halkbank vadesiz hesap", "banka")
-        diger_banka = self._hesap("Diğer banka hesabı", "banka")
+        diger_banka = self._hesap("Dış transfer karşı hesabı", "gecis")
         kartlar = {
             x.ad.rsplit(" ", 1)[-1]: x
             for x in self.session.scalars(select(Hesap).where(Hesap.tur == "kredi_karti"))
@@ -84,7 +84,7 @@ class KaynakTopluOnayServisi:
         for kart_sonu in {x.ham_veri.get("kart_sonu") for x in kayitlar} - {None}:
             if kart_sonu not in kartlar:
                 kartlar[kart_sonu] = self._hesap(
-                    f"İş Bankası kredi kartı •••• {kart_sonu}", "kredi_karti"
+                    f"Tanımsız kart karşı hesabı •••• {kart_sonu}", "gecis"
                 )
         self.session.flush()
         return {

@@ -62,7 +62,14 @@ def test_transfer_ozeti_bozmaz(tmp_path) -> None:
             {"kategori": "İade düşümü", "tutar": Decimal("-5.00"), "islem_sayisi": 1},
         ]
         assert dashboard["gelir_kategorileri"][0]["tutar"] == Decimal("100.00")
-        assert [x["tur"] for x in dashboard["son_islemler"]] == ["IADE", "GIDER", "GELIR"]
+        assert [x["islem_turu"] for x in dashboard["son_hareketler"]] == [
+            "IADE",
+            "TRANSFER",
+            "TRANSFER",
+            "GIDER",
+            "GELIR",
+        ]
+        assert [x["yon"] for x in dashboard["son_hareketler"]][1:3] == ["CIKIS", "GIRIS"]
 
 
 def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:
@@ -106,3 +113,6 @@ def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:
         assert kart_ozeti["giris"] == Decimal("100.00")
         assert kart_ozeti["cikis"] == Decimal("125.00")
         assert kart_ozeti["net_hareket"] == Decimal("-25.00")
+        hareketler = dashboard_ozeti(s)["son_hareketler"]
+        assert [x["hesap"] for x in hareketler[:2]] == ["Sentetik banka", "Sentetik kart 9999"]
+        assert [x["yon"] for x in hareketler[:2]] == ["CIKIS", "GIRIS"]
