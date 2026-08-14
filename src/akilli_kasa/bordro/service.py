@@ -123,6 +123,12 @@ class BordroServisi:
                 "Aylık Brüt Ücret": r"Aylık NB",
                 "Özel Ödül": r"Özel Ödül Ödemesi Net",
             },
+            "calisma": {
+                "SGK Günleri": r"SGK Günleri",
+                "Genel Tatil Günü": r"Genel Tatil Günü",
+                "Normal Gün": r"Normal Gün",
+                "Hafta Sonu": r"Haftasonu gün sayısı",
+            },
             "yan_haklar": {
                 "Yol Desteği": r"Yol Desteği Net",
                 "İnternet Desteği": r"İnternet Desteği(?! Brüt)",
@@ -137,6 +143,13 @@ class BordroServisi:
                 "SGK İşçi İşsizlik Primi": r"SGK İşçi İşsizlik Primi",
                 "Gelir Vergisi": r"Gelir Vergisi İndirimli",
                 "Damga Vergisi": r"Damga vergisi",
+                "SGK İşveren Primi": r"SGK İşveren Primi",
+                "SGK İşveren İşsizlik Primi": r"SGK İşveren İşsz\. Primi",
+                "Ödenecek SGK İşveren Primi": r"Ödenecek SGK İşv\. Primi",
+                "Hazine Teşviği": r"Hazine Teşviği-5510",
+                "Asgari Ücret Gelir Vergisi İndirimi": r"AÜ GV İnd\.",
+                "Asgari Ücret Damga Vergisi İndirimi": r"AÜ DV İnd\.",
+                "Özel Sağlık Sigortası": r"Ö\. Sağlık Sigortası Tut\.",
             },
             "ek_kesintiler": {
                 "İnternet Desteği Kesintisi": r"İnternet Desteği Kesin",

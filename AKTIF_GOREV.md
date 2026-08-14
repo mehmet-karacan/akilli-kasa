@@ -183,6 +183,16 @@ cuzdani bordro/yan hak baglamina tasindi ve finans toplamlarindan ayri tutuldu.
 70 test, Ruff, format, JavaScript, SQLite butunluk ve canli 390 px mobil kontrolleri
 basarili oldu; Genel Bakis, Hareketler, Finansal Urunler ve Bordrolar ekranlarinda yatay
 tasma veya tarayici konsol hatasi bulunmadi.
+Nihai ekran denetimi `belgeler/PANEL_NIHAI_DENEYIM_PLANI.md` dosyasina kaydedildi.
+Mobil sekmeler yatay kayan satirdan dort esit sutunlu gezinmeye, aylik grafik sutunlari
+320 px'e kadar daralabilen yapıya gecirildi. Ozet kartlarinda ikon ve ad tek baslikta
+birleserek tekrar eden nokta isaretleri kaldirildi. Finansal Urunler banka bazli acilir
+gruplara donusturuldu; hesapta net hareket, kartta donem farki, kredide kalan borc ana
+sonuc olarak sunulur. Bordrolar ay bazli ozet liste ve tum kalemleri gosteren detay
+modalina ayrildi; teknik kaynak metinleri ile ayri Metropol/yemek cuzdan karti kaldirildi.
+Bordro detayi calisma gunleri ve daha genis yasal kesinti/matrah alanlariyla tamamlandi.
+74 test, Ruff, format, JavaScript ve 320 px canli dort ekran regresyonu basarili oldu;
+belge ve ana gezinmede yatay kayma bulunmadi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
