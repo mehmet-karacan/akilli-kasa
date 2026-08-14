@@ -67,6 +67,12 @@ class KaynakOnayGirdi(BaseModel):
     isyeri_id: int | None = None
 
 
+class TopluSiniflandirmaGirdi(BaseModel):
+    hesap_id: int
+    gelir_tutari: Decimal = Field(default=Decimal("200.00"), gt=0)
+    para_birimi: str = "TRY"
+
+
 def _sayfa(session: Session, model, limit: int, offset: int):
     return list(session.scalars(select(model).limit(limit).offset(offset)))
 
@@ -138,6 +144,37 @@ def finansal_aday_onayla(kimlik: int, g: KaynakOnayGirdi, db: Session = Depends(
         return _json(kaynaktan_islem_olustur(db, kaynak, **g.model_dump()))
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/finansal-adaylar/toplu-siniflandir")
+def finansal_adaylari_toplu_siniflandir(
+    g: TopluSiniflandirmaGirdi, db: Session = Depends(db_oturumu)
+):
+    if not db.get(Hesap, g.hesap_id):
+        raise HTTPException(404, "Hesap bulunamadi")
+    bagli = select(IslemKaynagi.kaynak_kayit_id)
+    adaylar = list(
+        db.scalars(
+            select(KaynakKayit).where(KaynakKayit.tutar.is_not(None), KaynakKayit.id.not_in(bagli))
+        )
+    )
+    sonuc = {"gelir": 0, "gider": 0, "atlanan": 0}
+    for kaynak in adaylar:
+        gelir_mi = kaynak.tutar == g.gelir_tutari and kaynak.para_birimi == g.para_birimi
+        tur = "GELIR" if gelir_mi else "GIDER"
+        hesaplar = {"hedef_hesap_id": g.hesap_id} if gelir_mi else {"kaynak_hesap_id": g.hesap_id}
+        try:
+            kaynaktan_islem_olustur(
+                db,
+                kaynak,
+                tur,
+                kaynak.islem_zamani or datetime.now().astimezone(),
+                **hesaplar,
+            )
+            sonuc[tur.casefold()] += 1
+        except ValueError:
+            sonuc["atlanan"] += 1
+    return sonuc
 
 
 @router.get("/islemler")
