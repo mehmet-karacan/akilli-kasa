@@ -47,6 +47,7 @@ Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullani
 - Is Bankasi kredi odeme plani parser'i ve yapilandirilmis kredi modeli.
 - Halkbank vadesiz hesap ozeti parser'i ve mobil kredi ozeti modeli.
 - Halkbank Paraf kredi karti ekstresi parser'i; kapali ve kullanilmamis kart durumlari.
+- Aylik bordro ile ucret artisi ve prim/ozel odul bildirimlerinin yapilandirilmis aktarimi.
 - Dosya SHA-256 ve hareket parmak iziyle idempotent aktarim.
 - Kesim noktali, atomik ve kaynak yonunu koruyan toplu onay.
 - Farkli kaynaklardaki guclu eslesmeleri tek canonical isleme baglama.
@@ -77,6 +78,8 @@ alinana kadar bekleyen kalir.
 | Halkbank kart ekstresi | Paraf, kart numarasi ve limit alanlari | `ice_aktarma/halkbank_kart.py` | Harcama, iade ve kart odemesi |
 | Halkbank kredi ozeti | Mobil kredi bilgisi ekranlari | `kredi/halkbank.py` | Kredi ozeti ve bilinen sonraki taksit |
 | Bakiye/limit ekran goruntusu | Mobil uygulama ozeti | Yerel arsiv | Islem degil, kaynak kanit |
+| Aylik bordro | Ucret bordrosu ve donem alani | `bordro/service.py` | Bordro, kazanc ve kesinti ozeti |
+| Ucret/prim bildirimi | Ucret artisi veya ozel odul yazisi | `bordro/service.py` | Dogrulayici ucret bildirimi |
 
 Parser secim sirasi `ice_aktarma/registry.py` dosyasindadir. Ozel banka ve kart
 parser'lari genel PDF parser'indan once gelmelidir. Kredi odeme plani ayri yapilandirilmis
@@ -161,6 +164,15 @@ indirim ve bilgi satirlari finansal aday degildir.
   planidir.
 - Yeni odeme plani ayni kredi hesabini gunceller, ikinci kredi olusturmaz.
 
+### Bordro ve ucret bildirimleri
+
+- Bordro banka maas hareketinin kanitidir; ikinci bir `Islem` veya gelir olusturmaz.
+- Donem, aylik net/brut ucret, kazanc toplami, yasal/ek kesinti ve toplam odenen ayri
+  alanlarda tutulur. Kazanc eksi kesintiler toplam odenene esit olmalidir.
+- Prim/ozel odul bordro toplaminda yer aliyorsa bildirim belgesi yeniden gelir yazmaz.
+- Banka maas hareketiyle yalniz ayni donem ve tutarda tekil guclu eslesme varsa bag
+  kurulabilir; belirsiz eslesme zorlanmaz.
+
 ## Kategori Kurallari
 
 Kategori agaci ve metin desenleri `kategorilendirme/service.py` dosyasindadir.
@@ -203,6 +215,7 @@ Yeni kural eklerken genel alt dize cakismalarina dikkat et. Ornegin `taksiti` ic
 | Kredi karti parser'lari | `src/akilli_kasa/ice_aktarma/isbankasi_kart.py`, `src/akilli_kasa/ice_aktarma/halkbank_kart.py` |
 | Kredi odeme plani | `src/akilli_kasa/kredi/isbankasi.py` |
 | Halkbank kredi ozeti | `src/akilli_kasa/kredi/halkbank.py` |
+| Bordro ve ucret bildirimi | `src/akilli_kasa/bordro/service.py` |
 | Atomik toplu onay | `src/akilli_kasa/onay/service.py` |
 | Mutabakat skoru/karari | `src/akilli_kasa/mutabakat/` |
 | Kategori agaci/kurallari | `src/akilli_kasa/kategorilendirme/service.py` |

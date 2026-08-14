@@ -87,6 +87,10 @@ iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri tran
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
 Mevcut canonical islemler yedek sonrasinda yeni kurallarla yeniden siniflandirildi;
 gelir kategorisinde yalniz maas kaldi, bekleyen aday sayisi sifirdir.
+Yedi aylik bordro ile ucret artisi ve prim/ozel odul bildirimi ayri yapilandirilmis
+modellere aktarildi. Bordro kazanc-kesinti-net denklemleri dogrulandi; dosya hash'i
+tekrar aktarimi engeller. Belgeler banka maas hareketini veya bordroda yer alan ozel
+odulu ikinci kez gelir yapmaz. Belirsiz banka-bordro eslesmeleri zorlanmadi.
 Yeni yapay zeka ve gelistiriciler icin `veriler/gelenler/README.md` ana gelen veri rehberi
 olarak eklendi. Kaynak yonlendirme, onay kesim noktasi, finansal anlam, gizlilik, kod
 haritasi, dogrulama ve sonraki isler tek dokumanda toplandi.
@@ -98,10 +102,11 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Kategori detayinda ilgili islemleri listeleyen salt-okunur inceleme katmanini ekle;
+Dashboard gelir detayina bordro donemleri, net/brut ve kesinti ozetini ekle. Kategori
+detayinda ilgili islemleri listeleyen salt-okunur inceleme katmanini ekle;
 `Diger gider` grubundaki aciklamalari kontrollu yeni kurallarla azalt. Dashboard'a kredi
 borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri gercek banka odemeleri geldikce
 kapat. Yeni banka belgesi gelirse acik bir onay kesim noktasi kullan.
 
 ## Son Commit
-Maas, iade ve transfer ayrimini duzelt.
+Bordro ve ucret bildirimlerini yapilandir.

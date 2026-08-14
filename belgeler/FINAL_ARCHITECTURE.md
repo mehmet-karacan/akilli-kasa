@@ -24,6 +24,11 @@ odeme banka hareketiyle eslestirilir.
 Tam odeme plani yoksa kredi ozeti ayri alanlarda tutulur ve yalniz kaynaktan bilinen
 sonraki taksit planlanir; kalan taksit dagilimi tahmin edilmez.
 
+Bordro ve ucret bildirimleri canonical para hareketinden ayri kanit modelleridir.
+`Bordro` aylik kazanc, kesinti ve toplam odeneni; `UcretBildirimi` ucret artisi veya
+prim/ozel odul belgesini tutar. Bordro banka maas hareketini ikinci kez gelir yazmaz;
+yalniz tekil ve guclu donem/tutar eslesmesi kurulabilir.
+
 SQLite baglantilarinda foreign key zorlanir; migration'lar batch uyumludur. Veri yolu ayardandir. Analiz canonical islemlerden dinamik hesaplanir.
 
 Kurallar JSON kosul/eylem, oncelik, aktiflik, stop-processing ve audit ile deterministik calisir; `eval()` kullanilmaz. Mutabakat once tarih/tutar/kaynakla aday daraltir, sonra aciklanabilir agirlikli RapidFuzz skoru verir. Varsayilan politika otomatik merge yerine kullanici onayidir.

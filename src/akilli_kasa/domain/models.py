@@ -232,3 +232,33 @@ class KrediTaksiti(Base):
     odeme_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     odeme_tutari: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     durum: Mapped[str] = mapped_column(String(20))
+
+
+class Bordro(Base):
+    __tablename__ = "bordro"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    donem: Mapped[str] = mapped_column(String(7), unique=True, index=True)
+    isveren: Mapped[str] = mapped_column(String(200))
+    aylik_net_ucret: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    aylik_brut_ucret: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    kazanc_toplami: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    yasal_kesintiler: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    ek_kesintiler: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    toplam_odenen: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    kalemler: Mapped[dict] = mapped_column(JSON, default=dict)
+    kaynak_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+
+
+class UcretBildirimi(Base):
+    __tablename__ = "ucret_bildirimi"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    tur: Mapped[str] = mapped_column(String(30))
+    belge_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    gecerlilik_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    oran: Mapped[Decimal | None] = mapped_column(Numeric(8, 4))
+    net_tutar: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
+    kaynak_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    aciklama: Mapped[str | None] = mapped_column(Text)
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
