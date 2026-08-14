@@ -112,6 +112,10 @@ def _arama_metni(metin: str) -> str:
 
 def kategori_karari(aciklama: str, tur: str) -> KategoriKarari:
     metin = _arama_metni(aciklama)
+    bankadan_mi = "bank tan" in metin or "banktan" in metin
+    bankaya_mi = "bankasina" in metin or "bankaya" in metin
+    if "eft" in metin and bankadan_mi and bankaya_mi:
+        return KategoriKarari("TRANSFER", "Finansal hareketler", "Hesaplar arası transfer")
     for desenler, karar in KURALLAR:
         if any(_arama_metni(desen) in metin for desen in desenler):
             return karar
@@ -163,7 +167,9 @@ def islemi_kategorilendir(
     islem.raporlama_disi = karar.raporlama_disi
     if karar.tur == "TRANSFER":
         kaynak = _hesap_bul_veya_olustur(session, "Genel hesap", "diger")
-        hedef = _hesap_bul_veya_olustur(session, "Kredi kartı", "kredi_karti")
+        hedef_ad = "Kredi kartı" if karar.alt == "Kart ödemesi" else "Diğer banka hesabı"
+        hedef_tur = "kredi_karti" if karar.alt == "Kart ödemesi" else "banka"
+        hedef = _hesap_bul_veya_olustur(session, hedef_ad, hedef_tur)
         islem.tur = "TRANSFER"
         islem.kaynak_hesap_id = kaynak.id
         islem.hedef_hesap_id = hedef.id

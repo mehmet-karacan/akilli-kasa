@@ -39,11 +39,17 @@ def test_kategoriler_ve_ozel_finansal_hareketler(tmp_path) -> None:
                     tutar=Decimal("40"),
                     aciklama="Bilinmeyen harcama",
                 ),
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 1, 6),
+                    tutar=Decimal("50"),
+                    aciklama="Örnek Bank’tan Diğer Bankasına EFT",
+                ),
             ]
         )
         session.commit()
         sonuc = kategorisiz_islemleri_siniflandir(session)
-        assert sonuc == {"kategorilendirilen": 4, "transfer": 1, "rapor_disi": 1}
+        assert sonuc == {"kategorilendirilen": 5, "transfer": 2, "rapor_disi": 1}
         islemler = list(session.query(Islem).order_by(Islem.id))
         kategori_adlari = [session.get(Kategori, x.kategori_id).ad for x in islemler]
         assert kategori_adlari == [
@@ -51,8 +57,10 @@ def test_kategoriler_ve_ozel_finansal_hareketler(tmp_path) -> None:
             "Kart ödemesi",
             "Bakiye bildirimi",
             "Diğer gider",
+            "Hesaplar arası transfer",
         ]
         assert islemler[1].tur == "TRANSFER"
         assert islemler[1].kaynak_hesap_id != islemler[1].hedef_hesap_id
         assert islemler[2].raporlama_disi
+        assert islemler[4].tur == "TRANSFER"
         assert all(x.kategori_id is not None for x in islemler)
