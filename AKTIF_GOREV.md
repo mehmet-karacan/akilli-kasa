@@ -278,6 +278,9 @@ Hareketlere ayri kisi sahipligi ve banka filtresi ekle. Kart urun dosyalarinda e
 donemi secimini ve banka odemesi mutabakatini derinlestir. Bordrolarda unvan, gun ve
 banka maas hareketi eslesmesini kaynak belgeye dayali olarak ekle.
 
+Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
+okuyucular icin gorunmez canli bolgede korunur.
+
 ## Son Commit
 Panel detay mimarisinin ilk asamasini baslat. Sekme ve siniflandirma degisiklikleri
 commit bekliyor.

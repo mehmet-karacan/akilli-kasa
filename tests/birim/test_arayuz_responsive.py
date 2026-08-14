@@ -44,3 +44,10 @@ def test_bordro_listesi_teknik_kaynak_metni_gostermez() -> None:
     assert "Kaynak PDF’den yapılandırıldı" not in html
     assert 'id="benefits"' not in html
     assert 'id="payrollModal"' in html
+
+
+def test_ust_cubukta_gorunur_guncel_rozeti_yoktur() -> None:
+    html = ARAYUZ.read_text(encoding="utf-8")
+
+    assert 'class="live" id="status"' not in html
+    assert 'class="sr-only" id="status" role="status" aria-live="polite"' in html
