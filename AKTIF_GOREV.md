@@ -219,6 +219,9 @@ isletim sistemi tercihini anlik izler; elle secilen Acik/Koyu cihazda saklanir v
 Sistem secildiginde bu kayit temizlenir. Genel Bakis finansal urun banka ikonlarinin koyu
 temada beyaz kalmasi giderildi. Canli panelde uc mod, yenileme sonrasi davranis ve banka
 ikon zemini dogrulandi.
+Kategori listesindeki kayitlar, Son Hareketler ile ayni liste dilini kullanacak bicimde
+ince ayirici cizgilerle ayrildi; ilk satirda gereksiz ust cizgi gosterilmez ve koyu tema
+ayirici rengi ortak yuzey standardini izler.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
