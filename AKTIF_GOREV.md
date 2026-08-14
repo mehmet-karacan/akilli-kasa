@@ -146,6 +146,14 @@ kayitlari rapor disina alindi. Diger Gider grubunda kayit kalmadi.
 Ortak sekme ve bordro ozetleri dahil 69 test, Ruff ve JavaScript kontrolu basarili oldu.
 Canli masaustu panelde tum sekmeler, hareket filtreleri, hesap ve bordro listeleri;
 390 px mobilde yatay tasma ve konsol hatasi olmadan dogrulandi.
+Ayri Kategoriler sekmesi kaldirildi. Dashboard kategori listesi ve kategori modali
+artik ortak Hareketler ekranini secili hareket turu ve kategori filtresiyle acar.
+Hareketler filtresine kategori secimi eklendi. Toplam Borc kartindaki banka/kaynak
+aciklamasi ile alt denge cizgisi arasindaki bosluk artirildi.
+Degisiklikler 68 test, Ruff, JavaScript soz dizimi ve diff kontrolunden gecti. Canli
+panelde kategori seciminin Hareketler sekmesini dogru tur/kategoriyle actigi, ayri
+Kategoriler sekmesi kalmadigi, borc aciklamasi ile cizgi arasinda 20 px bosluk oldugu
+ve masaustunde yatay tasma bulunmadigi dogrulandi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.

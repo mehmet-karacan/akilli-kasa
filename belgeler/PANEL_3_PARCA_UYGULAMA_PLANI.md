@@ -29,12 +29,13 @@ Durum: Tamamlandi.
   gosterir; daha genis kategori calismasina gecis icin ayrica eylem sunar.
 - `Tumunu Gor` kontrolleri listeyi Dashboard icinde uzatmak yerine ilgili detay
   gorunumune gider.
-- Hareket, kategori, hesap/kart ve bordro ekranlari icin ortak sayfa kabugu, filtre
+- Hareket, hesap/kart ve bordro ekranlari icin ortak sayfa kabugu, filtre
   cubugu, ozet karti, liste satiri, bos durum ve durum rozeti sozlesmesi kurulur.
 - Modal odak tuzagi, Escape ile kapanma, arka plan kaydirma kilidi ve mobil alt
   panel davranisi desteklenir.
-- Ust ana sekmeler `Genel Bakis`, `Hareketler`, `Kategoriler`, `Borclar`, `Hesaplar ve
-  Kartlar` ve `Bordrolar` olarak her ekranda gorunur; varsayilan sekme `Genel Bakis`tir.
+- Ust ana sekmeler `Genel Bakis`, `Hareketler`, `Borclar`, `Hesaplar ve Kartlar` ve
+  `Bordrolar` olarak her ekranda gorunur; varsayilan sekme `Genel Bakis`tir. Kategori
+  ayrintisi yeni ekran yerine `Hareketler` icindeki kategori filtresini kullanir.
 - Her detay ekrani ayni sirayi izler: yil/arama ve alana ozgu filtreler, uc kartli ozet,
   ardindan kaydirilabilir detay listesi.
 
@@ -45,8 +46,7 @@ ve belge kaynak gecisleri derinlestirilecektir.
 
 - `Hareketler`: gelir, gider, iade ve transfer sekmeleri; yil, tarih, banka, hesap,
   kart, kategori ve kisi filtreleri; transferin iki ayagini koruyan defter gorunumu.
-- `Kategoriler`: gider ve gelir dagilimi, alt kategori kirilimi, aylik degisim,
-  banka/kart/kisi dagilimi ve secili kategori hareketleri.
+  Dashboard kategori listesi ve kategori modali bu ekrani secili tur/kategoriyle acar.
 - `Borclar`: banka bazli kart, kredi ve ek hesap borcu; kaynak tarihi, taksit ve
   yaklasan odeme gorunumu.
 - `Hesaplar ve Kartlar`: kurum -> urun -> donem hiyerarsisi; hesap ve kart dosyalari,
@@ -80,7 +80,7 @@ Durum: Asama 2 ile birlikte kademeli uygulanir.
 | Islem Sayisi | Hareketler | Secili yil + tum rapor kayitlari |
 | Gelir - Gider Farki | Aylik Analiz | Secili yil |
 | Gider Payi dilimi | Kategori modali | Secili yil + kategori |
-| Kategoriler / Tumunu Gor | Kategoriler | Secili yil + gelir/gider sekmesi |
+| Kategoriler / Tumunu Gor | Hareketler | Secili yil + gelir/gider filtresi |
 | Son Hareketler / Tumunu Gor | Hareketler | Secili yil |
 | Hesap veya kart | Urun dosyasi | Secili yil + hesap/kart |
 | Bordro ozeti | Bordrolar | Secili yil |
