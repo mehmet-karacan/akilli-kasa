@@ -214,6 +214,11 @@ Koyu temada acik paletten kalan mor/altin ikon kutulari, urun durum rozetleri, m
 isareti, bekleyen kayit uyarisi ve halka grafik tabani koyu yuzeylerle eslestirildi.
 Canli dort ekran parlaklik taramasinda beyaz kalan kontrol sayisi sifir; 390 px mobilde
 yatay tasma sifir ve tarayici uyari/hata kaydi yoktur.
+Tema secimi Sistem, Acik ve Koyu olmak uzere uc moda ayrildi. Varsayilan Sistem modu
+isletim sistemi tercihini anlik izler; elle secilen Acik/Koyu cihazda saklanir ve yeniden
+Sistem secildiginde bu kayit temizlenir. Genel Bakis finansal urun banka ikonlarinin koyu
+temada beyaz kalmasi giderildi. Canli panelde uc mod, yenileme sonrasi davranis ve banka
+ikon zemini dogrulandi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.

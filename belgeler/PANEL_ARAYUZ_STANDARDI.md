@@ -75,9 +75,9 @@ bolumlerin sirasi degistirilmez.
 ## 8. Tema
 
 - Acik ve koyu tema ayni bilgi hiyerarsisini, ikon anlamini ve durum renklerini korur.
-- Ilk acilista cihaz tercihi kullanilir; kullanici secimi cihazda saklanir ve sonraki
-  ziyaretlerde cihaz tercihinin onune gecer.
-- Tema dugmesi ust cubukta tek bir 34 px ikon dugmesidir; gunes ve ay simgesi mevcut
-  durumun tersine gecilecegini anlatir.
+- Ilk acilista `Sistem` secilidir ve isletim sistemi tercihi anlik izlenir. Kullanici
+  `Acik` veya `Koyu` secimini yaparsa bu tercih cihazda saklanir; tekrar `Sistem`
+  secildiginde kayit temizlenir.
+- Tema secici ust cubukta bilgisayar, gunes ve ay ikonlu tek bir kompakt kontrol grubudur.
 - Koyu tema saf siyah kullanmaz; finansal okunabilirlik icin lacivert sayfa, kart ve
   ayirici yuzeyleri kullanir.
