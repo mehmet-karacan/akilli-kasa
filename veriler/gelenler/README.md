@@ -51,6 +51,7 @@ Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullani
 - Halkbank kredi izleme XLSX parser'i; kalan taksitleri ve birlesik finansman maliyetini
   yapilandirir.
 - Aylik bordro ile ucret artisi ve prim/ozel odul bildirimlerinin yapilandirilmis aktarimi.
+- MetropolCard yan hak PDF hareketleri; yukleme ve kullanimlar kisisel finanstan ayridir.
 - Dosya SHA-256 ve hareket parmak iziyle idempotent aktarim.
 - Kesim noktali, atomik ve kaynak yonunu koruyan toplu onay.
 - Farkli kaynaklardaki guclu eslesmeleri tek canonical isleme baglama.
@@ -85,6 +86,7 @@ alinana kadar bekleyen kalir.
 | Bakiye/limit ekran goruntusu | Mobil uygulama ozeti | Yerel arsiv | Islem degil, kaynak kanit |
 | Aylik bordro | Ucret bordrosu ve donem alani | `bordro/service.py` | Bordro, kazanc ve kesinti ozeti |
 | Ucret/prim bildirimi | Ucret artisi veya ozel odul yazisi | `bordro/service.py` | Dogrulayici ucret bildirimi |
+| MetropolCard hareketleri | Isyeri, tarih, tutar, cuzdan ve hareket tablosu | `yan_hak/service.py` | Gider disi yan hak yukleme/kullanimlari |
 
 Parser secim sirasi `ice_aktarma/registry.py` dosyasindadir. Ozel banka ve kart
 parser'lari genel PDF parser'indan once gelmelidir. Kredi odeme plani ayri yapilandirilmis
@@ -177,6 +179,14 @@ indirim ve bilgi satirlari finansal aday degildir.
 - Prim/ozel odul bordro toplaminda yer aliyorsa bildirim belgesi yeniden gelir yazmaz.
 - Banka maas hareketiyle yalniz ayni donem ve tutarda tekil guclu eslesme varsa bag
   kurulabilir; belirsiz eslesme zorlanmaz.
+
+### Yan hak cüzdanlari
+
+- Isveren yuklemesi maas, prim veya banka geliri degildir.
+- Yan hakla yapilan kullanim kisisel gider toplamına girmez.
+- Ayni tarih ve tutardaki mevcut gider ancak isyeri/aciklama da destekliyorsa yan hak
+  hareketine baglanip rapor disina alinir.
+- Belgede bulunmayan yukleme veya onceki donem bakiyesi tahmin edilmez.
 
 ## Kategori Kurallari
 

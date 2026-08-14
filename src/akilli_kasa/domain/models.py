@@ -263,3 +263,31 @@ class UcretBildirimi(Base):
     kaynak_sha256: Mapped[str] = mapped_column(String(64), unique=True)
     aciklama: Mapped[str | None] = mapped_column(Text)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+
+
+class YanHakCuzdani(Base):
+    __tablename__ = "yan_hak_cuzdani"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ad: Mapped[str] = mapped_column(String(150), unique=True)
+    saglayici: Mapped[str] = mapped_column(String(100))
+    referans_sonu: Mapped[str] = mapped_column(String(4))
+    bakiye: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    bakiye_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+
+
+class YanHakHareketi(Base):
+    __tablename__ = "yan_hak_hareketi"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cuzdan_id: Mapped[int] = mapped_column(ForeignKey("yan_hak_cuzdani.id", ondelete="CASCADE"))
+    islem_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    tur: Mapped[str] = mapped_column(String(20))
+    tutar: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
+    isyeri: Mapped[str] = mapped_column(String(200))
+    aciklama: Mapped[str] = mapped_column(Text)
+    parmak_izi: Mapped[str] = mapped_column(String(64), unique=True)
+    kaynak_sha256: Mapped[str] = mapped_column(String(64))
+    eslesen_islem_id: Mapped[int | None] = mapped_column(ForeignKey("islem.id"))
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)

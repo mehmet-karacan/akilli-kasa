@@ -92,6 +92,12 @@ gorunumde yatay tasma yoktur.
 Halkbank XLSX hesap/kredi parser'lari ve hesap yonlendirmesi dahil 59 test basarili oldu.
 Paket tekrar aktariminda yeni dosya, hareket veya kredi plani olusmadigi; bekleyen pozitif
 kayit kalmadigi ve iki Halkbank vadesiz hesabinin ayri tutuldugu dogrulandi.
+MetropolCard isveren yan hak cüzdani olarak eklendi. PDF'deki Mart 2026 sonrasi yukleme
+ve satislar canonical gelir/giderden ayri tutulur. Guclu eslesen mevcut kisisel giderler
+rapor disina alinip yan hak hareketine baglandi; belirsiz kayitlara dokunulmadi. Mart
+oncesi ve belgede bulunmayan Mart yuklemesi tahmin edilmedi. Dashboard'da bakiye,
+yukleme, kullanim ve eslesen kayit sayisi ayri `Yan haklar` kartinda gosterilir.
+Yan hak modeli dahil 60 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.

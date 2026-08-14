@@ -13,6 +13,7 @@ from akilli_kasa.domain.models import (
     Kredi,
     KrediTaksiti,
 )
+from akilli_kasa.yan_hak.service import yan_hak_ozeti
 
 GORUNMEYEN_HESAPLAR = {
     "Diğer banka hesabı",
@@ -407,4 +408,5 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 10) -> dict:
         "gelir_kategorileri": kategori_ozeti(session, "GELIR"),
         "hesaplar": hesap_ozeti(session),
         "son_hareketler": son_hareketler(session, son_islem_limiti),
+        "yan_haklar": yan_hak_ozeti(session),
     }
