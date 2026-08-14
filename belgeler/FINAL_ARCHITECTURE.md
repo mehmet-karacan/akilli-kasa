@@ -42,6 +42,8 @@ Arayuz REST API tuketir. Kimlik dogrulama, roller ve multi-tenant simdilik yoktu
 Ana arayuz ortak yil baglamini kullanan `Genel Bakis`, `Hareketler`,
 `Finansal Urunler` ve `Bordrolar` sekmelerine sahiptir. Borclar ayri ve baglamsiz bir
 sekme degildir; banka -> hesap/kart/kredi hiyerarsisindeki ilgili kaynaga baglidir.
+Tum ekranlarin bilgi sirasi, metin dili, ikon renkleri, buton seviyeleri, bosluklari ve
+responsive kabul kriterleri `belgeler/PANEL_ARAYUZ_STANDARDI.md` sozlesmesine uyar.
 Genel Bakis varsayilan acilir. Kategoriler icin ayri ekran uretilmez; kategori listesi ve halka grafik modali
 secili tur/kategori baglamiyla ortak `Hareketler` ekranini acar. Detay ekranlari filtre,
 ozet ve detay sirasini korur; kategori halka grafigi secimi sayfa baglamini kaybetmeden

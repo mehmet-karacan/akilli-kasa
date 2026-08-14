@@ -198,6 +198,13 @@ diline getirildi. Ozet kartlari gelir, gider, banka, urun ve bordro anlamina uyg
 cizgi ikonlari ile renklendirildi; hesap, kart ve kredi urunleri ayri renk aileleriyle,
 bordro kazanc, kesinti ve yan haklari kendi simgeleriyle gosterilir. Canli 639 px mobil
 gorunumde her detay ekraninda ikonlarin olustugu ve yatay tasma bulunmadigi dogrulandi.
+Tum mevcut ve yeni ekranlar icin `belgeler/PANEL_ARAYUZ_STANDARDI.md` arayuz sozlesmesi
+olusturuldu ve nihai mimariye baglandi. Ekran omurgasi baglam, donem, tanim, ozet,
+filtre, detay ve alt bilgi olarak sabitlendi. Ikincil eylemler 40 px tek satir standardina,
+modallar mobil dahil ekran merkezine, filtre ve detay arasi bosluk 16 px'e getirildi.
+Mobil kategori satirinda ad ve tutar birlikte gorunur; grafik cubugu dar ekranda gizlenir.
+Tum ekranlara ortalanmis `© 2026 Mehmet Karacan` alt bilgisi eklendi. Canli 639 px
+kontrolde modal merkez farki sifir ve yatay tasma sifir olarak dogrulandi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
