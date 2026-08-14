@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from akilli_kasa.analiz.service import aylik_ozet, dashboard_ozeti, finans_ozeti
+from akilli_kasa.analiz.service import aylik_ozet, banka_dosyalari, dashboard_ozeti, finans_ozeti
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
 from akilli_kasa.domain.models import Hesap, Islem
@@ -116,3 +116,47 @@ def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:
         hareketler = dashboard_ozeti(s)["son_hareketler"]
         assert [x["hesap"] for x in hareketler[:2]] == ["Sentetik banka", "Sentetik kart 9999"]
         assert [x["yon"] for x in hareketler[:2]] == ["CIKIS", "GIRIS"]
+
+
+def test_raporlar_2026_oncesini_dislar_ve_banka_bazinda_gruplar(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'banka-dosyasi.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        hesap = Hesap(ad="İş Bankası sentetik kart", tur="kredi_karti")
+        s.add(hesap)
+        s.flush()
+        s.add_all(
+            [
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2025, 12, 31),
+                    tutar=Decimal("900"),
+                    aciklama="Rapor oncesi sentetik",
+                    kaynak_hesap_id=hesap.id,
+                ),
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 1, 2),
+                    tutar=Decimal("100"),
+                    aciklama="Sentetik harcama",
+                    kaynak_hesap_id=hesap.id,
+                ),
+                Islem(
+                    tur="TRANSFER",
+                    islem_zamani=datetime(2026, 1, 3),
+                    tutar=Decimal("80"),
+                    aciklama="Sentetik kart odemesi",
+                    hedef_hesap_id=hesap.id,
+                ),
+            ]
+        )
+        s.commit()
+
+        assert finans_ozeti(s)["gider"] == Decimal("100.00")
+        dosya = banka_dosyalari(s, 2026)
+        assert dosya["en_erken_tarih"] == "2026-01-01"
+        assert dosya["kurumlar"][0]["banka"] == "İş Bankası"
+        kart = dosya["kurumlar"][0]["kartlar"][0]
+        assert kart["harcama"] == Decimal("100.00")
+        assert kart["odeme"] == Decimal("80.00")
+        assert kart["donem_farki"] == Decimal("-20.00")

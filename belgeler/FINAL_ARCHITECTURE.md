@@ -42,6 +42,11 @@ kaynak hesapta cikis, gelir ve iade hedef hesapta giris, transfer ise kaynakta c
 hedefte giris olarak gorunur. Bu iki satir yeni finansal islem degildir ve toplam geliri
 veya gideri degistirmez. Kaynagi belirsiz kayitlar icin kullanilan `gecis` hesaplari ic
 mutabakat aracidir; hesap ve kart listesinde banka varligi gibi gosterilmez.
+Banka dosyalari kurum -> hesap/kart/kredi hiyerarsisindedir. Raporlama taban tarihi
+01.01.2026'dir; bu tarihten eski canonical kayitlar Dashboard toplamlarina, kategorilere,
+aylik serilere, hareket defterine veya banka dosyalarina girmez. Yil parametresi 2026'dan
+once olamaz. Kurum giris/cikis toplamlari ayni banka icindeki hesap-kart transferini iki
+kez saymaz; transfer hacmi canonical islem basina bir kez hesaplanir.
 
 ## Ertelenen veya reddedilenler
 

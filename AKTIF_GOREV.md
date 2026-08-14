@@ -1,11 +1,11 @@
 # Aktif Gorev
 
 ## Durum
-TAMAMLANDI
+DEVAM EDIYOR
 
 ## Hedef
-Dashboard gorsel butunlugunu kurmak ve canonical islemleri hesap bazli, yonlu bir
-hareket defteri olarak gostermek.
+Uc parcalik planda Parca 2'yi tamamlamak: banka bazli hesap, kart ve kredi dosyalari,
+yillik donemler ve kart-ekstre mutabakati.
 
 ## Kapsam
 Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
@@ -86,6 +86,9 @@ Panel butunlugu ve hareket defteri degisikligi dahil 55 test, Ruff ve JavaScript
 dizimi kontrolu basarili oldu. Masaustunde iki ana panel satirinin esit yuksekligi,
 hesap listesindeki ic gecis hesaplarinin gizlendigi ve transferin iki yonlu gosterildigi
 canli Dashboard uzerinde dogrulandi.
+2026 taban filtresi ve banka dosyasi gruplamasi dahil 56 test basarili oldu. Canli veride
+iki banka grubunun hesap, kart ve kredi sahipligi dogrulandi; masaustu ve 390 px mobil
+gorunumde yatay tasma yoktur.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -106,6 +109,11 @@ Son hareketler canonical kaydi degistirmeyen hesap defteri gorunumune gecirildi.
 kaynak hesapta kirmizi cikis ve hedef hesapta yesil giris olmak uzere iki ayakla gorunur.
 Belirsiz kaynaklar sahte banka veya kart olarak sunulmaz; ic `gecis` hesaplari kullanici
 hesap listesinden gizlenir ve hareket satirinda anlasilir karsi hesap etiketi kullanilir.
+Parca 2'nin banka dosyasi temeli eklendi. Is Bankasi ve Halkbank kurum basligi altinda
+vadesiz hesap, kredi karti ve kredi kayitlari birlikte gosterilir. Kartlarda harcama,
+odeme/iade, faiz, vergi/komisyon ve donem farki ayridir. Banka toplamlarinda kurum ici
+transferler giris/cikisi sisirmez. Tum analiz katmaninda kesin raporlama taban tarihi
+01.01.2026 olarak uygulanir; API 2026 oncesi yil secimini reddeder.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -114,10 +122,10 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Uc parcalik planda Parca 2'ye gec: banka bazli dosyalari, yillik donem secimini ve
-kartlarda harcama, odeme, iade, faiz, vergi, komisyon, taksit ve donem borcu mutabakatini
-kur. Ardindan Parca 3'te bordro, kredi ve ekstre belge merkezlerini uygula. Yeni banka
-belgesi gelirse acik bir onay kesim noktasi kullan.
+Parca 2'de kart ekstre donem ozet modelini ve banka odemesi-kart ekstresi mutabakatini
+tamamla; kartlar icin aylik/yillik karsilastirma ekle. Ardindan Parca 3'te bordro, kredi
+ve ekstre belge merkezlerini uygula. Yeni banka belgesi gelirse acik bir onay kesim
+noktasi kullan.
 
 ## Son Commit
 Bordro ve ucret bildirimlerini yapilandir.

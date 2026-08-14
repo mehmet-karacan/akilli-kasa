@@ -37,7 +37,8 @@ Durum: Tamamlandi.
 
 ## Parca 2 - Banka ve Kart Dosyalari
 
-Durum: Siradaki.
+Durum: Uygulaniyor. Banka bazli hesap, kart ve kredi dosyalari ile 2026 yil siniri
+tamamlandi; ekstre donem mutabakati ve aylik kart karsilastirmasi siradaki adimdir.
 
 ### Bilgi Mimarisi
 

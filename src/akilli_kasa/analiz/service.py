@@ -1,27 +1,50 @@
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, Kategori, KaynakKayit
+from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, Kategori, KaynakKayit, Kredi
 
 GORUNMEYEN_HESAPLAR = {"Diğer banka hesabı", "Kredi kartı", "Genel hesap"}
+RAPOR_BASLANGICI = datetime(2026, 1, 1)
+
+
+def _yil_araligi(yil: int) -> tuple[datetime, datetime]:
+    if yil < RAPOR_BASLANGICI.year:
+        raise ValueError("Raporlama 01.01.2026 tarihinde baslar")
+    return datetime(yil, 1, 1), datetime(yil + 1, 1, 1)
+
+
+def _banka_adi(hesap: Hesap) -> str:
+    ad = hesap.ad.casefold()
+    if "İş Bankası" in hesap.ad:
+        return "İş Bankası"
+    if "halkbank" in ad:
+        return "Halkbank"
+    return hesap.ad.split(" vadesiz", 1)[0].split(" kredi", 1)[0]
 
 
 def finans_ozeti(session: Session) -> dict[str, Decimal]:
     gelir = session.scalar(
         select(func.coalesce(func.sum(Islem.tutar), 0)).where(
-            Islem.tur == "GELIR", Islem.raporlama_disi.is_(False)
+            Islem.tur == "GELIR",
+            Islem.raporlama_disi.is_(False),
+            Islem.islem_zamani >= RAPOR_BASLANGICI,
         )
     )
     gider = session.scalar(
         select(func.coalesce(func.sum(Islem.tutar), 0)).where(
-            Islem.tur == "GIDER", Islem.raporlama_disi.is_(False)
+            Islem.tur == "GIDER",
+            Islem.raporlama_disi.is_(False),
+            Islem.islem_zamani >= RAPOR_BASLANGICI,
         )
     )
     iade = session.scalar(
         select(func.coalesce(func.sum(Islem.tutar), 0)).where(
-            Islem.tur == "IADE", Islem.raporlama_disi.is_(False)
+            Islem.tur == "IADE",
+            Islem.raporlama_disi.is_(False),
+            Islem.islem_zamani >= RAPOR_BASLANGICI,
         )
     )
     net_gider = max(Decimal("0"), Decimal(gider) - Decimal(iade))
@@ -41,7 +64,11 @@ def kategori_ozeti(session: Session, tur: str = "GIDER") -> list[dict]:
         select(kategori, func.sum(Islem.tutar), func.count(Islem.id))
         .select_from(Islem)
         .outerjoin(Kategori, Islem.kategori_id == Kategori.id)
-        .where(Islem.tur == tur, Islem.raporlama_disi.is_(False))
+        .where(
+            Islem.tur == tur,
+            Islem.raporlama_disi.is_(False),
+            Islem.islem_zamani >= RAPOR_BASLANGICI,
+        )
         .group_by(kategori)
         .order_by(func.sum(Islem.tutar).desc())
     ).all()
@@ -52,7 +79,9 @@ def kategori_ozeti(session: Session, tur: str = "GIDER") -> list[dict]:
     if tur == "GIDER":
         iade_tutari, iade_adedi = session.execute(
             select(func.coalesce(func.sum(Islem.tutar), 0), func.count(Islem.id)).where(
-                Islem.tur == "IADE", Islem.raporlama_disi.is_(False)
+                Islem.tur == "IADE",
+                Islem.raporlama_disi.is_(False),
+                Islem.islem_zamani >= RAPOR_BASLANGICI,
             )
         ).one()
         if iade_tutari:
@@ -82,7 +111,10 @@ def aylik_ozet(session: Session) -> list[dict]:
                 )
             ).label("gider"),
         )
-        .where(Islem.raporlama_disi.is_(False))
+        .where(
+            Islem.raporlama_disi.is_(False),
+            Islem.islem_zamani >= RAPOR_BASLANGICI,
+        )
         .group_by(donem)
         .order_by(donem.desc())
         .limit(12)
@@ -114,10 +146,16 @@ def hesap_ozeti(session: Session) -> list[dict]:
     sonuc = []
     for hesap in hesaplar:
         cikis = session.scalar(
-            select(func.coalesce(func.sum(Islem.tutar), 0)).where(Islem.kaynak_hesap_id == hesap.id)
+            select(func.coalesce(func.sum(Islem.tutar), 0)).where(
+                Islem.kaynak_hesap_id == hesap.id,
+                Islem.islem_zamani >= RAPOR_BASLANGICI,
+            )
         )
         giris = session.scalar(
-            select(func.coalesce(func.sum(Islem.tutar), 0)).where(Islem.hedef_hesap_id == hesap.id)
+            select(func.coalesce(func.sum(Islem.tutar), 0)).where(
+                Islem.hedef_hesap_id == hesap.id,
+                Islem.islem_zamani >= RAPOR_BASLANGICI,
+            )
         )
         sonuc.append(
             {
@@ -143,7 +181,10 @@ def son_hareketler(session: Session, limit: int = 10) -> list[dict]:
     satirlar = session.execute(
         select(Islem, Kategori.ad)
         .outerjoin(Kategori, Islem.kategori_id == Kategori.id)
-        .where(Islem.raporlama_disi.is_(False))
+        .where(
+            Islem.raporlama_disi.is_(False),
+            Islem.islem_zamani >= RAPOR_BASLANGICI,
+        )
         .order_by(Islem.islem_zamani.desc(), Islem.id.desc())
         .limit(limit)
     ).all()
@@ -188,18 +229,151 @@ def son_hareketler(session: Session, limit: int = 10) -> list[dict]:
     return hareketler[:limit]
 
 
+def banka_dosyalari(session: Session, yil: int = 2026) -> dict:
+    """Secilen yildaki banka, hesap, kart ve kredi ozetlerini kurum bazinda toplar."""
+
+    baslangic, bitis = _yil_araligi(yil)
+    hesaplar = list(
+        session.scalars(
+            select(Hesap)
+            .where(
+                Hesap.tur.in_(("banka", "kredi_karti", "kredi")),
+                Hesap.ad.not_in(GORUNMEYEN_HESAPLAR),
+            )
+            .order_by(Hesap.id)
+        )
+    )
+    kategoriler = {x.id: x.ad for x in session.scalars(select(Kategori))}
+    islemler = list(
+        session.scalars(
+            select(Islem).where(
+                Islem.raporlama_disi.is_(False),
+                Islem.islem_zamani >= baslangic,
+                Islem.islem_zamani < bitis,
+            )
+        )
+    )
+    krediler = {x.hesap_id: x for x in session.scalars(select(Kredi))}
+    kurumlar: dict[str, dict] = {}
+
+    for hesap in hesaplar:
+        banka = _banka_adi(hesap)
+        kurum = kurumlar.setdefault(
+            banka,
+            {
+                "banka": banka,
+                "giris": Decimal("0"),
+                "cikis": Decimal("0"),
+                "transfer": Decimal("0"),
+                "hesaplar": [],
+                "kartlar": [],
+                "krediler": [],
+                "_hesap_ids": set(),
+            },
+        )
+        ilgili = [
+            x for x in islemler if x.kaynak_hesap_id == hesap.id or x.hedef_hesap_id == hesap.id
+        ]
+        giris = sum((x.tutar for x in ilgili if x.hedef_hesap_id == hesap.id), Decimal("0"))
+        cikis = sum((x.tutar for x in ilgili if x.kaynak_hesap_id == hesap.id), Decimal("0"))
+        ortak = {
+            "id": hesap.id,
+            "ad": hesap.ad,
+            "aktif": hesap.aktif,
+            "aciklama": hesap.aciklama,
+            "giris": giris,
+            "cikis": cikis,
+            "net_hareket": giris - cikis,
+            "islem_sayisi": len(ilgili),
+        }
+        kurum["_hesap_ids"].add(hesap.id)
+
+        if hesap.tur == "banka":
+            kurum["hesaplar"].append(ortak)
+        elif hesap.tur == "kredi_karti":
+            giderler = [x for x in ilgili if x.tur == "GIDER" and x.kaynak_hesap_id == hesap.id]
+            finansman = {"faiz": Decimal("0"), "vergi_komisyon": Decimal("0")}
+            harcama = Decimal("0")
+            for islem in giderler:
+                etiket = f"{kategoriler.get(islem.kategori_id, '')} {islem.aciklama}".casefold()
+                if "faiz" in etiket:
+                    finansman["faiz"] += islem.tutar
+                elif any(x in etiket for x in ("vergi", "kkdf", "bsmv", "komisyon")):
+                    finansman["vergi_komisyon"] += islem.tutar
+                else:
+                    harcama += islem.tutar
+            odeme = sum(
+                (x.tutar for x in ilgili if x.tur == "TRANSFER" and x.hedef_hesap_id == hesap.id),
+                Decimal("0"),
+            )
+            iade = sum(
+                (x.tutar for x in ilgili if x.tur == "IADE" and x.hedef_hesap_id == hesap.id),
+                Decimal("0"),
+            )
+            kurum["kartlar"].append(
+                {
+                    **ortak,
+                    "limit_tutari": hesap.limit_tutari,
+                    "harcama": harcama,
+                    "odeme": odeme,
+                    "iade": iade,
+                    **finansman,
+                    "donem_farki": odeme
+                    + iade
+                    - harcama
+                    - finansman["faiz"]
+                    - finansman["vergi_komisyon"],
+                }
+            )
+        elif kredi := krediler.get(hesap.id):
+            kurum["krediler"].append(
+                {
+                    **ortak,
+                    "kredi_tutari": kredi.kredi_tutari,
+                    "kalan_toplam_borc": kredi.kalan_toplam_borc,
+                    "faiz_orani": kredi.faiz_orani,
+                    "taksit_tutari": kredi.taksit_tutari,
+                    "odenen_taksit": kredi.odenen_taksit,
+                    "toplam_taksit": kredi.toplam_taksit,
+                    "sonraki_taksit_tarihi": kredi.sonraki_taksit_tarihi,
+                }
+            )
+
+    for kurum in kurumlar.values():
+        hesap_ids = kurum.pop("_hesap_ids")
+        for islem in islemler:
+            kaynak_ic = islem.kaynak_hesap_id in hesap_ids
+            hedef_ic = islem.hedef_hesap_id in hesap_ids
+            if kaynak_ic and not hedef_ic:
+                kurum["cikis"] += islem.tutar
+            if hedef_ic and not kaynak_ic:
+                kurum["giris"] += islem.tutar
+            if islem.tur == "TRANSFER" and (kaynak_ic or hedef_ic):
+                kurum["transfer"] += islem.tutar
+
+    return {
+        "yil": yil,
+        "en_erken_tarih": RAPOR_BASLANGICI.date().isoformat(),
+        "kurumlar": list(kurumlar.values()),
+    }
+
+
 def dashboard_ozeti(session: Session, son_islem_limiti: int = 10) -> dict:
     """Salt-okunur ana panel icin gereken canonical veriyi tek cevapta dondur."""
 
     islem_sayisi = session.scalar(
         select(func.count(Islem.id)).where(
-            Islem.raporlama_disi.is_(False), Islem.tur.in_(("GELIR", "GIDER", "IADE"))
+            Islem.raporlama_disi.is_(False),
+            Islem.tur.in_(("GELIR", "GIDER", "IADE")),
+            Islem.islem_zamani >= RAPOR_BASLANGICI,
         )
     )
     bagli_kayitlar = select(IslemKaynagi.kaynak_kayit_id)
     bekleyen_aday_sayisi = session.scalar(
         select(func.count(KaynakKayit.id)).where(
-            KaynakKayit.tutar > 0, KaynakKayit.id.not_in(bagli_kayitlar)
+            KaynakKayit.tutar > 0,
+            KaynakKayit.id.not_in(bagli_kayitlar),
+            KaynakKayit.islem_zamani >= RAPOR_BASLANGICI,
         )
     )
     return {
