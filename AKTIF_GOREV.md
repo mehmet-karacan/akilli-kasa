@@ -77,6 +77,11 @@ Halkbank hesap hareketleri ile kapali kart ekstreleri kullanici onayiyla canonic
 akisa alindi; farkli kaynaklardaki eslesen hareketler birlestirildi ve pozitif bekleyen
 aday sayisinin sifir oldugu dogrulandi.
 Halkbank kart parser'i dahil 49 test, Ruff ve migration head kontrolu basarili oldu.
+Dashboard kategori listeleri ilk bes satirda kapanan ve istege bagli acilan gorunume
+gecirildi. Banka hesaplari ile kredi kartlari ayri sekmelerde; aktiflik, limit ve
+onayli giris/cikis ozetleriyle gosterilir. Kapali ama taksiti suren kart ayri durum
+etiketi tasir. Mobil ve masaustu gorunumde yatay tasma olmadigi dogrulandi.
+Kart hesap ozeti dahil 50 test, Ruff ve JavaScript soz dizimi kontrolu basarili oldu.
 Yeni yapay zeka ve gelistiriciler icin `veriler/gelenler/README.md` ana gelen veri rehberi
 olarak eklendi. Kaynak yonlendirme, onay kesim noktasi, finansal anlam, gizlilik, kod
 haritasi, dogrulama ve sonraki isler tek dokumanda toplandi.
@@ -88,9 +93,10 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Dashboard'a varlik, kredi/kart borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri
-gercek banka odemeleri geldikce kapat. Yeni banka belgesi gelirse acik bir onay kesim
-noktasi kullan; mevcut onayi gelecekteki kayitlara tasima.
+Kategori detayinda ilgili islemleri listeleyen salt-okunur inceleme katmanini ekle;
+`Diger gider` grubundaki aciklamalari kontrollu yeni kurallarla azalt. Dashboard'a kredi
+borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri gercek banka odemeleri geldikce
+kapat. Yeni banka belgesi gelirse acik bir onay kesim noktasi kullan.
 
 ## Son Commit
-Halkbank kart ekstreleri ve hesap durumlari aktarimi.
+Dashboard hesap, kart ve kisa kategori gorunumu.

@@ -3,7 +3,7 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.domain.models import Islem, IslemKaynagi, Kategori, KaynakKayit
+from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, Kategori, KaynakKayit
 
 
 def finans_ozeti(session: Session) -> dict[str, Decimal]:
@@ -68,6 +68,41 @@ def aylik_ozet(session: Session) -> list[dict]:
     ]
 
 
+def hesap_ozeti(session: Session) -> list[dict]:
+    """Banka ve kart hesaplarinin onayli hareket ozetini dondur."""
+
+    hesaplar = list(
+        session.scalars(
+            select(Hesap)
+            .where(Hesap.tur.in_(("banka", "kredi_karti")))
+            .order_by(Hesap.tur, Hesap.aktif.desc(), Hesap.id)
+        )
+    )
+    sonuc = []
+    for hesap in hesaplar:
+        cikis = session.scalar(
+            select(func.coalesce(func.sum(Islem.tutar), 0)).where(Islem.kaynak_hesap_id == hesap.id)
+        )
+        giris = session.scalar(
+            select(func.coalesce(func.sum(Islem.tutar), 0)).where(Islem.hedef_hesap_id == hesap.id)
+        )
+        sonuc.append(
+            {
+                "id": hesap.id,
+                "ad": hesap.ad,
+                "tur": hesap.tur,
+                "aktif": hesap.aktif,
+                "para_birimi": hesap.para_birimi,
+                "limit_tutari": hesap.limit_tutari,
+                "aciklama": hesap.aciklama,
+                "giris": Decimal(giris),
+                "cikis": Decimal(cikis),
+                "net_hareket": Decimal(giris) - Decimal(cikis),
+            }
+        )
+    return sonuc
+
+
 def dashboard_ozeti(session: Session, son_islem_limiti: int = 8) -> dict:
     """Salt-okunur ana panel icin gereken canonical veriyi tek cevapta dondur."""
 
@@ -98,6 +133,7 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 8) -> dict:
         "aylar": aylik_ozet(session),
         "gider_kategorileri": kategori_ozeti(session, "GIDER"),
         "gelir_kategorileri": kategori_ozeti(session, "GELIR"),
+        "hesaplar": hesap_ozeti(session),
         "son_islemler": [
             {
                 "id": islem.id,

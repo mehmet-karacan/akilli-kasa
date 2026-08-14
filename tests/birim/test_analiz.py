@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from akilli_kasa.analiz.service import aylik_ozet, dashboard_ozeti, finans_ozeti
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
-from akilli_kasa.domain.models import Islem
+from akilli_kasa.domain.models import Hesap, Islem
 
 
 def test_transfer_ozeti_bozmaz(tmp_path) -> None:
@@ -55,3 +55,46 @@ def test_transfer_ozeti_bozmaz(tmp_path) -> None:
         ]
         assert dashboard["gelir_kategorileri"][0]["tutar"] == Decimal("100.00")
         assert [x["tur"] for x in dashboard["son_islemler"]] == ["GIDER", "GELIR"]
+
+
+def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'hesap-ozeti.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        banka = Hesap(ad="Sentetik banka", tur="banka")
+        kart = Hesap(
+            ad="Sentetik kart 9999",
+            tur="kredi_karti",
+            limit_tutari=Decimal("1000"),
+            aktif=False,
+        )
+        s.add_all([banka, kart])
+        s.flush()
+        s.add_all(
+            [
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 1, 2),
+                    tutar=Decimal("125"),
+                    aciklama="Sentetik harcama",
+                    kaynak_hesap_id=kart.id,
+                ),
+                Islem(
+                    tur="TRANSFER",
+                    islem_zamani=datetime(2026, 1, 3),
+                    tutar=Decimal("100"),
+                    aciklama="Sentetik ödeme",
+                    kaynak_hesap_id=banka.id,
+                    hedef_hesap_id=kart.id,
+                ),
+            ]
+        )
+        s.commit()
+
+        hesaplar = dashboard_ozeti(s)["hesaplar"]
+        kart_ozeti = next(x for x in hesaplar if x["tur"] == "kredi_karti")
+        assert kart_ozeti["aktif"] is False
+        assert kart_ozeti["limit_tutari"] == Decimal("1000.00")
+        assert kart_ozeti["giris"] == Decimal("100.00")
+        assert kart_ozeti["cikis"] == Decimal("125.00")
+        assert kart_ozeti["net_hareket"] == Decimal("-25.00")

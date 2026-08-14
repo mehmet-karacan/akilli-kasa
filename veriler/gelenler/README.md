@@ -52,6 +52,7 @@ Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullani
 - Farkli kaynaklardaki guclu eslesmeleri tek canonical isleme baglama.
 - Deterministik kategori agaci ve metin kurallari.
 - Gelir/gider, aylik akis, kategori, gider payi ve son islemler Dashboard'u.
+- Kisa/acilir kategori listeleri ile banka hesabi ve kredi karti durum ozetleri.
 - Ortak cizgi tabanli SVG kategori/finans ikonlari.
 - Yerel Cloudflare Tunnel ve Access arkasinda yayin.
 - Uygulama ve tunel icin macOS LaunchAgent.
