@@ -4,7 +4,7 @@
 TAMAMLANDI
 
 ## Hedef
-Is Bankasi hesap, kredi karti ve kredi odeme planlarini guvenli yerel finans modeline
+Banka hesaplari, kredi kartlari ve kredi bilgilerini guvenli yerel finans modeline
 almak; gerceklesen hareketlerle borc ve gelecek nakit akisini ayri izlemek.
 
 ## Kapsam
@@ -53,6 +53,10 @@ anaparasi, faiz, KKDF, BSMV, kalan anapara, odeme tarihi/tutari ve taksit durumu
 alanlarda tutulur. Kalan kredi bakiyesi gider toplamlarina tek seferde yazilmaz; bekleyen
 taksitler nakit akis planina eklenir. Ayni dosya tekrar islenmez, yeni plan mevcut kredi
 kaydini gunceller.
+Halkbank hesap ozeti icin 1 Ocak 2026 tarih filtresi, imzali tutar yonu, bakiye,
+aciklama, hesap referansi ve banka bazli parmak izi koruyan parser eklendi. Mobil kredi
+ozeti ayri borc hesabi olarak yerel kayda alindi. Tam odeme plani olmadigi icin yalniz
+bilinen sonraki taksit planlandi; kalan aylar icin veri uydurulmadi.
 
 ## Testler ve Sonuclari
 Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
@@ -76,8 +80,9 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
+Yeni Halkbank hesap hareketlerini kullanici onayindan sonra canonical akisa al.
 Dashboard'a varlik, kredi/kart borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri
-gercek banka odemeleri geldikce kapat; eslesmeyen isyeri kategorilerini genislet.
+gercek banka odemeleri geldikce kapat.
 
 ## Son Commit
-Gelen veri mimarisi ve devam rehberi.
+Halkbank hesap ve kredi bilgileri aktarimi.

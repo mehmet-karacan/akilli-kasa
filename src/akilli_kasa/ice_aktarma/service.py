@@ -50,7 +50,7 @@ class IceAktarmaServisi:
                 self.session.flush()
             sonuc = parser.parse(yol)
             mevcut_parmak_izleri = {
-                x.ham_veri.get("parmak_izi")
+                (x.ham_veri.get("banka"), x.ham_veri.get("parmak_izi"))
                 for x in self.session.scalars(
                     select(KaynakKayit).where(KaynakKayit.kaynak_dosya_id != kaynak.id)
                 )
@@ -60,7 +60,7 @@ class IceAktarmaServisi:
                 k
                 for k in sonuc.kayitlar
                 if not k.ham_veri.get("parmak_izi")
-                or k.ham_veri["parmak_izi"] not in mevcut_parmak_izleri
+                or (k.ham_veri.get("banka"), k.ham_veri["parmak_izi"]) not in mevcut_parmak_izleri
             ]
             self.session.add_all(
                 [

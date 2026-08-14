@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
-from akilli_kasa.domain.models import Islem, IslemKaynagi, KaynakDosya, KaynakKayit
+from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, KaynakDosya, KaynakKayit
 from akilli_kasa.onay.service import KaynakTopluOnayServisi
 
 
@@ -75,3 +75,29 @@ def test_toplu_onay_yonleri_korur_ve_farkli_kaynaklari_birlestirir(tmp_path) -> 
         islem = session.scalar(select(Islem))
         assert islem.tur == "TRANSFER"
         assert islem.kaynak_hesap_id != islem.hedef_hesap_id
+
+
+def test_halkbank_hareketi_halkbank_hesabina_yazilir(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'halkbank-onay.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        dosya = _kaynak_dosya(session, 3)
+        session.add(
+            KaynakKayit(
+                kaynak_dosya_id=dosya.id,
+                sira_no=1,
+                ham_metin="Sentetik fatura",
+                ham_veri={"banka": "halkbank", "yon": "GIDER"},
+                islem_zamani=datetime(2026, 1, 2),
+                tutar=Decimal("25"),
+                aciklama="Sentetik fatura",
+                kayit_turu="BANKA_HAREKETI",
+            )
+        )
+        session.commit()
+
+        KaynakTopluOnayServisi(session).onayla(999)
+
+        islem = session.scalar(select(Islem))
+        hesap = session.get(Hesap, islem.kaynak_hesap_id)
+        assert hesap.ad == "Halkbank vadesiz hesap"

@@ -204,6 +204,12 @@ class Kredi(Base):
     toplam_taksit: Mapped[int] = mapped_column(Integer)
     odenen_taksit: Mapped[int] = mapped_column(Integer)
     kaynak_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    taksit_tutari: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    sonraki_taksit_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    bitis_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    blokeli_tutar: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
+    bloke_cozulme_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    kapama_tutari: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     aktif: Mapped[bool] = mapped_column(Boolean, default=True)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
 

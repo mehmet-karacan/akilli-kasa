@@ -45,6 +45,16 @@ ardindan gercek dosya yerel `veriler/` alaninda islenir.
   yazilmaz.
 - PDF ve ekran goruntuleri yalniz Git disindaki yerel veri alaninda saklanir.
 
+## Halkbank PDF ve Kredi Ozeti Profili
+
+- Hesap ozeti satirlarinda tarih, imzali tutar, bakiye ve aciklama korunur.
+- 1 Ocak 2026 oncesindeki hareketler aktarim disinda kalir.
+- Kaynak banka `halkbank` olarak tutulur; onayda Halkbank vadesiz hesabina yonlendirilir.
+- Ust bilgideki bakiye, kredi limiti ve kullanilabilir limit finansal hareket olmaz.
+- Mobil kredi ozetindeki ana kredi bilgileri ayri borc hesabina yazilir.
+- Tam odeme plani yoksa yalniz acikca bildirilen sonraki taksit `PlanKalemi` olur;
+  bilinmeyen aylar veya anapara/faiz dagilimi tahmin edilmez.
+
 ## Toplu Onay ve Kesim Noktasi
 
 - Toplu onay acik bir en fazla kaynak kaydi kimligiyle sinirlanir; sonradan eklenen

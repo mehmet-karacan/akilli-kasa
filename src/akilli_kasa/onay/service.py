@@ -74,7 +74,8 @@ class KaynakTopluOnayServisi:
         return case((KaynakKayit.kayit_turu.like("KART_%"), 0), else_=1)
 
     def _hesaplar(self, kayitlar: list[KaynakKayit]) -> dict[str, Hesap]:
-        banka = self._hesap("İş Bankası vadesiz hesap", "banka")
+        isbankasi = self._hesap("İş Bankası vadesiz hesap", "banka")
+        halkbank = self._hesap("Halkbank vadesiz hesap", "banka")
         diger_banka = self._hesap("Diğer banka hesabı", "banka")
         kartlar = {
             x.ad.rsplit(" ", 1)[-1]: x
@@ -87,7 +88,8 @@ class KaynakTopluOnayServisi:
                 )
         self.session.flush()
         return {
-            "banka": banka,
+            "banka:isbankasi": isbankasi,
+            "banka:halkbank": halkbank,
             "diger_banka": diger_banka,
             **{f"kart:{son}": hesap for son, hesap in kartlar.items()},
         }
@@ -117,7 +119,8 @@ class KaynakTopluOnayServisi:
     ) -> tuple[int | None, int | None]:
         kart_sonu = kaynak.ham_veri.get("kart_sonu")
         kart = hesaplar.get(f"kart:{kart_sonu}")
-        banka = hesaplar["banka"]
+        banka_adi = kaynak.ham_veri.get("banka", "isbankasi")
+        banka = hesaplar.get(f"banka:{banka_adi}", hesaplar["banka:isbankasi"])
         if tur == "TRANSFER":
             return banka.id, kart.id if kart else hesaplar["diger_banka"].id
         hesap = kart or banka

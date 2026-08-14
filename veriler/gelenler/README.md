@@ -45,6 +45,7 @@ Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullani
 - Is Bankasi vadesiz hesap ozeti PDF parser'i.
 - Is Bankasi kredi karti hesap ozeti PDF parser'i.
 - Is Bankasi kredi odeme plani parser'i ve yapilandirilmis kredi modeli.
+- Halkbank vadesiz hesap ozeti parser'i ve mobil kredi ozeti modeli.
 - Dosya SHA-256 ve hareket parmak iziyle idempotent aktarim.
 - Kesim noktali, atomik ve kaynak yonunu koruyan toplu onay.
 - Farkli kaynaklardaki guclu eslesmeleri tek canonical isleme baglama.
@@ -70,6 +71,8 @@ alinana kadar bekleyen kalir.
 | Is Bankasi hesap ozeti | Hesap ozeti hareket tablosu | `ice_aktarma/isbankasi.py` | `BANKA_HAREKETI` |
 | Is Bankasi kart ekstresi | Kredi karti hesap ozeti ve taksit sutunu | `ice_aktarma/isbankasi_kart.py` | Harcama, iade ve kart odemesi |
 | Is Bankasi kredi plani | Kredi odeme plani tablosu | `kredi/isbankasi.py` | Kredi ve kredi taksitleri |
+| Halkbank hesap ozeti | Tarih, imzali tutar, bakiye ve aciklama tablosu | `ice_aktarma/halkbank.py` | `BANKA_HAREKETI` |
+| Halkbank kredi ozeti | Mobil kredi bilgisi ekranlari | `kredi/halkbank.py` | Kredi ozeti ve bilinen sonraki taksit |
 | Bakiye/limit ekran goruntusu | Mobil uygulama ozeti | Yerel arsiv | Islem degil, kaynak kanit |
 
 Parser secim sirasi `ice_aktarma/registry.py` dosyasindadir. Ozel banka ve kart
@@ -185,8 +188,10 @@ Yeni kural eklerken genel alt dize cakismalarina dikkat et. Ornegin `taksiti` ic
 | Genel import ve idempotency | `src/akilli_kasa/ice_aktarma/service.py` |
 | Parser secimi | `src/akilli_kasa/ice_aktarma/registry.py` |
 | Banka hesabi parser'i | `src/akilli_kasa/ice_aktarma/isbankasi.py` |
+| Halkbank parser'i | `src/akilli_kasa/ice_aktarma/halkbank.py` |
 | Kredi karti parser'i | `src/akilli_kasa/ice_aktarma/isbankasi_kart.py` |
 | Kredi odeme plani | `src/akilli_kasa/kredi/isbankasi.py` |
+| Halkbank kredi ozeti | `src/akilli_kasa/kredi/halkbank.py` |
 | Atomik toplu onay | `src/akilli_kasa/onay/service.py` |
 | Mutabakat skoru/karari | `src/akilli_kasa/mutabakat/` |
 | Kategori agaci/kurallari | `src/akilli_kasa/kategorilendirme/service.py` |
@@ -219,6 +224,8 @@ Tunnel LaunchAgent etiketi: `com.mkaracan.akilli-kasa-tunnel`
 - Dashboard su anda canonical gelir/gider ve transferleri temel alir; kredi/kart borcu,
   varlik ve gelecek taksit ozetleri icin ayri kartlar henuz eklenmedi.
 - Kredi taksit planlari gercek banka odemeleri geldikce otomatik kapatilmiyor.
+- Tam odeme plani olmayan kredi ozetlerinde yalniz bilinen sonraki taksit planlanir;
+  kalan aylar tahmin edilmez.
 - Eslesmeyen isyerleri `Diger gider`e girebilir; deterministik kurallar kontrollu
   genisletilmelidir.
 - Kimlik dogrulama uygulama icinde degil, Cloudflare Access katmanindadir.
