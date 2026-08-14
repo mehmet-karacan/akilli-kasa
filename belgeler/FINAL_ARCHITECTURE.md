@@ -4,6 +4,16 @@ Akilli Kasa, tek surecte calisan local-first bir moduler monolittir. Python 3.12
 
 Veri zinciri `KaynakDosya -> KaynakKayit -> Islem`dir. Ham veri degistirilmez; bir Islem birden cok kaynaktan destek alabilir. Para `Decimal`/`Numeric`, para birimi ISO 4217 kodudur. GELIR, GIDER ve kaynak-hedef hesapli TRANSFER desteklenir. Isyeri alias'lari ayri satirlardir; kategori agactir.
 
+Banka hesabi ve kredi karti ekstreleri ozel parser'larla ham kaynak zincirine girer.
+Toplu onay acik kaynak kimligi kesim noktasi ile atomik calisir; sonradan gelen dosyalari
+onceki onaya katmaz. Kart odemesi ve hesaplar arasi hareketler gider degil transferdir.
+Bakiye, limit, ekstre toplami ve sifir tutarli puan/bilgi satirlari finansal islem olmaz.
+
+Gelecek nakit akisi `PlanKalemi` ile canonical islemlerden ayri tutulur. Kredi borcu
+`Kredi` ve `KrediTaksiti` modellerinde anapara, faiz, vergiler, kalan anapara ve odeme
+durumuyla izlenir. Kredi tutari veya kalan borc tek seferlik gider sayilmaz; gerceklesen
+odeme banka hareketiyle eslestirilir.
+
 SQLite baglantilarinda foreign key zorlanir; migration'lar batch uyumludur. Veri yolu ayardandir. Analiz canonical islemlerden dinamik hesaplanir.
 
 Kurallar JSON kosul/eylem, oncelik, aktiflik, stop-processing ve audit ile deterministik calisir; `eval()` kullanilmaz. Mutabakat once tarih/tutar/kaynakla aday daraltir, sonra aciklanabilir agirlikli RapidFuzz skoru verir. Varsayilan politika otomatik merge yerine kullanici onayidir.

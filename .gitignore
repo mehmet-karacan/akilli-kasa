@@ -17,6 +17,7 @@ build/
 *.sqlite3
 veriler/gelenler/*
 !veriler/gelenler/.gitkeep
+!veriler/gelenler/README.md
 veriler/arsiv/*
 !veriler/arsiv/.gitkeep
 veriler/hatali/*

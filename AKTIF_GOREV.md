@@ -65,6 +65,9 @@ Toplu onay sonrasi eski kesim noktasinda pozitif bekleyen aday kalmadigi; yeni B
 kart ekstrelerinin ayri bekleyen grup olarak gorundugu dogrulandi.
 Black kart grubu onaylandiktan sonra pozitif finansal aday sayisinin sifira indigi;
 kredi PDF'sindeki odeme planinin eksiksiz ve tekrar aktarimsiz kaydedildigi dogrulandi.
+Yeni yapay zeka ve gelistiriciler icin `veriler/gelenler/README.md` ana gelen veri rehberi
+olarak eklendi. Kaynak yonlendirme, onay kesim noktasi, finansal anlam, gizlilik, kod
+haritasi, dogrulama ve sonraki isler tek dokumanda toplandi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -77,4 +80,4 @@ Dashboard'a varlik, kredi/kart borcu ve gelecek taksit ozetini ekle. Planlanan t
 gercek banka odemeleri geldikce kapat; eslesmeyen isyeri kategorilerini genislet.
 
 ## Son Commit
-Kredi odeme plani ve onceki bekleyenlerin onayi.
+Gelen veri mimarisi ve devam rehberi.
