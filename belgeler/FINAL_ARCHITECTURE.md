@@ -47,6 +47,12 @@ Banka dosyalari kurum -> hesap/kart/kredi hiyerarsisindedir. Raporlama taban tar
 aylik serilere, hareket defterine veya banka dosyalarina girmez. Yil parametresi 2026'dan
 once olamaz. Kurum giris/cikis toplamlari ayni banka icindeki hesap-kart transferini iki
 kez saymaz; transfer hacmi canonical islem basina bir kez hesaplanir.
+Halkbank XLSX hesap dis aktarimlari `HalkbankHesapExcelParser` ile okunur; hesap sonu
+canonical yonlendirmede korunur ve farkli vadesiz hesaplar birlestirilmez. Ayni hareketin
+PDF ve XLSX kaniti varsa yeni para hareketi yaratmak yerine mevcut canonical isleme
+kaynak bagi eklenir. Halkbank kredi izleme XLSX'indeki birlesik faiz+vergi+fon tutari
+`KrediTaksiti.finansman_maliyeti` alanindadir; bilesenler kaynakta ayrismiyorsa tahmin
+edilmez. Kalan taksitlerin tamami `KrediTaksiti` ve gelecek `PlanKalemi` olarak izlenir.
 
 ## Ertelenen veya reddedilenler
 

@@ -101,3 +101,29 @@ def test_halkbank_hareketi_halkbank_hesabina_yazilir(tmp_path) -> None:
         islem = session.scalar(select(Islem))
         hesap = session.get(Hesap, islem.kaynak_hesap_id)
         assert hesap.ad == "Halkbank vadesiz hesap"
+
+
+def test_halkbank_hesap_referansi_ayri_hesaba_yazilir(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'halkbank-hesap-ref.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        dosya = _kaynak_dosya(session, 4)
+        session.add(
+            KaynakKayit(
+                kaynak_dosya_id=dosya.id,
+                sira_no=1,
+                ham_metin="Sentetik hesap hareketi",
+                ham_veri={"banka": "halkbank", "yon": "GIDER", "hesap_sonu": "9999"},
+                islem_zamani=datetime(2026, 1, 2),
+                tutar=Decimal("25"),
+                aciklama="Sentetik hesap hareketi",
+                kayit_turu="BANKA_HAREKETI",
+            )
+        )
+        session.commit()
+
+        KaynakTopluOnayServisi(session).onayla(999)
+
+        islem = session.scalar(select(Islem))
+        hesap = session.get(Hesap, islem.kaynak_hesap_id)
+        assert hesap.ad == "Halkbank vadesiz hesap •••• 9999"

@@ -4,9 +4,22 @@ from decimal import Decimal
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, Kategori, KaynakKayit, Kredi
+from akilli_kasa.domain.models import (
+    Hesap,
+    Islem,
+    IslemKaynagi,
+    Kategori,
+    KaynakKayit,
+    Kredi,
+    KrediTaksiti,
+)
 
-GORUNMEYEN_HESAPLAR = {"Diğer banka hesabı", "Kredi kartı", "Genel hesap"}
+GORUNMEYEN_HESAPLAR = {
+    "Diğer banka hesabı",
+    "Kredi kartı",
+    "Genel hesap",
+    "Halkbank vadesiz hesap",
+}
 RAPOR_BASLANGICI = datetime(2026, 1, 1)
 
 
@@ -326,6 +339,12 @@ def banka_dosyalari(session: Session, yil: int = 2026) -> dict:
                 }
             )
         elif kredi := krediler.get(hesap.id):
+            finansman_maliyeti = session.scalar(
+                select(func.coalesce(func.sum(KrediTaksiti.finansman_maliyeti), 0)).where(
+                    KrediTaksiti.kredi_id == kredi.id,
+                    KrediTaksiti.durum == "BEKLIYOR",
+                )
+            )
             kurum["krediler"].append(
                 {
                     **ortak,
@@ -336,6 +355,7 @@ def banka_dosyalari(session: Session, yil: int = 2026) -> dict:
                     "odenen_taksit": kredi.odenen_taksit,
                     "toplam_taksit": kredi.toplam_taksit,
                     "sonraki_taksit_tarihi": kredi.sonraki_taksit_tarihi,
+                    "kalan_finansman_maliyeti": Decimal(finansman_maliyeti),
                 }
             )
 

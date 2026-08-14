@@ -89,6 +89,9 @@ canli Dashboard uzerinde dogrulandi.
 2026 taban filtresi ve banka dosyasi gruplamasi dahil 56 test basarili oldu. Canli veride
 iki banka grubunun hesap, kart ve kredi sahipligi dogrulandi; masaustu ve 390 px mobil
 gorunumde yatay tasma yoktur.
+Halkbank XLSX hesap/kredi parser'lari ve hesap yonlendirmesi dahil 59 test basarili oldu.
+Paket tekrar aktariminda yeni dosya, hareket veya kredi plani olusmadigi; bekleyen pozitif
+kayit kalmadigi ve iki Halkbank vadesiz hesabinin ayri tutuldugu dogrulandi.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -114,6 +117,13 @@ vadesiz hesap, kredi karti ve kredi kayitlari birlikte gosterilir. Kartlarda har
 odeme/iade, faiz, vergi/komisyon ve donem farki ayridir. Banka toplamlarinda kurum ici
 transferler giris/cikisi sisirmez. Tum analiz katmaninda kesin raporlama taban tarihi
 01.01.2026 olarak uygulanir; API 2026 oncesi yil secimini reddeder.
+Halkbank tam paket yeniden denetlendi. XLSX hesap hareketleri icin iki ayri vadesiz
+hesabi koruyan parser eklendi; eski toplu Halkbank hesap baglari kaynak kanitiyla dogru
+hesaplara tasindi. Paket hareketlerinin buyuk bolumu mevcut canonical islemlere ek kanit
+olarak baglandi, yalniz gercekten eksik olanlar yeni islem oldu. Kredi izleme XLSX'i kalan
+odeme planinin tamamini yapilandirdi. Kaynakta birlesik gelen faiz+vergi+fon, faiz diye
+uydurulmadan `finansman_maliyeti` alaninda tutulur ve kalan taksitler plan kalemlerine
+aktarilir. Paket ve acilmis belgeler yalniz Git disindaki yerel kasadadir.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle

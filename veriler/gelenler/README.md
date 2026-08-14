@@ -46,7 +46,10 @@ Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullani
 - Is Bankasi kredi karti hesap ozeti PDF parser'i.
 - Is Bankasi kredi odeme plani parser'i ve yapilandirilmis kredi modeli.
 - Halkbank vadesiz hesap ozeti parser'i ve mobil kredi ozeti modeli.
+- Halkbank vadesiz hesap XLSX parser'i; birden cok hesabi son dort haneyle ayri tutar.
 - Halkbank Paraf kredi karti ekstresi parser'i; kapali ve kullanilmamis kart durumlari.
+- Halkbank kredi izleme XLSX parser'i; kalan taksitleri ve birlesik finansman maliyetini
+  yapilandirir.
 - Aylik bordro ile ucret artisi ve prim/ozel odul bildirimlerinin yapilandirilmis aktarimi.
 - Dosya SHA-256 ve hareket parmak iziyle idempotent aktarim.
 - Kesim noktali, atomik ve kaynak yonunu koruyan toplu onay.
@@ -75,8 +78,10 @@ alinana kadar bekleyen kalir.
 | Is Bankasi kart ekstresi | Kredi karti hesap ozeti ve taksit sutunu | `ice_aktarma/isbankasi_kart.py` | Harcama, iade ve kart odemesi |
 | Is Bankasi kredi plani | Kredi odeme plani tablosu | `kredi/isbankasi.py` | Kredi ve kredi taksitleri |
 | Halkbank hesap ozeti | Tarih, imzali tutar, bakiye ve aciklama tablosu | `ice_aktarma/halkbank.py` | `BANKA_HAREKETI` |
+| Halkbank hesap XLSX | Hesap bilgileri ile islem tarihi/aciklama/tutar/bakiye sutunlari | `ice_aktarma/halkbank_excel.py` | Hesap referansli `BANKA_HAREKETI` |
 | Halkbank kart ekstresi | Paraf, kart numarasi ve limit alanlari | `ice_aktarma/halkbank_kart.py` | Harcama, iade ve kart odemesi |
 | Halkbank kredi ozeti | Mobil kredi bilgisi ekranlari | `kredi/halkbank.py` | Kredi ozeti ve bilinen sonraki taksit |
+| Halkbank kredi XLSX | Kredi ozeti ve odenmemis taksit tablosu | `kredi/halkbank_excel.py` | Tam kalan plan ve finansman maliyeti |
 | Bakiye/limit ekran goruntusu | Mobil uygulama ozeti | Yerel arsiv | Islem degil, kaynak kanit |
 | Aylik bordro | Ucret bordrosu ve donem alani | `bordro/service.py` | Bordro, kazanc ve kesinti ozeti |
 | Ucret/prim bildirimi | Ucret artisi veya ozel odul yazisi | `bordro/service.py` | Dogrulayici ucret bildirimi |

@@ -228,6 +228,7 @@ class KrediTaksiti(Base):
     faiz: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     kkdf: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     bsmv: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    finansman_maliyeti: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     kalan_anapara: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     odeme_tarihi: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     odeme_tutari: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))

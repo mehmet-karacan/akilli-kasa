@@ -76,6 +76,13 @@ class KaynakTopluOnayServisi:
     def _hesaplar(self, kayitlar: list[KaynakKayit]) -> dict[str, Hesap]:
         isbankasi = self._hesap("İş Bankası vadesiz hesap", "banka")
         halkbank = self._hesap("Halkbank vadesiz hesap", "banka")
+        halkbank_hesaplari = {}
+        for hesap_sonu in {
+            x.ham_veri.get("hesap_sonu") for x in kayitlar if x.ham_veri.get("banka") == "halkbank"
+        } - {None, "bilinmiyor"}:
+            halkbank_hesaplari[hesap_sonu] = self._hesap(
+                f"Halkbank vadesiz hesap •••• {hesap_sonu}", "banka"
+            )
         diger_banka = self._hesap("Dış transfer karşı hesabı", "gecis")
         kartlar = {
             x.ad.rsplit(" ", 1)[-1]: x
@@ -92,6 +99,7 @@ class KaynakTopluOnayServisi:
             "banka:halkbank": halkbank,
             "diger_banka": diger_banka,
             **{f"kart:{son}": hesap for son, hesap in kartlar.items()},
+            **{f"banka:halkbank:{son}": hesap for son, hesap in halkbank_hesaplari.items()},
         }
 
     def _hesap(self, ad: str, tur: str) -> Hesap:
@@ -120,7 +128,11 @@ class KaynakTopluOnayServisi:
         kart_sonu = kaynak.ham_veri.get("kart_sonu")
         kart = hesaplar.get(f"kart:{kart_sonu}")
         banka_adi = kaynak.ham_veri.get("banka", "isbankasi")
-        banka = hesaplar.get(f"banka:{banka_adi}", hesaplar["banka:isbankasi"])
+        hesap_sonu = kaynak.ham_veri.get("hesap_sonu")
+        banka = hesaplar.get(
+            f"banka:{banka_adi}:{hesap_sonu}",
+            hesaplar.get(f"banka:{banka_adi}", hesaplar["banka:isbankasi"]),
+        )
         if tur == "TRANSFER":
             if kart:
                 return banka.id, kart.id
