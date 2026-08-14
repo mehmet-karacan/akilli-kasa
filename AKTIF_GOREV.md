@@ -210,6 +210,10 @@ ortak tema standardina uyarlandi. Acik temanin finansal anlam renkleri korunurke
 tema saf siyah yerine lacivert sayfa ve kart yuzeyleri kullanir. Ust cubuktaki gunes/ay
 dugmesi erisilebilir etiketini mevcut temaya gore gunceller. Canli 390 px kontrolde dort
 ana ekran koyu temada yatay tasma olmadan calisti ve tercih yenileme sonrasinda korundu.
+Koyu temada acik paletten kalan mor/altin ikon kutulari, urun durum rozetleri, marka
+isareti, bekleyen kayit uyarisi ve halka grafik tabani koyu yuzeylerle eslestirildi.
+Canli dort ekran parlaklik taramasinda beyaz kalan kontrol sayisi sifir; 390 px mobilde
+yatay tasma sifir ve tarayici uyari/hata kaydi yoktur.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
