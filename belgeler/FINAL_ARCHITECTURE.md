@@ -23,6 +23,11 @@ durumuyla izlenir. Kredi tutari veya kalan borc tek seferlik gider sayilmaz; ger
 odeme banka hareketiyle eslestirilir.
 Tam odeme plani yoksa kredi ozeti ayri alanlarda tutulur ve yalniz kaynaktan bilinen
 sonraki taksit planlanir; kalan taksit dagilimi tahmin edilmez.
+Guncel borc stoku yillik gelir-gider akisindan ayri `BorcKalemi` modelidir. Her kalem
+zorunlu bir `KaynakDosya` kanitina baglidir; kredi karti, kredi ve ek hesap borclari
+yalniz aktif en guncel goruntuden bir kez toplanir. Kredi plani, kart harcama toplami,
+gelecek taksit veya yillik net gider yeniden borc stokuna eklenmez. Dashboard'daki
+`Yillik nakit farki` bir akis gostergesidir ve toplam borc veya net varlik degildir.
 
 Bordro ve ucret bildirimleri canonical para hareketinden ayri kanit modelleridir.
 `Bordro` aylik kazanc, kesinti ve toplam odeneni; `UcretBildirimi` ucret artisi veya

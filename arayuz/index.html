@@ -42,14 +42,14 @@
 
   <section class="hero">
     <div><p class="eyebrow" id="reportContext">2026 genel bakış</p><h1>Finansal durumunuz</h1><p class="hero-copy">Maaş ve prim gerçek geliri oluşturur; iadeler harcamadan düşülür, hesaplar arası hareketler toplamları değiştirmez.</p></div>
-    <div class="net-card"><span>Net pozisyon</span><strong id="net">—</strong><p id="netNote">Gelir ve gider dengesi hesaplanıyor.</p><div class="balance-line"><i id="balanceLine"></i></div></div>
+    <div class="net-card"><span>Yıllık nakit farkı</span><strong id="net">—</strong><p id="netNote">Seçilen yılın gelir ve gider farkı hesaplanıyor.</p><div class="balance-line"><i id="balanceLine"></i></div></div>
   </section>
 
   <section class="kpis" aria-label="Temel finans göstergeleri">
     <article class="kpi income"><span class="kpi-label"><i></i>Toplam gelir</span><strong id="income">—</strong><small>Maaş ve prim</small></article>
     <article class="kpi expense"><span class="kpi-label"><i></i>Net gider</span><strong id="expense">—</strong><small id="refundNote">İadeler harcamadan düşülür</small></article>
     <article class="kpi"><span class="kpi-label"><i></i>İşlem sayısı</span><strong id="transactionCount">—</strong><small>Rapora dahil kayıt</small></article>
-    <article class="kpi"><span class="kpi-label"><i></i>Tasarruf oranı</span><strong id="savingRate">—</strong><small>Gelirin elde kalan payı</small></article>
+    <article class="kpi expense"><span class="kpi-label"><i></i>Toplam borç</span><strong id="debtTotal">—</strong><small id="debtNote">Güncel banka kaynakları</small></article>
   </section>
   <aside class="pending-note" id="pendingNote"><span>Onay bekleyen kaynak kayıtları kesin finans toplamlarına ve grafiklere dahil edilmez.</span><b id="pendingCount">0 KAYIT BEKLİYOR</b></aside>
 
@@ -156,11 +156,11 @@ function renderTransactions(){
 }
 
 async function refresh(){
-  const year=Number(q('#yearSelect').value),d=await request(`/analiz/dashboard?yil=${year}&son_islem_limiti=50`),o=d.ozet,income=Number(o.gelir),expense=Number(o.gider),net=Number(o.net),rate=income?net/income*100:0;
+  const year=Number(q('#yearSelect').value),d=await request(`/analiz/dashboard?yil=${year}&son_islem_limiti=50`),o=d.ozet,income=Number(o.gelir),expense=Number(o.gider),net=Number(o.net),debts=d.borclar||{toplam:0,kurumlar:[],kalemler:[]};
   q('#reportContext').textContent=`${year} genel bakış`;
-  q('#income').textContent=money(income);q('#expense').textContent=money(expense);q('#net').textContent=money(net);q('#transactionCount').textContent=Number(o.islem_sayisi).toLocaleString('tr-TR');q('#savingRate').textContent=`%${rate.toFixed(1).replace('.',',')}`;
+  q('#income').textContent=money(income);q('#expense').textContent=money(expense);q('#net').textContent=money(net);q('#transactionCount').textContent=Number(o.islem_sayisi).toLocaleString('tr-TR');q('#debtTotal').textContent=money(debts.toplam);q('#debtNote').textContent=`${debts.kurumlar.length} banka · ${debts.kalemler.length} kaynaklı kalem`;
   q('#refundNote').textContent=Number(o.iade)>0?`${money(o.iade)} iade düşüldü`:'İadeler harcamadan düşülür';
-  q('#netNote').textContent=net>=0?'Gelirler giderlerin üzerinde.':'Giderler gelirlerin üzerinde.';q('#balanceLine').style.width=`${Math.max(3,Math.min(100,income?net/income*100:0))}%`;q('#updated').textContent=` · ${new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}`;
+  q('#netNote').textContent=net>=0?'Seçilen yılda gelir giderin üzerinde.':'Seçilen yılda gider gelirin üzerinde; bu tutar borç değildir.';q('#balanceLine').style.width=`${Math.max(3,Math.min(100,income?net/income*100:0))}%`;q('#updated').textContent=` · ${new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}`;
   const pending=Number(o.bekleyen_aday_sayisi||0);q('#pendingNote').classList.toggle('show',pending>0);q('#pendingCount').textContent=`${pending.toLocaleString('tr-TR')} kayıt bekliyor`;
   renderMonths(d.aylar);expenseCategoryItems=d.gider_kategorileri;incomeCategoryItems=d.gelir_kategorileri;renderCategoryPanel();renderDonut(d.gider_kategorileri);transactionItems=d.son_hareketler||[];transactionExpanded=false;renderTransactions();accountItems=d.hesaplar||[];renderAccounts();renderBenefits(d.yan_haklar||[]);
 }

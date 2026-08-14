@@ -35,6 +35,7 @@ Dosya -> KaynakDosya -> KaynakKayit -> IslemKaynagi -> Islem -> Analiz/Dashboard
 - `Kategori`: ust/alt kategori agaci.
 - `PlanKalemi`: henuz gerceklesmemis gelecek nakit akisi.
 - `Kredi` ve `KrediTaksiti`: borc ve odeme plani; gider tablosundan ayridir.
+- `BorcKalemi`: kaynak dosyaya bagli guncel kart, kredi veya ek hesap borc stoku.
 
 Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullanilmaz.
 
@@ -88,6 +89,7 @@ alinana kadar bekleyen kalir.
 | Halkbank kredi ozeti | Mobil kredi bilgisi ekranlari | `kredi/halkbank.py` | Kredi ozeti ve bilinen sonraki taksit |
 | Halkbank kredi XLSX | Kredi ozeti ve odenmemis taksit tablosu | `kredi/halkbank_excel.py` | Tam kalan plan ve finansman maliyeti |
 | Bakiye/limit ekran goruntusu | Mobil uygulama ozeti | Yerel arsiv | Islem degil, kaynak kanit |
+| Guncel borc ozeti | Kart, kredi veya ek hesap borc ekran goruntusu | `BorcKalemi` | Kaynakli borc stoku; gelir/gider hareketi degil |
 | Aylik bordro | Ucret bordrosu ve donem alani | `bordro/service.py` | Bordro, kazanc ve kesinti ozeti |
 | Ucret/prim bildirimi | Ucret artisi veya ozel odul yazisi | `bordro/service.py` | Dogrulayici ucret bildirimi |
 | MetropolCard hareketleri | Isyeri, tarih, tutar, cuzdan ve hareket tablosu | `yan_hak/service.py` | Gider disi yan hak yukleme/kullanimlari |
@@ -174,6 +176,8 @@ indirim ve bilgi satirlari finansal aday degildir.
 - Odeme planinin her satiri `KrediTaksiti`; gelecek taksit ayni zamanda nakit akis
   planidir.
 - Yeni odeme plani ayni kredi hesabini gunceller, ikinci kredi olusturmaz.
+- Toplam borc yalniz aktif `BorcKalemi` satirlarindan hesaplanir; yillik gider, kart
+  harcama toplami ve kalan taksitler bu toplama yeniden eklenmez.
 
 ### Bordro ve ucret bildirimleri
 

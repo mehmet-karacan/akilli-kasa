@@ -5,6 +5,7 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from akilli_kasa.domain.models import (
+    BorcKalemi,
     Hesap,
     Islem,
     IslemKaynagi,
@@ -37,6 +38,35 @@ def _banka_adi(hesap: Hesap) -> str:
     if "halkbank" in ad:
         return "Halkbank"
     return hesap.ad.split(" vadesiz", 1)[0].split(" kredi", 1)[0]
+
+
+def borc_ozeti(session: Session) -> dict:
+    """Yalniz aktif ve kaynakli guncel borc stoklarini bir kez toplar."""
+
+    kalemler = list(
+        session.scalars(
+            select(BorcKalemi)
+            .where(BorcKalemi.aktif.is_(True))
+            .order_by(BorcKalemi.banka, BorcKalemi.tur, BorcKalemi.id)
+        )
+    )
+    kurumlar: dict[str, Decimal] = {}
+    for kalem in kalemler:
+        kurumlar[kalem.banka] = kurumlar.get(kalem.banka, Decimal("0")) + kalem.tutar
+    return {
+        "toplam": sum((x.tutar for x in kalemler), Decimal("0")),
+        "kurumlar": [{"banka": banka, "tutar": tutar} for banka, tutar in kurumlar.items()],
+        "kalemler": [
+            {
+                "banka": x.banka,
+                "tur": x.tur,
+                "tutar": x.tutar,
+                "durum_tarihi": x.durum_tarihi,
+                "aciklama": x.aciklama,
+            }
+            for x in kalemler
+        ],
+    }
 
 
 def finans_ozeti(session: Session, yil: int = 2026) -> dict[str, Decimal]:
@@ -427,4 +457,5 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 10, yil: int = 202
         "hesaplar": hesap_ozeti(session, yil),
         "son_hareketler": son_hareketler(session, son_islem_limiti, yil),
         "yan_haklar": yan_hak_ozeti(session, baslangic, bitis),
+        "borclar": borc_ozeti(session),
     }

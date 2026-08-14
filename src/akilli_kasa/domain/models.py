@@ -235,6 +235,21 @@ class KrediTaksiti(Base):
     durum: Mapped[str] = mapped_column(String(20))
 
 
+class BorcKalemi(Base):
+    __tablename__ = "borc_kalemi"
+    __table_args__ = (UniqueConstraint("kaynak_dosya_id", "banka", "tur"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kaynak_dosya_id: Mapped[int] = mapped_column(ForeignKey("kaynak_dosya.id", ondelete="CASCADE"))
+    banka: Mapped[str] = mapped_column(String(100))
+    tur: Mapped[str] = mapped_column(String(30))
+    tutar: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
+    durum_tarihi: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    aciklama: Mapped[str | None] = mapped_column(Text)
+    aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+
+
 class Bordro(Base):
     __tablename__ = "bordro"
     id: Mapped[int] = mapped_column(primary_key=True)

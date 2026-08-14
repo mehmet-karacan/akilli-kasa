@@ -3,10 +3,16 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from akilli_kasa.analiz.service import aylik_ozet, banka_dosyalari, dashboard_ozeti, finans_ozeti
+from akilli_kasa.analiz.service import (
+    aylik_ozet,
+    banka_dosyalari,
+    borc_ozeti,
+    dashboard_ozeti,
+    finans_ozeti,
+)
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
-from akilli_kasa.domain.models import Hesap, Islem
+from akilli_kasa.domain.models import BorcKalemi, Hesap, Islem, KaynakDosya
 
 
 def test_transfer_ozeti_bozmaz(tmp_path) -> None:
@@ -205,3 +211,52 @@ def test_dashboard_secilen_yili_tum_ozetlere_uygular(tmp_path) -> None:
         assert rapor_2027["aylar"][0]["donem"] == "2027-02"
         assert rapor_2027["hesaplar"][0]["cikis"] == Decimal("40.00")
         assert [x["aciklama"] for x in rapor_2027["son_hareketler"]] == ["2027 sentetik gider"]
+
+
+def test_borc_ozeti_yalniz_aktif_ve_kaynakli_kalemleri_toplar(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'borc-ozeti.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        kaynak = KaynakDosya(
+            sha256="a" * 64,
+            orijinal_ad="sentetik.png",
+            saklanan_yol="sentetik.png",
+            kaynak_turu="borc_ozeti_gorsel",
+            mime_turu="image/png",
+            boyut_bayt=1,
+            durum="TAMAMLANDI",
+        )
+        s.add(kaynak)
+        s.flush()
+        s.add_all(
+            [
+                BorcKalemi(
+                    kaynak_dosya_id=kaynak.id,
+                    banka="Sentetik Banka",
+                    tur="KREDI_KARTI",
+                    tutar=Decimal("300"),
+                    durum_tarihi=datetime(2026, 8, 14),
+                ),
+                BorcKalemi(
+                    kaynak_dosya_id=kaynak.id,
+                    banka="Sentetik Banka",
+                    tur="KREDI",
+                    tutar=Decimal("500"),
+                    durum_tarihi=datetime(2026, 8, 14),
+                ),
+                BorcKalemi(
+                    kaynak_dosya_id=kaynak.id,
+                    banka="Sentetik Banka",
+                    tur="ESKI_OZET",
+                    tutar=Decimal("9999"),
+                    durum_tarihi=datetime(2026, 1, 1),
+                    aktif=False,
+                ),
+            ]
+        )
+        s.commit()
+
+        ozet = borc_ozeti(s)
+        assert ozet["toplam"] == Decimal("800.00")
+        assert ozet["kurumlar"] == [{"banka": "Sentetik Banka", "tutar": Decimal("800.00")}]
+        assert len(ozet["kalemler"]) == 2

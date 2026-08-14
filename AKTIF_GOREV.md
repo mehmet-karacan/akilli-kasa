@@ -112,6 +112,13 @@ boyu uzamaz, liste kendi icinde dikey kayar. Gecici `Banka dosyalari` bolumu ana
 kaldirildi; banka ve belge detayi daha anlamli ayri deneyimde yeniden tasarlanacaktir.
 Yeni Is Bankasi parser profilleri dahil 63 test, Ruff, migration ve JavaScript kontrolu
 basarili oldu.
+Yillik nakit farkinin borc gibi algilanmasina neden olan `Net pozisyon` etiketi
+duzeltildi. Kaynak dosyaya zorunlu bagli `BorcKalemi` modeli eklendi; guncel Is Bankasi
+kart/kredi ile Halkbank ek hesap/kredi bilesenleri dort kalem halinde, tekrar sayilmadan
+toplanir. Dashboard KPI'si artik kaynakli guncel toplam borcu gosterir; yillik gider,
+kart harcama hacmi ve gelecek taksitler borca eklenmez. Veritabani degisikligi oncesi
+yerel yedek alindi ve kaynak ekran goruntuleri Git disinda saklandi.
+Kaynakli borc ozeti dahil 64 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -158,4 +165,4 @@ ve ekstre belge merkezlerini uygula. Yeni banka belgesi gelirse acik bir onay ke
 noktasi kullan.
 
 ## Son Commit
-Is Bankasi kaynak paketini tamamla ve panel listelerini duzenle.
+Kaynakli toplam borc hesabini duzelt.
