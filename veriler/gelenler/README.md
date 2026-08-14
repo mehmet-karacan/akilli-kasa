@@ -131,11 +131,13 @@ indirim ve bilgi satirlari finansal aday degildir.
 - Isaretli pozitif hareket gelir, negatif hareket gider yonudur.
 - Bakiye, limit ve bilgi satiri islem degildir.
 - Hesaplar arasi EFT/havale transferdir; gelir veya gider degildir.
+- Yalniz maas ve prim gercek gelir kabul edilir. Diger tanimsiz hesap girisleri,
+  kullanici politikasina gore hesaplar arasi transfer olarak tutulur.
 
 ### Kredi karti
 
 - Harcama canonical giderdir ve kaynak hesap kredi kartidir.
-- Iade/iptal alacak hareketidir; harcama gibi ikinci kez yazilmaz.
+- Iade/iptal `IADE` hareketidir; gelir toplamına eklenmez ve net giderden dusulur.
 - Kart odemesi banka hesabindan kredi kartina transferdir; gider degildir.
 - Onceki ekstre borcu, limit, faiz orani ve ekstre toplami hareket degildir.
 - Kart limiti `Hesap.limit_tutari` alaninda tutulur; finansal harekete donusturulmez.
@@ -166,6 +168,9 @@ Mevcut ana gruplar saglik, yeme-icme, faturalar, ulasim, konut, alisveris, eglen
 egitim, finansal gider, sigorta, kredi karti, kredi, diger ve gelirlerdir.
 
 - Ilac/eczane -> Saglik / Eczane ve ilac.
+- Maas -> Gelirler / Maas; prim -> Gelirler / Prim.
+- Kart veya harcama iadesi -> Duzeltmeler / Harcama iadesi.
+- Diger tanimsiz para girisi -> Transfer / Hesaplar arasi transfer.
 - Anadolu Sigorta ve sigorta desenleri -> Sigorta / Diger sigorta.
 - Kart odemesi -> Transfer / Kart odemesi.
 - Bakiye bildirimi -> Rapor disi.

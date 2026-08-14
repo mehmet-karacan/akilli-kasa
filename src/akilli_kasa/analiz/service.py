@@ -17,10 +17,17 @@ def finans_ozeti(session: Session) -> dict[str, Decimal]:
             Islem.tur == "GIDER", Islem.raporlama_disi.is_(False)
         )
     )
+    iade = session.scalar(
+        select(func.coalesce(func.sum(Islem.tutar), 0)).where(
+            Islem.tur == "IADE", Islem.raporlama_disi.is_(False)
+        )
+    )
+    net_gider = max(Decimal("0"), Decimal(gider) - Decimal(iade))
     return {
         "gelir": Decimal(gelir),
-        "gider": Decimal(gider),
-        "net": Decimal(gelir) - Decimal(gider),
+        "gider": net_gider,
+        "iade": Decimal(iade),
+        "net": Decimal(gelir) - net_gider,
     }
 
 
@@ -36,10 +43,25 @@ def kategori_ozeti(session: Session, tur: str = "GIDER") -> list[dict]:
         .group_by(kategori)
         .order_by(func.sum(Islem.tutar).desc())
     ).all()
-    return [
+    sonuc = [
         {"kategori": ad, "tutar": Decimal(tutar), "islem_sayisi": adet}
         for ad, tutar, adet in satirlar
     ]
+    if tur == "GIDER":
+        iade_tutari, iade_adedi = session.execute(
+            select(func.coalesce(func.sum(Islem.tutar), 0), func.count(Islem.id)).where(
+                Islem.tur == "IADE", Islem.raporlama_disi.is_(False)
+            )
+        ).one()
+        if iade_tutari:
+            sonuc.append(
+                {
+                    "kategori": "İade düşümü",
+                    "tutar": -Decimal(iade_tutari),
+                    "islem_sayisi": iade_adedi,
+                }
+            )
+    return sonuc
 
 
 def aylik_ozet(session: Session) -> list[dict]:
@@ -50,7 +72,13 @@ def aylik_ozet(session: Session) -> list[dict]:
         select(
             donem.label("donem"),
             func.sum(case((Islem.tur == "GELIR", Islem.tutar), else_=0)).label("gelir"),
-            func.sum(case((Islem.tur == "GIDER", Islem.tutar), else_=0)).label("gider"),
+            func.sum(
+                case(
+                    (Islem.tur == "GIDER", Islem.tutar),
+                    (Islem.tur == "IADE", -Islem.tutar),
+                    else_=0,
+                )
+            ).label("gider"),
         )
         .where(Islem.raporlama_disi.is_(False))
         .group_by(donem)
@@ -109,13 +137,13 @@ def dashboard_ozeti(session: Session, son_islem_limiti: int = 8) -> dict:
     islemler = session.execute(
         select(Islem, Kategori.ad)
         .outerjoin(Kategori, Islem.kategori_id == Kategori.id)
-        .where(Islem.raporlama_disi.is_(False), Islem.tur.in_(("GELIR", "GIDER")))
+        .where(Islem.raporlama_disi.is_(False), Islem.tur.in_(("GELIR", "GIDER", "IADE")))
         .order_by(Islem.islem_zamani.desc(), Islem.id.desc())
         .limit(son_islem_limiti)
     ).all()
     islem_sayisi = session.scalar(
         select(func.count(Islem.id)).where(
-            Islem.raporlama_disi.is_(False), Islem.tur.in_(("GELIR", "GIDER"))
+            Islem.raporlama_disi.is_(False), Islem.tur.in_(("GELIR", "GIDER", "IADE"))
         )
     )
     bagli_kayitlar = select(IslemKaynagi.kaynak_kayit_id)

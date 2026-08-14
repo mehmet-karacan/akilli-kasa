@@ -33,28 +33,36 @@ def test_transfer_ozeti_bozmaz(tmp_path) -> None:
                     tutar=Decimal("50"),
                     aciklama="Sentetik",
                 ),
+                Islem(
+                    tur="IADE",
+                    islem_zamani=datetime(2026, 1, 4),
+                    tutar=Decimal("5"),
+                    aciklama="Sentetik iade",
+                ),
             ]
         )
         s.commit()
         assert finans_ozeti(s) == {
             "gelir": Decimal("100.00"),
-            "gider": Decimal("30.00"),
-            "net": Decimal("70.00"),
+            "gider": Decimal("25.00"),
+            "iade": Decimal("5.00"),
+            "net": Decimal("75.00"),
         }
         assert aylik_ozet(s)[0] == {
             "donem": "2026-01",
             "gelir": Decimal("100.00"),
-            "gider": Decimal("30.00"),
-            "net": Decimal("70.00"),
+            "gider": Decimal("25.00"),
+            "net": Decimal("75.00"),
         }
         dashboard = dashboard_ozeti(s)
-        assert dashboard["ozet"]["islem_sayisi"] == 2
+        assert dashboard["ozet"]["islem_sayisi"] == 3
         assert dashboard["ozet"]["bekleyen_aday_sayisi"] == 0
         assert dashboard["gider_kategorileri"] == [
-            {"kategori": "Kategorisiz", "tutar": Decimal("30.00"), "islem_sayisi": 1}
+            {"kategori": "Kategorisiz", "tutar": Decimal("30.00"), "islem_sayisi": 1},
+            {"kategori": "İade düşümü", "tutar": Decimal("-5.00"), "islem_sayisi": 1},
         ]
         assert dashboard["gelir_kategorileri"][0]["tutar"] == Decimal("100.00")
-        assert [x["tur"] for x in dashboard["son_islemler"]] == ["GIDER", "GELIR"]
+        assert [x["tur"] for x in dashboard["son_islemler"]] == ["IADE", "GIDER", "GELIR"]
 
 
 def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:

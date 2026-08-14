@@ -17,6 +17,23 @@ def test_sigorta_hareketi_sigorta_kategorisine_girer() -> None:
     assert kategori_karari("Anadolu Sigorta taksiti", "GIDER").alt == "Diğer sigorta"
 
 
+def test_gelen_para_yalniz_maas_ve_primse_gelir_sayilir() -> None:
+    assert kategori_karari("Ağustos maaş ödemesi", "GELIR").alt == "Maaş"
+    assert kategori_karari("Performans primi", "GELIR").alt == "Prim"
+    assert kategori_karari("Başka hesaptan gelen", "GELIR").tur == "TRANSFER"
+
+
+def test_iade_gelir_degil_harcama_duzeltmesidir() -> None:
+    karar = kategori_karari("Sentetik mağaza iadesi", "GELIR")
+    assert karar.tur == "IADE"
+    assert karar.alt == "Harcama iadesi"
+
+
+def test_kiralama_ifadesi_kira_kategorisine_girmez() -> None:
+    assert kategori_karari("Sentetik araç kiralama", "GIDER").alt == "Diğer gider"
+    assert kategori_karari("Ağustos kira", "GIDER").alt == "Kira"
+
+
 def test_kategoriler_ve_ozel_finansal_hareketler(tmp_path) -> None:
     engine = engine_olustur(f"sqlite:///{tmp_path / 'kategori.db'}")
     Base.metadata.create_all(engine)

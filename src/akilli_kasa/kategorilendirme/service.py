@@ -1,9 +1,10 @@
+import re
 from dataclasses import dataclass
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.domain.models import Hesap, Islem, Kategori
+from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, Kategori, KaynakKayit
 from akilli_kasa.normalizasyon import metin_normalize
 
 KATEGORI_AGACI = {
@@ -23,8 +24,9 @@ KATEGORI_AGACI = {
         "Diğer": ("Diğer gider",),
     },
     "GELIR": {
-        "Gelirler": ("Maaş", "Ek gelir", "Satış", "İade", "Hediye", "Diğer gelir"),
+        "Gelirler": ("Maaş", "Prim", "Ek gelir", "Satış", "Hediye", "Diğer gelir"),
     },
+    "IADE": {"Düzeltmeler": ("Harcama iadesi",)},
     "TRANSFER": {"Finansal hareketler": ("Kart ödemesi", "Hesaplar arası transfer")},
     "RAPOR_DISI": {"Rapor dışı": ("Bakiye bildirimi", "Bilgi kaydı")},
 }
@@ -58,7 +60,7 @@ KURALLAR = (
         ("yemek siparis", "yemeksepeti", "getir yemek"),
         KategoriKarari("GIDER", "Yeme ve içme", "Yemek siparişi"),
     ),
-    (("iade", "iptal"), KategoriKarari("GELIR", "Gelirler", "İade")),
+    (("iade", "iptal"), KategoriKarari("IADE", "Düzeltmeler", "Harcama iadesi")),
     (
         ("kafe", "cafe", "kahve", "starbucks", "restoran", "restaurant", "yemek", "icecek"),
         KategoriKarari("GIDER", "Yeme ve içme", "Restoran ve kafe"),
@@ -83,7 +85,6 @@ KURALLAR = (
         KategoriKarari("GIDER", "Ulaşım", "Uçak ve otobüs"),
     ),
     (("otopark", "park ucreti"), KategoriKarari("GIDER", "Ulaşım", "Otopark")),
-    (("kira",), KategoriKarari("GIDER", "Konut", "Kira")),
     (("aidat",), KategoriKarari("GIDER", "Konut", "Aidat")),
     (("tamir", "bakim", "servis"), KategoriKarari("GIDER", "Konut", "Bakım ve onarım")),
     (("giyim", "ayakkabi", "magaza"), KategoriKarari("GIDER", "Alışveriş", "Giyim")),
@@ -117,15 +118,23 @@ def _arama_metni(metin: str) -> str:
 
 def kategori_karari(aciklama: str, tur: str) -> KategoriKarari:
     metin = _arama_metni(aciklama)
+    if tur == "IADE" or any(x in metin for x in ("iade", "iptal")):
+        return KategoriKarari("IADE", "Düzeltmeler", "Harcama iadesi")
+    if tur == "GELIR":
+        if any(x in metin for x in ("maas", "ucret odemesi", "ucret yatirmasi")):
+            return KategoriKarari("GELIR", "Gelirler", "Maaş")
+        if "prim" in metin:
+            return KategoriKarari("GELIR", "Gelirler", "Prim")
+        return KategoriKarari("TRANSFER", "Finansal hareketler", "Hesaplar arası transfer")
     bankadan_mi = "bank tan" in metin or "banktan" in metin
     bankaya_mi = "bankasina" in metin or "bankaya" in metin
     if "eft" in metin and bankadan_mi and bankaya_mi:
         return KategoriKarari("TRANSFER", "Finansal hareketler", "Hesaplar arası transfer")
+    if tur == "GIDER" and re.search(r"\bkira\b", metin):
+        return KategoriKarari("GIDER", "Konut", "Kira")
     for desenler, karar in KURALLAR:
         if any(_arama_metni(desen) in metin for desen in desenler):
             return karar
-    if tur == "GELIR":
-        return KategoriKarari("GELIR", "Gelirler", "Diğer gelir")
     if tur == "TRANSFER":
         return KategoriKarari("TRANSFER", "Finansal hareketler", "Hesaplar arası transfer")
     return KategoriKarari("GIDER", "Diğer", "Diğer gider")
@@ -170,6 +179,8 @@ def islemi_kategorilendir(
     karar = kategori_karari(islem.aciklama, islem.tur)
     islem.kategori_id = kategoriler[(karar.tur, karar.ust, karar.alt)].id
     islem.raporlama_disi = karar.raporlama_disi
+    if karar.tur == "IADE":
+        islem.tur = "IADE"
     if karar.tur == "TRANSFER":
         if islem.kaynak_hesap_id is None:
             kaynak = _hesap_bul_veya_olustur(session, "Genel hesap", "diger")
@@ -194,5 +205,33 @@ def kategorisiz_islemleri_siniflandir(session: Session) -> dict[str, int]:
             sonuc["transfer"] += 1
         if karar.raporlama_disi:
             sonuc["rapor_disi"] += 1
+    session.commit()
+    return sonuc
+
+
+def tum_islemleri_yeniden_siniflandir(session: Session) -> dict[str, int]:
+    """Onayli islemleri guncel finansal anlam ve kategori kurallariyla yeniler."""
+
+    kategoriler = kategori_agacini_olustur(session)
+    sonuc = {"gelir": 0, "gider": 0, "iade": 0, "transfer": 0, "rapor_disi": 0}
+    islemler = list(session.scalars(select(Islem).order_by(Islem.id)))
+    for islem in islemler:
+        kaynak_turleri = set(
+            session.scalars(
+                select(KaynakKayit.kayit_turu)
+                .join(IslemKaynagi, IslemKaynagi.kaynak_kayit_id == KaynakKayit.id)
+                .where(IslemKaynagi.islem_id == islem.id)
+            )
+        )
+        if kaynak_turleri & {"KART_IADESI", "KART_ALACAK_HAREKETI"}:
+            temel_tur = "IADE"
+        elif islem.tur == "IADE":
+            temel_tur = "IADE"
+        else:
+            temel_tur = islem.tur
+        islem.raporlama_disi = False
+        islem.tur = temel_tur
+        karar = islemi_kategorilendir(session, islem, kategoriler)
+        sonuc["rapor_disi" if karar.raporlama_disi else karar.tur.casefold()] += 1
     session.commit()
     return sonuc

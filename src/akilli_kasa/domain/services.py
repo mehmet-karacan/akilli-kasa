@@ -15,8 +15,8 @@ class IslemGirdisi(BaseModel):
     def hesaplari_dogrula(self) -> "IslemGirdisi":
         if self.tur == IslemTuru.GIDER and self.kaynak_hesap_id is None:
             raise ValueError("GIDER icin kaynak hesap gerekir")
-        if self.tur == IslemTuru.GELIR and self.hedef_hesap_id is None:
-            raise ValueError("GELIR icin hedef hesap gerekir")
+        if self.tur in {IslemTuru.GELIR, IslemTuru.IADE} and self.hedef_hesap_id is None:
+            raise ValueError("GELIR veya IADE icin hedef hesap gerekir")
         if self.tur == IslemTuru.TRANSFER and (
             self.kaynak_hesap_id is None
             or self.hedef_hesap_id is None

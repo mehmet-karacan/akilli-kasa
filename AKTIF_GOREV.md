@@ -82,6 +82,11 @@ gecirildi. Banka hesaplari ile kredi kartlari ayri sekmelerde; aktiflik, limit v
 onayli giris/cikis ozetleriyle gosterilir. Kapali ama taksiti suren kart ayri durum
 etiketi tasir. Mobil ve masaustu gorunumde yatay tasma olmadigi dogrulandi.
 Kart hesap ozeti dahil 50 test, Ruff ve JavaScript soz dizimi kontrolu basarili oldu.
+Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
+iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
+Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
+Mevcut canonical islemler yedek sonrasinda yeni kurallarla yeniden siniflandirildi;
+gelir kategorisinde yalniz maas kaldi, bekleyen aday sayisi sifirdir.
 Yeni yapay zeka ve gelistiriciler icin `veriler/gelenler/README.md` ana gelen veri rehberi
 olarak eklendi. Kaynak yonlendirme, onay kesim noktasi, finansal anlam, gizlilik, kod
 haritasi, dogrulama ve sonraki isler tek dokumanda toplandi.
@@ -99,4 +104,4 @@ borcu ve gelecek taksit ozetini ekle. Planlanan taksitleri gercek banka odemeler
 kapat. Yeni banka belgesi gelirse acik bir onay kesim noktasi kullan.
 
 ## Son Commit
-Dashboard hesap, kart ve kisa kategori gorunumu.
+Maas, iade ve transfer ayrimini duzelt.

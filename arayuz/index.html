@@ -40,13 +40,13 @@
   </header>
 
   <section class="hero">
-    <div><p class="eyebrow">Genel bakış</p><h1>Finansal durumunuz</h1><p class="hero-copy">Gelir, gider, kategori dağılımı ve son hareketler onaylanmış kayıtlarınız üzerinden güncel olarak hesaplanır.</p></div>
+    <div><p class="eyebrow">Genel bakış</p><h1>Finansal durumunuz</h1><p class="hero-copy">Maaş ve prim gerçek geliri oluşturur; iadeler harcamadan düşülür, hesaplar arası hareketler toplamları değiştirmez.</p></div>
     <div class="net-card"><span>Net pozisyon</span><strong id="net">—</strong><p id="netNote">Gelir ve gider dengesi hesaplanıyor.</p><div class="balance-line"><i id="balanceLine"></i></div></div>
   </section>
 
   <section class="kpis" aria-label="Temel finans göstergeleri">
-    <article class="kpi income"><span class="kpi-label"><i></i>Toplam gelir</span><strong id="income">—</strong><small>Onaylanmış para girişi</small></article>
-    <article class="kpi expense"><span class="kpi-label"><i></i>Toplam gider</span><strong id="expense">—</strong><small>Onaylanmış para çıkışı</small></article>
+    <article class="kpi income"><span class="kpi-label"><i></i>Toplam gelir</span><strong id="income">—</strong><small>Maaş ve prim</small></article>
+    <article class="kpi expense"><span class="kpi-label"><i></i>Net gider</span><strong id="expense">—</strong><small id="refundNote">İadeler harcamadan düşülür</small></article>
     <article class="kpi"><span class="kpi-label"><i></i>İşlem sayısı</span><strong id="transactionCount">—</strong><small>Rapora dahil kayıt</small></article>
     <article class="kpi"><span class="kpi-label"><i></i>Tasarruf oranı</span><strong id="savingRate">—</strong><small>Gelirin elde kalan payı</small></article>
   </section>
@@ -121,10 +121,10 @@ function renderMonths(months){
 
 const categoryState={expense:false,income:false};
 function renderCategories(selector,totalSelector,toggleSelector,items,emptyMessage,type,stateKey){
-  const total=items.reduce((s,x)=>s+Number(x.tutar),0),max=Math.max(1,...items.map(x=>Number(x.tutar)));
+  const total=items.reduce((s,x)=>s+Number(x.tutar),0),max=Math.max(1,...items.map(x=>Math.abs(Number(x.tutar))));
   q(totalSelector).textContent=money(total);
   const visible=categoryState[stateKey]?items:items.slice(0,5);
-  q(selector).innerHTML=items.length?visible.map(x=>`<div class="category-row"><div class="category-label"><span class="mini-icon">${iconSvg(categoryIcon(x.kategori,type))}</span><div><span class="category-name" title="${esc(x.kategori)}">${esc(x.kategori)}</span><small class="category-meta">${x.islem_sayisi} işlem</small></div></div><span class="track" aria-hidden="true"><i style="width:${Number(x.tutar)/max*100}%"></i></span><b class="category-value">${money(x.tutar,true)}</b></div>`).join(''):empty(emptyMessage);
+  q(selector).innerHTML=items.length?visible.map(x=>`<div class="category-row"><div class="category-label"><span class="mini-icon">${iconSvg(categoryIcon(x.kategori,Number(x.tutar)<0?'GELIR':type))}</span><div><span class="category-name" title="${esc(x.kategori)}">${esc(x.kategori)}</span><small class="category-meta">${x.islem_sayisi} işlem</small></div></div><span class="track" aria-hidden="true"><i style="width:${Math.abs(Number(x.tutar))/max*100}%"></i></span><b class="category-value">${money(x.tutar,true)}</b></div>`).join(''):empty(emptyMessage);
   const button=q(toggleSelector);button.classList.toggle('show',items.length>5);button.textContent=categoryState[stateKey]?'DAHA AZ GÖSTER':`TÜMÜNÜ GÖR · ${items.length}`;button.setAttribute('aria-expanded',String(categoryState[stateKey]));button.onclick=()=>{categoryState[stateKey]=!categoryState[stateKey];renderCategories(selector,totalSelector,toggleSelector,items,emptyMessage,type,stateKey)};
 }
 
@@ -141,19 +141,20 @@ function donutData(items){
   return head;
 }
 function renderDonut(items){
-  const data=donutData(items),total=items.reduce((s,x)=>s+Number(x.tutar),0),colors=['#df604c','#d59a26','#7766cc','#2864dc'];let offset=0;
+  const positive=items.filter(x=>Number(x.tutar)>0),data=donutData(positive),total=positive.reduce((s,x)=>s+Number(x.tutar),0),colors=['#df604c','#d59a26','#7766cc','#2864dc'];let offset=0;
   q('#donutTotal').textContent=shortMoney(total);
   q('#donutSlices').innerHTML=data.map((x,i)=>{const part=total?Number(x.tutar)/total*100:0,svg=`<circle class="slice" cx="21" cy="21" r="15.9155" stroke="${colors[i]}" stroke-dasharray="${part} ${100-part}" stroke-dashoffset="${-offset}"></circle>`;offset+=part;return svg}).join('');
   q('#donutLegend').innerHTML=data.length?data.map((x,i)=>`<div class="donut-entry"><i style="background:${colors[i]}"></i><span title="${esc(x.kategori)}">${esc(x.kategori)}</span><b>%${total?(Number(x.tutar)/total*100).toFixed(0):0}</b></div>`).join(''):empty('Kategori verisi yok.');
 }
 
 function renderTransactions(items){
-  q('#transactions').innerHTML=items.length?items.map(x=>{const income=x.tur==='GELIR',date=new Date(x.islem_zamani).toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'});return `<article class="transaction ${income?'income':'expense'}"><span class="tx-icon">${iconSvg(categoryIcon(x.kategori,x.tur))}</span><div class="tx-main"><b title="${esc(x.aciklama)}">${esc(x.aciklama||'Açıklamasız işlem')}</b><span>${esc(x.kategori)} · ${esc(date)}</span></div><strong class="tx-amount">${income?'+':'−'}${money(x.tutar)}</strong></article>`}).join(''):empty('Henüz onaylanmış işlem yok.');
+  q('#transactions').innerHTML=items.length?items.map(x=>{const income=x.tur==='GELIR'||x.tur==='IADE',date=new Date(x.islem_zamani).toLocaleDateString('tr-TR',{day:'2-digit',month:'short',year:'numeric'});return `<article class="transaction ${income?'income':'expense'}"><span class="tx-icon">${iconSvg(categoryIcon(x.kategori,income?'GELIR':x.tur))}</span><div class="tx-main"><b title="${esc(x.aciklama)}">${esc(x.aciklama||'Açıklamasız işlem')}</b><span>${esc(x.kategori)} · ${esc(date)}</span></div><strong class="tx-amount">${income?'+':'−'}${money(x.tutar)}</strong></article>`}).join(''):empty('Henüz onaylanmış işlem yok.');
 }
 
 async function refresh(){
   const d=await request('/analiz/dashboard'),o=d.ozet,income=Number(o.gelir),expense=Number(o.gider),net=Number(o.net),rate=income?net/income*100:0;
   q('#income').textContent=money(income);q('#expense').textContent=money(expense);q('#net').textContent=money(net);q('#transactionCount').textContent=Number(o.islem_sayisi).toLocaleString('tr-TR');q('#savingRate').textContent=`%${rate.toFixed(1).replace('.',',')}`;
+  q('#refundNote').textContent=Number(o.iade)>0?`${money(o.iade)} iade düşüldü`:'İadeler harcamadan düşülür';
   q('#netNote').textContent=net>=0?'Gelirler giderlerin üzerinde.':'Giderler gelirlerin üzerinde.';q('#balanceLine').style.width=`${Math.max(3,Math.min(100,income?net/income*100:0))}%`;q('#updated').textContent=` · ${new Date().toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})}`;
   const pending=Number(o.bekleyen_aday_sayisi||0);q('#pendingNote').classList.toggle('show',pending>0);q('#pendingCount').textContent=`${pending.toLocaleString('tr-TR')} KAYIT BEKLİYOR`;
   renderMonths(d.aylar);renderCategories('#expenseCategories','#expenseCategoryTotal','#expenseCategoryToggle',d.gider_kategorileri,'Henüz gider kategorisi yok.','GIDER','expense');renderCategories('#incomeCategories','#incomeCategoryTotal','#incomeCategoryToggle',d.gelir_kategorileri,'Henüz gelir kategorisi yok.','GELIR','income');renderDonut(d.gider_kategorileri);renderTransactions(d.son_islemler);accountItems=d.hesaplar||[];renderAccounts();

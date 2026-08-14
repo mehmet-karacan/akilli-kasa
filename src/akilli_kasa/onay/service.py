@@ -107,7 +107,7 @@ class KaynakTopluOnayServisi:
         if kaynak.kayit_turu == "KART_ODEMESI":
             return "TRANSFER"
         if kaynak.kayit_turu in {"KART_IADESI", "KART_ALACAK_HAREKETI"}:
-            return "GELIR"
+            return "IADE"
         if kaynak.kayit_turu == "KART_HARCAMASI":
             return "GIDER"
         temel = "GELIR" if kaynak.ham_veri.get("yon") == "GELIR" else "GIDER"
@@ -122,9 +122,13 @@ class KaynakTopluOnayServisi:
         banka_adi = kaynak.ham_veri.get("banka", "isbankasi")
         banka = hesaplar.get(f"banka:{banka_adi}", hesaplar["banka:isbankasi"])
         if tur == "TRANSFER":
-            return banka.id, kart.id if kart else hesaplar["diger_banka"].id
+            if kart:
+                return banka.id, kart.id
+            if kaynak.ham_veri.get("yon") == "GELIR":
+                return hesaplar["diger_banka"].id, banka.id
+            return banka.id, hesaplar["diger_banka"].id
         hesap = kart or banka
-        return (None, hesap.id) if tur == "GELIR" else (hesap.id, None)
+        return (None, hesap.id) if tur in {"GELIR", "IADE"} else (hesap.id, None)
 
     def _eslesen_islem(self, kaynak: KaynakKayit, tur: str) -> Islem | None:
         baslangic = kaynak.islem_zamani - timedelta(days=3)

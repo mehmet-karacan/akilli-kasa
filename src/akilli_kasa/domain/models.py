@@ -25,6 +25,7 @@ def simdi() -> datetime:
 class IslemTuru(StrEnum):
     GELIR = "GELIR"
     GIDER = "GIDER"
+    IADE = "IADE"
     TRANSFER = "TRANSFER"
 
 

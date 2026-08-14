@@ -2,7 +2,7 @@
 
 Akilli Kasa, tek surecte calisan local-first bir moduler monolittir. Python 3.12+, FastAPI, Pydantic v2/Settings, senkron SQLAlchemy 2, Alembic ve SQLite kullanir. API `/api/v1` ile surumlenir; domain mantigi API ve arayuzden ayridir.
 
-Veri zinciri `KaynakDosya -> KaynakKayit -> Islem`dir. Ham veri degistirilmez; bir Islem birden cok kaynaktan destek alabilir. Para `Decimal`/`Numeric`, para birimi ISO 4217 kodudur. GELIR, GIDER ve kaynak-hedef hesapli TRANSFER desteklenir. Isyeri alias'lari ayri satirlardir; kategori agactir.
+Veri zinciri `KaynakDosya -> KaynakKayit -> Islem`dir. Ham veri degistirilmez; bir Islem birden cok kaynaktan destek alabilir. Para `Decimal`/`Numeric`, para birimi ISO 4217 kodudur. GELIR, GIDER, gider azaltan IADE ve kaynak-hedef hesapli TRANSFER desteklenir. Isyeri alias'lari ayri satirlardir; kategori agactir.
 
 Banka bazli hesap ve kredi karti ekstreleri ozel parser'larla ham kaynak zincirine girer.
 Kaynak banka bilgisi hesap yonlendirmesinde korunur; bir bankanin hareketi baska bankanin
@@ -10,6 +10,9 @@ hesabina yazilmaz.
 Toplu onay acik kaynak kimligi kesim noktasi ile atomik calisir; sonradan gelen dosyalari
 onceki onaya katmaz. Kart odemesi ve hesaplar arasi hareketler gider degil transferdir.
 Bakiye, limit, ekstre toplami ve sifir tutarli puan/bilgi satirlari finansal islem olmaz.
+Kullanici gelir politikasinda maas ve prim gelir; harcama iadesi gider duzeltmesi;
+diger tanimsiz hesap girisleri transferdir. Iade gelir toplamına eklenmez ve net giderden
+dusulur.
 Kart limiti nullable `Hesap.limit_tutari` alaninda hesap ozelligi olarak tutulur. Kartin
 kullanima acik veya kapali olmasi `Hesap.aktif` ile izlenir; kullanilmamis kart icin
 yapay hareket uretilmez.
