@@ -263,23 +263,23 @@ def tara(db: Session = Depends(db_oturumu)):
 
 
 @router.get("/analiz/ozet")
-def analiz_ozet(db: Session = Depends(db_oturumu)):
-    return finans_ozeti(db)
+def analiz_ozet(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturumu)):
+    return finans_ozeti(db, yil)
 
 
 @router.get("/analiz/kategoriler")
-def analiz_kategoriler(db: Session = Depends(db_oturumu)):
-    return kategori_ozeti(db)
+def analiz_kategoriler(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturumu)):
+    return kategori_ozeti(db, yil=yil)
 
 
 @router.get("/analiz/aylar")
-def analiz_aylar(db: Session = Depends(db_oturumu)):
-    return aylik_ozet(db)
+def analiz_aylar(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturumu)):
+    return aylik_ozet(db, yil)
 
 
 @router.get("/analiz/dashboard")
-def analiz_dashboard(db: Session = Depends(db_oturumu)):
-    return dashboard_ozeti(db)
+def analiz_dashboard(yil: int = Query(2026, ge=2026), db: Session = Depends(db_oturumu)):
+    return dashboard_ozeti(db, yil=yil)
 
 
 @router.get("/analiz/banka-dosyalari")

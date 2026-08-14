@@ -51,7 +51,9 @@ tamamlandi; ekstre donem mutabakati ve aylik kart karsilastirmasi siradaki adimd
 - Banka bazinda toplam giris, cikis ve transfer.
 - Hesap bazinda donem basi/sonu hareket ozeti.
 - Karsi hesap ve mutabakat gorunumu.
-- Yil secici; yeni yil verileri ayni modele eklenir, eski yil kaybolmaz.
+- Dashboard ust cubugunda tek global yil secici; toplamlar, grafikler, hareketler,
+  hesap/kart ozetleri ve banka dosyalari ayni donemi kullanir. Yeni yil verileri ayni
+  modele eklenir, eski yil kaybolmaz.
 
 ### Kart Dosyasi
 

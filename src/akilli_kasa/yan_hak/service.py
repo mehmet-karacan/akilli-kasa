@@ -181,16 +181,19 @@ class MetropolCardServisi:
         return eslesen
 
 
-def yan_hak_ozeti(session: Session) -> list[dict]:
+def yan_hak_ozeti(
+    session: Session,
+    baslangic: datetime | None = None,
+    bitis: datetime | None = None,
+) -> list[dict]:
     sonuc = []
     for cuzdan in session.scalars(select(YanHakCuzdani).order_by(YanHakCuzdani.ad)):
-        hareketler = list(
-            session.scalars(
-                select(YanHakHareketi)
-                .where(YanHakHareketi.cuzdan_id == cuzdan.id)
-                .order_by(YanHakHareketi.islem_zamani.desc())
-            )
-        )
+        sorgu = select(YanHakHareketi).where(YanHakHareketi.cuzdan_id == cuzdan.id)
+        if baslangic is not None:
+            sorgu = sorgu.where(YanHakHareketi.islem_zamani >= baslangic)
+        if bitis is not None:
+            sorgu = sorgu.where(YanHakHareketi.islem_zamani < bitis)
+        hareketler = list(session.scalars(sorgu.order_by(YanHakHareketi.islem_zamani.desc())))
         satislar = [x for x in hareketler if x.tur == "SATIS"]
         yuklemeler = [x for x in hareketler if x.tur == "YUKLEME"]
         sonuc.append(

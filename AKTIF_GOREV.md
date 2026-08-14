@@ -98,6 +98,10 @@ rapor disina alinip yan hak hareketine baglandi; belirsiz kayitlara dokunulmadi.
 oncesi ve belgede bulunmayan Mart yuklemesi tahmin edilmedi. Dashboard'da bakiye,
 yukleme, kullanim ve eslesen kayit sayisi ayri `Yan haklar` kartinda gosterilir.
 Yan hak modeli dahil 60 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
+Rapor yili secimi banka/kart bolumunden ust cubuga tasindi ve tum Dashboard icin ortak
+filtre yapildi. Toplamlar, aylik seri, kategoriler, son hareketler, hesap/kart ozetleri,
+banka dosyalari, bekleyen adaylar ve yan hak hareketleri ayni yil araligini kullanir.
+Global yil filtresi dahil 61 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
 Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
 iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
 Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
@@ -144,4 +148,4 @@ ve ekstre belge merkezlerini uygula. Yeni banka belgesi gelirse acik bir onay ke
 noktasi kullan.
 
 ## Son Commit
-Bordro ve ucret bildirimlerini yapilandir.
+Global rapor yilini tum Dashboard'a uygula.

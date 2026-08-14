@@ -160,3 +160,48 @@ def test_raporlar_2026_oncesini_dislar_ve_banka_bazinda_gruplar(tmp_path) -> Non
         assert kart["harcama"] == Decimal("100.00")
         assert kart["odeme"] == Decimal("80.00")
         assert kart["donem_farki"] == Decimal("-20.00")
+
+
+def test_dashboard_secilen_yili_tum_ozetlere_uygular(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'yillik-dashboard.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        hesap = Hesap(ad="Sentetik yıllık hesap", tur="banka")
+        s.add(hesap)
+        s.flush()
+        s.add_all(
+            [
+                Islem(
+                    tur="GELIR",
+                    islem_zamani=datetime(2026, 6, 1),
+                    tutar=Decimal("100"),
+                    aciklama="2026 sentetik gelir",
+                    hedef_hesap_id=hesap.id,
+                ),
+                Islem(
+                    tur="GIDER",
+                    islem_zamani=datetime(2027, 2, 1),
+                    tutar=Decimal("40"),
+                    aciklama="2027 sentetik gider",
+                    kaynak_hesap_id=hesap.id,
+                ),
+            ]
+        )
+        s.commit()
+
+        rapor_2026 = dashboard_ozeti(s, yil=2026)
+        rapor_2027 = dashboard_ozeti(s, yil=2027)
+
+        assert rapor_2026["yil"] == 2026
+        assert rapor_2026["ozet"]["gelir"] == Decimal("100.00")
+        assert rapor_2026["ozet"]["gider"] == Decimal("0")
+        assert rapor_2026["aylar"][0]["donem"] == "2026-06"
+        assert rapor_2026["hesaplar"][0]["giris"] == Decimal("100.00")
+        assert [x["aciklama"] for x in rapor_2026["son_hareketler"]] == ["2026 sentetik gelir"]
+
+        assert rapor_2027["yil"] == 2027
+        assert rapor_2027["ozet"]["gelir"] == Decimal("0")
+        assert rapor_2027["ozet"]["gider"] == Decimal("40.00")
+        assert rapor_2027["aylar"][0]["donem"] == "2027-02"
+        assert rapor_2027["hesaplar"][0]["cikis"] == Decimal("40.00")
+        assert [x["aciklama"] for x in rapor_2027["son_hareketler"]] == ["2027 sentetik gider"]

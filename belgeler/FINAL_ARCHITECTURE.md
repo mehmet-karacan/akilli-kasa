@@ -45,7 +45,10 @@ mutabakat aracidir; hesap ve kart listesinde banka varligi gibi gosterilmez.
 Banka dosyalari kurum -> hesap/kart/kredi hiyerarsisindedir. Raporlama taban tarihi
 01.01.2026'dir; bu tarihten eski canonical kayitlar Dashboard toplamlarina, kategorilere,
 aylik serilere, hareket defterine veya banka dosyalarina girmez. Yil parametresi 2026'dan
-once olamaz. Kurum giris/cikis toplamlari ayni banka icindeki hesap-kart transferini iki
+once olamaz. Rapor yili kartlara veya banka dosyalarina ozel degildir; Dashboard'un ust
+cubugundaki tek secim toplamlar, grafikler, kategoriler, hareket defteri, hesap/kart
+ozetleri, banka dosyalari ve yan hak hareketleri icin ortak donem baglamidir. Kurum
+giris/cikis toplamlari ayni banka icindeki hesap-kart transferini iki
 kez saymaz; transfer hacmi canonical islem basina bir kez hesaplanir.
 Halkbank XLSX hesap dis aktarimlari `HalkbankHesapExcelParser` ile okunur; hesap sonu
 canonical yonlendirmede korunur ve farkli vadesiz hesaplar birlestirilmez. Ayni hareketin
