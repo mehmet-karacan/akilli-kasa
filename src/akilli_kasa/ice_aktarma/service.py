@@ -47,7 +47,21 @@ class IceAktarmaServisi:
             self.session.flush()
             if mevcut:
                 self.session.query(KaynakKayit).filter_by(kaynak_dosya_id=kaynak.id).delete()
+                self.session.flush()
             sonuc = parser.parse(yol)
+            mevcut_parmak_izleri = {
+                x.ham_veri.get("parmak_izi")
+                for x in self.session.scalars(
+                    select(KaynakKayit).where(KaynakKayit.kaynak_dosya_id != kaynak.id)
+                )
+                if x.ham_veri.get("parmak_izi")
+            }
+            kayitlar = [
+                k
+                for k in sonuc.kayitlar
+                if not k.ham_veri.get("parmak_izi")
+                or k.ham_veri["parmak_izi"] not in mevcut_parmak_izleri
+            ]
             self.session.add_all(
                 [
                     KaynakKayit(
@@ -62,7 +76,7 @@ class IceAktarmaServisi:
                         gonderen=k.gonderen,
                         kayit_turu=k.kayit_turu,
                     )
-                    for k in sonuc.kayitlar
+                    for k in kayitlar
                 ]
             )
             kaynak.durum = "TAMAMLANDI"

@@ -1,4 +1,6 @@
 import zipfile
+from datetime import datetime
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select
@@ -8,6 +10,35 @@ from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
 from akilli_kasa.domain.models import KaynakKayit
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
+from akilli_kasa.ice_aktarma.whatsapp import HamKayitDTO, ParseSonucu
+
+
+class ParmakIzliParser:
+    ad = "sentetik_banka"
+    surum = "1.0"
+
+    def parse(self, _yol) -> ParseSonucu:
+        return ParseSonucu(
+            [
+                HamKayitDTO(
+                    sira_no=1,
+                    ham_metin="Sentetik hareket",
+                    islem_zamani=datetime(2026, 1, 2, 12),
+                    aciklama="Sentetik hareket",
+                    gonderen=None,
+                    kayit_turu="BANKA_HAREKETI",
+                    tutar=Decimal("10.00"),
+                    para_birimi="TRY",
+                    ham_veri={"parmak_izi": "sentetik-parmak-izi"},
+                )
+            ],
+            0,
+        )
+
+
+class SentetikRegistry:
+    def sec(self, _yol) -> ParmakIzliParser:
+        return ParmakIzliParser()
 
 
 def test_idempotent_ve_atomik_import(tmp_path) -> None:
@@ -32,3 +63,17 @@ def test_bilinmeyen_tur_kayit_birakmaz(tmp_path) -> None:
     with Session(engine) as session, pytest.raises(ValueError):
         IceAktarmaServisi(session).ice_aktar(yol)
         assert session.scalar(select(func.count()).select_from(KaynakKayit)) == 0
+
+
+def test_farkli_dosyalardaki_ayni_banka_hareketi_tekrar_kaydedilmez(tmp_path) -> None:
+    ilk = tmp_path / "ilk.pdf"
+    ikinci = tmp_path / "ikinci.pdf"
+    ilk.write_bytes(b"sentetik-bir")
+    ikinci.write_bytes(b"sentetik-iki")
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'test.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        servis = IceAktarmaServisi(session, SentetikRegistry())
+        servis.ice_aktar(ilk)
+        servis.ice_aktar(ikinci)
+        assert session.scalar(select(func.count()).select_from(KaynakKayit)) == 1

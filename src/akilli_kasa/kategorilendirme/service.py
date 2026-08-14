@@ -107,7 +107,8 @@ KURALLAR = (
 
 
 def _arama_metni(metin: str) -> str:
-    return metin_normalize(metin).translate(str.maketrans("çğıöşü", "cgiosu"))
+    normalize = metin_normalize(metin).translate(str.maketrans("çğıöşü", "cgiosu"))
+    return normalize.replace("i lac", "ilac")
 
 
 def kategori_karari(aciklama: str, tur: str) -> KategoriKarari:

@@ -22,3 +22,14 @@
 Once dosya semasi ve tarih/tutar bicimi salt-okunur incelenir. Gercek finansal veri
 test fixture'ina, Git'e veya loglara alinmaz. Parser sentetik esdegerlerle test edilir;
 ardindan gercek dosya yerel `veriler/` alaninda islenir.
+
+## Is Bankasi PDF Profili
+
+- Hesap ozeti basligi ve tablo alanlariyla banka formati otomatik taninir.
+- Islem tarihi/saat, imzali tutar, bakiye, ek hesap bakiyesi, kanal, islem kodu,
+  islem turu ve aciklama ham kayitta korunur.
+- Isaretli tutar `GELIR`/`GIDER` yonunu belirler; para degeri `Decimal` olarak islenir.
+- 1 Ocak 2026 oncesindeki hareketler aktarim disinda kalir.
+- Tarih, imzali tutar ve normalize aciklamadan olusan SHA-256 parmak izi, cakisan
+  ekstrelerdeki ayni hareketin tekrar kaydini engeller.
+- Ham banka kayitlari mutabakat/onay tamamlanmadan canonical finans toplamlarina girmez.

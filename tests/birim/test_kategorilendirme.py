@@ -6,7 +6,11 @@ from sqlalchemy.orm import Session
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
 from akilli_kasa.domain.models import Islem, Kategori
-from akilli_kasa.kategorilendirme.service import kategorisiz_islemleri_siniflandir
+from akilli_kasa.kategorilendirme.service import kategori_karari, kategorisiz_islemleri_siniflandir
+
+
+def test_turkce_buyuk_i_ile_baslayan_ilac_saglik_kategorisine_girer() -> None:
+    assert kategori_karari("İlaçlar", "GIDER").alt == "Eczane ve ilaç"
 
 
 def test_kategoriler_ve_ozel_finansal_hareketler(tmp_path) -> None:
