@@ -4,19 +4,21 @@
 DEVAM EDIYOR
 
 ## Hedef
-Yeni panel bilgi mimarisinde Asama 2'yi uygulamak: banka urun dosyalari, kisi filtreleri
-ve belge kaynak gecislerini uzmanlasmis detay ekranlarinda derinlestirmek.
+Onaylanan mimari denetim planini sirali kabul kapilariyla uygulamak. P0 baseline,
+veri guvenligi ve karar kilidi tamamlanarak P1 zorunlu CI/yoneisim asamasina gecildi.
 
 ## Kapsam
-Finans ozeti, aylik nakit akisi, gelir/gider kategori dagilimi, son islemler ve
-onay bekleyen kaynak kaydi bildirimi.
+Local profil korunurken cloud profile gecis icin olcum, yedek/restore, ADR, CI,
+reproducible runtime, mimari portlar, veri butunlugu, asenkron belge isleme,
+moduler frontend, guvenlik, staging ve kontrollu cutover kapilari.
 
 ## Kapsam Disi
-Authentication, multi-tenant, public SaaS, LLM ve banka API entegrasyonlari.
+Ilk harici kullaniciya kadar multi-tenant, public SaaS, LLM ve banka API entegrasyonlari.
 
 ## Kabul Kriterleri
-Dashboard veri degistiren kontrol icermez; kategori ve aylik grafikler etiketli,
-responsive ve bos veri durumunda anlasilir olur. Tum testler ve Ruff gecer.
+Her asama kendi kabul kriterleri, geri donus plani, testleri ve veri guvenligi
+dogrulamasiyla tamamlanir. P0-P8 bitmeden gercek veri cloud'a tasinmaz; aciklanamayan
+finans farkinda cutover yapilmaz.
 
 ## Yapilanlar
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
@@ -63,6 +65,14 @@ ve borcsuz mevcut kart aktif olarak kaydedildi; kart limitleri finansal harekett
 hesap ozelliginde tutulur. Halkbank icin hesap, kredi ve kart veri toplama tamamlandi.
 
 ## Testler ve Sonuclari
+P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
+satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.
+SQLite integrity ve Alembic head/current dogrulamalari basarili oldu. Gercek satir
+sayilari, kaynak manifesti, SHA-256 ozetleri ve finans invariantlari yalniz Git disindaki
+yerel baseline dosyasina yazildi. AES-256 ile sifreli tam yedek alindi; parola macOS
+Keychain'de repository disinda tutuldu. Yedek temiz dizine acildi, manifestteki tum
+dosya hash'leri ve restore SQLite butunlugu dogrulandi. Cloud hedefi, kalici veri ve
+asenkron belge isleme kararlari ADR-0013/0014/0015 ile kilitlendi.
 Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
 kontrolu basarili; anonim dis istek uygulamaya ulasmadan Cloudflare Access girisine
 yonlenir.
@@ -274,14 +284,13 @@ deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
 tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
 
 ## Sonraki Gorev
-Hareketlere ayri kisi sahipligi ve banka filtresi ekle. Kart urun dosyalarinda ekstre
-donemi secimini ve banka odemesi mutabakatini derinlestir. Bordrolarda unvan, gun ve
-banka maas hareketi eslesmesini kaynak belgeye dayali olarak ekle.
+P1'i tamamla: Python ve Ruff hedefini 3.12'de esitle, lockfile ve zorunlu push/PR CI
+ekle, dependency/security taramalarini kur, repository yoneisim dosyalarini tamamla ve
+main korumasini dogrula. Ardindan P2 container calisma kapisina gec.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.
 Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
-Panel detay mimarisinin ilk asamasini baslat. Sekme ve siniflandirma degisiklikleri
-commit bekliyor.
+P0 baseline, sifreli yedek/restore, cloud hedefi ve veri/isleme ADR'leri commit bekliyor.

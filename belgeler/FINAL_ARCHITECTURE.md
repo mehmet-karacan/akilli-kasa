@@ -2,6 +2,13 @@
 
 Akilli Kasa, tek surecte calisan local-first bir moduler monolittir. Python 3.12+, FastAPI, Pydantic v2/Settings, senkron SQLAlchemy 2, Alembic ve SQLite kullanir. API `/api/v1` ile surumlenir; domain mantigi API ve arayuzden ayridir.
 
+Mimari iki calisma profiline evrilir. Local profil SQLite ve yerel obje deposunu
+korur. Onayli cloud hedefi ayni domain/application cekirdegiyle EU PostgreSQL, private
+R2, Cloudflare Queues, ayri belge worker'i, FastAPI icin Cloudflare Containers ve
+Workers Static Assets kullanir. Provider farklari infrastructure adapter'larinda kalir.
+Cloud gecisi `ADR-0013`, `ADR-0014` ve `ADR-0015` kararlarindaki sirali kabul kapilarina
+tabidir; P0-P8 tamamlanmadan gercek finans verisi cloud'a tasinmaz.
+
 Veri zinciri `KaynakDosya -> KaynakKayit -> Islem`dir. Ham veri degistirilmez; bir Islem birden cok kaynaktan destek alabilir. Para `Decimal`/`Numeric`, para birimi ISO 4217 kodudur. GELIR, GIDER, gider azaltan IADE ve kaynak-hedef hesapli TRANSFER desteklenir. Isyeri alias'lari ayri satirlardir; kategori agactir.
 
 Banka bazli hesap ve kredi karti ekstreleri ozel parser'larla ham kaynak zincirine girer.
