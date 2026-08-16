@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+if ! command -v uv >/dev/null 2>&1; then
+  echo "uv bulunamadi; push dogrulamasi calistirilamadi." >&2
+  exit 1
+fi
+
+uv sync --locked --extra dev
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest --cov --cov-report=term-missing
+
+migration_db="$(mktemp /tmp/akilli-kasa-pre-push.XXXXXX)"
+trap 'rm -f "$migration_db"' EXIT INT TERM
+AKILLI_KASA_DB_URL="sqlite:///$migration_db" uv run alembic upgrade head
+current="$(AKILLI_KASA_DB_URL="sqlite:///$migration_db" uv run alembic current | tail -n 1)"
+test "$current" = "a12c45e78b90 (head)"

@@ -288,16 +288,22 @@ aktarilir. Paket ve acilmis belgeler yalniz Git disindaki yerel kasadadir.
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
 durdu. Ayni zincir Python 3.12.14 ile yerelde gecti. FastAPI test istemcisinde upstream
 deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
-tetikleyicileri simdilik devre disidir; workflow yalniz manuel calistirilabilir.
+tetikleyicileri P1 ile yeniden acildi ancak run 31964506920 ayni hesap odeme/harcama
+engeliyle tek adim calistirmadan durdu. Private repository icin branch protection ve
+ruleset API'leri GitHub Pro yukseltmesi istemektedir. Bu iki harici engel giderilmeden
+P1 kabul kriterleri tamamlanmis sayilmaz ve rapor geregi P2'ye gecilmez. Gecici yerel
+koruma olarak paylasilan pre-push kancasi lock, Ruff, mypy, coverage, test ve migration
+kontrollerini zorunlu tutar.
 
 ## Sonraki Gorev
-P1'i tamamla: Python ve Ruff hedefini 3.12'de esitle, lockfile ve zorunlu push/PR CI
-ekle, dependency/security taramalarini kur, repository yoneisim dosyalarini tamamla ve
-main korumasini dogrula. Ardindan P2 container calisma kapisina gec.
+GitHub Actions odeme/harcama engelini ve private repository GitHub Pro sinirini gider.
+Backend CI ile Security islerini basariyla calistir, `verify` required check ve PR
+zorunluluguyla main korumasini etkinlestir. Ancak bundan sonra P2 container kapisina gec.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.
 Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
-P0 baseline, sifreli yedek/restore, cloud hedefi ve veri/isleme ADR'leri commit bekliyor.
+P1 CI, dependency lock ve repository yoneisim paketi uygulandi; harici GitHub hesap
+engelleri nedeniyle kabul kapisi acik kaldi.
