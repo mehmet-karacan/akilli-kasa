@@ -88,10 +88,21 @@ class IceAktarmaServisi:
         except Exception as exc:
             self.session.rollback()
             hatali = self.session.scalar(select(KaynakDosya).where(KaynakDosya.sha256 == sha256))
-            if hatali:
-                hatali.durum = "HATALI"
-                hatali.hata_ozeti = type(exc).__name__
-                self.session.commit()
+            if not hatali:
+                hatali = KaynakDosya(
+                    sha256=sha256,
+                    orijinal_ad=yol.name,
+                    saklanan_yol=str(yol),
+                    kaynak_turu=parser.ad,
+                    mime_turu=mimetypes.guess_type(yol)[0],
+                    boyut_bayt=yol.stat().st_size,
+                    parser_adi=parser.ad,
+                    parser_surumu=parser.surum,
+                )
+                self.session.add(hatali)
+            hatali.durum = "HATALI"
+            hatali.hata_ozeti = type(exc).__name__
+            self.session.commit()
             raise
 
     def dizin_tara(self, dizin: Path) -> dict[str, int]:

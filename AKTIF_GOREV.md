@@ -283,6 +283,15 @@ olarak baglandi, yalniz gercekten eksik olanlar yeni islem oldu. Kredi izleme XL
 odeme planinin tamamini yapilandirdi. Kaynakta birlesik gelen faiz+vergi+fon, faiz diye
 uydurulmadan `finansman_maliyeti` alaninda tutulur ve kalan taksitler plan kalemlerine
 aktarilir. Paket ve acilmis belgeler yalniz Git disindaki yerel kasadadir.
+Uc yeni kart hareketi ekran goruntusu yerel gelenler kasasinda korunup `gorsel_ocr`
+ile yeniden tarandi. Toplam 92 ham OCR satiri ve 20 pozitif bekleyen aday olustu;
+kullanici onayi verilmedigi icin hicbiri canonical finans hareketine veya rapor
+toplamlarina eklenmedi. Parser hatasinda yeni kaynak kaydinin rollback ile sessizce
+kaybolmasi giderildi; bundan sonra dosya `HATALI` durumunda ve hassas olmayan hata
+turuyle gorunur kalir.
+Ana gezinmedeki Genel Bakis, Hareketler, Finansal Urunler, Bordrolar ve Belge Yukle
+basliklari masaustunde 13 px'e, mobilde 10 px'e buyutuldu. Dar ekranda etiketler
+kesilmek yerine iki satira sarilir ve yatay kayma olusturmaz.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle

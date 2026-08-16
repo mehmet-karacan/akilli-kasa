@@ -8,6 +8,8 @@ def test_mobil_ana_gezinme_yatay_kaymaz() -> None:
 
     assert "grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible" in html
     assert ".nav-tab{min-width:0" in html
+    assert "font:700 13px/1.15 var(--body)" in html
+    assert "font-size:10px;line-height:1.15;white-space:normal" in html
     assert 'data-nav="debts"' not in html
 
 

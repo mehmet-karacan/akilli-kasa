@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
-from akilli_kasa.domain.models import KaynakKayit
+from akilli_kasa.domain.models import KaynakDosya, KaynakKayit
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
 from akilli_kasa.ice_aktarma.whatsapp import HamKayitDTO, ParseSonucu
 
@@ -41,6 +41,19 @@ class SentetikRegistry:
         return ParmakIzliParser()
 
 
+class HataliParser:
+    ad = "sentetik_hatali"
+    surum = "1.0"
+
+    def parse(self, _yol) -> ParseSonucu:
+        raise OSError("Sentetik parser hatasi")
+
+
+class HataliRegistry:
+    def sec(self, _yol) -> HataliParser:
+        return HataliParser()
+
+
 def test_idempotent_ve_atomik_import(tmp_path) -> None:
     yol = tmp_path / "sentetik.zip"
     with zipfile.ZipFile(yol, "w") as z:
@@ -62,6 +75,23 @@ def test_bilinmeyen_tur_kayit_birakmaz(tmp_path) -> None:
     Base.metadata.create_all(engine)
     with Session(engine) as session, pytest.raises(ValueError):
         IceAktarmaServisi(session).ice_aktar(yol)
+        assert session.scalar(select(func.count()).select_from(KaynakKayit)) == 0
+
+
+def test_parser_hatasi_kaynak_durumunu_korur(tmp_path) -> None:
+    yol = tmp_path / "hatali.pdf"
+    yol.write_bytes(b"sentetik-hatali")
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'test.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session, pytest.raises(OSError):
+        IceAktarmaServisi(session, HataliRegistry()).ice_aktar(yol)
+
+    with Session(engine) as session:
+        kaynak = session.scalar(select(KaynakDosya))
+        assert kaynak is not None
+        assert kaynak.durum == "HATALI"
+        assert kaynak.parser_adi == "sentetik_hatali"
+        assert kaynak.hata_ozeti == "OSError"
         assert session.scalar(select(func.count()).select_from(KaynakKayit)) == 0
 
 
