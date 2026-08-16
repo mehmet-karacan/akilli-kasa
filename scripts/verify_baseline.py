@@ -96,16 +96,19 @@ def baseline_olustur(db_path: Path, data_dir: Path) -> dict[str, object]:
                 "ORDER BY islem_zamani DESC, id DESC LIMIT 50",
             )
 
-    dosyalar = []
+    dosyalar: list[dict[str, str | int]] = []
+    toplam_boyut_bayt = 0
     if data_dir.is_dir():
         for path in sorted(x for x in data_dir.rglob("*") if x.is_file()):
+            boyut_bayt = path.stat().st_size
             dosyalar.append(
                 {
                     "yol": str(path.relative_to(data_dir)),
-                    "boyut_bayt": path.stat().st_size,
+                    "boyut_bayt": boyut_bayt,
                     "sha256": sha256(path),
                 }
             )
+            toplam_boyut_bayt += boyut_bayt
 
     try:
         git_sha = subprocess.run(
@@ -130,7 +133,7 @@ def baseline_olustur(db_path: Path, data_dir: Path) -> dict[str, object]:
         },
         "kaynak_dosyalar": {
             "adet": len(dosyalar),
-            "toplam_boyut_bayt": sum(x["boyut_bayt"] for x in dosyalar),
+            "toplam_boyut_bayt": toplam_boyut_bayt,
             "manifest": dosyalar,
         },
         "finans_invariantlari": finans_invariantlari,

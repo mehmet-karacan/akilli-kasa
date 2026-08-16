@@ -11,12 +11,17 @@ Lisans karari ertelenmistir.
 Python 3.12+ ile:
 
 ```bash
-python -m pip install -e '.[dev]'
-pytest
-ruff check .
-ruff format --check .
-python -m akilli_kasa.main
+uv sync --locked --extra dev
+uv run pytest --cov
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run python -m akilli_kasa.main
 ```
+
+Python surumu `.python-version`, tum Python bagimliliklari `uv.lock` ile sabittir.
+Pull request ve `main` push'larinda test, coverage, Ruff, mypy, migration ve guvenlik
+taramalari otomatik calisir.
 
 Saglik kontrolu: `GET http://127.0.0.1:8000/api/v1/saglik`.
 Yerel panel: `http://127.0.0.1:8000/`.

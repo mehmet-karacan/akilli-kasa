@@ -73,6 +73,13 @@ yerel baseline dosyasina yazildi. AES-256 ile sifreli tam yedek alindi; parola m
 Keychain'de repository disinda tutuldu. Yedek temiz dizine acildi, manifestteki tum
 dosya hash'leri ve restore SQLite butunlugu dogrulandi. Cloud hedefi, kalici veri ve
 asenkron belge isleme kararlari ADR-0013/0014/0015 ile kilitlendi.
+P1'de Python ve Ruff hedefi 3.12.14 olarak esitlendi, `uv.lock` eklendi ve yerel `.venv`
+Python 3.12 ile yeniden kuruldu. Backend CI push/PR tetigi; Ruff, strict baslangic mypy,
+80 alt sinirli coverage, 80 test ve sifirdan migration kontroluyle tanimlandi. Haftalik
+CodeQL ve dependency audit, Dependabot, CODEOWNERS, guvenlik politikasi ve PR kontrol
+listesi eklendi. Audit'in buldugu test araci acigi guvenli surume yukseltildi; son yerel
+dependency taramasinda bilinen acik kalmadi. Mypy P1 kapisi config, DB ve operasyon
+scriptlerinde strict baslar; P3 router/schema ayriminda kapsami genisletilir.
 Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
 kontrolu basarili; anonim dis istek uygulamaya ulasmadan Cloudflare Access girisine
 yonlenir.
