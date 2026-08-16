@@ -294,6 +294,10 @@ ruleset API'leri GitHub Pro yukseltmesi istemektedir. Bu iki harici engel gideri
 P1 kabul kriterleri tamamlanmis sayilmaz ve rapor geregi P2'ye gecilmez. Gecici yerel
 koruma olarak paylasilan pre-push kancasi lock, Ruff, mypy, coverage, test ve migration
 kontrollerini zorunlu tutar.
+Kullanici talebiyle Backend CI ve Security workflow'lari GitHub'da manuel olarak
+devre disi birakildi. API ile kapatilamayan GitHub-yonetimli Dependabot Updates icin
+etkin config `.github/dependabot.yml.disabled` adiyla park edildi. Yerel pre-push kapisi
+aktif kalir; workflow'lar kullanici istediginde yeniden acilacaktir.
 
 ## Sonraki Gorev
 GitHub Actions odeme/harcama engelini ve private repository GitHub Pro sinirini gider.
