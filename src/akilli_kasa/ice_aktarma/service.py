@@ -28,7 +28,7 @@ class IceAktarmaServisi:
     def ice_aktar(self, yol: Path, yeniden_isle: bool = False) -> tuple[KaynakDosya, bool]:
         sha256 = dosya_sha256(yol)
         mevcut = self.session.scalar(select(KaynakDosya).where(KaynakDosya.sha256 == sha256))
-        if mevcut and mevcut.durum == "TAMAMLANDI" and not yeniden_isle:
+        if mevcut and mevcut.durum in {"TAMAMLANDI", "KARANTINA"} and not yeniden_isle:
             return mevcut, False
         parser = self.registry.sec(yol)
         kaynak = mevcut or KaynakDosya(
@@ -80,9 +80,14 @@ class IceAktarmaServisi:
                     for k in kayitlar
                 ]
             )
-            kaynak.durum = "TAMAMLANDI"
+            tarihsiz_aday_sayisi = sum(
+                1
+                for kayit in kayitlar
+                if kayit.tutar and kayit.tutar > 0 and not kayit.islem_zamani
+            )
+            kaynak.durum = "KARANTINA" if tarihsiz_aday_sayisi else "TAMAMLANDI"
             kaynak.islenme_zamani = datetime.now().astimezone()
-            kaynak.hata_ozeti = None
+            kaynak.hata_ozeti = "FINANSAL_ADAY_TARIHI_EKSIK" if tarihsiz_aday_sayisi else None
             self.session.commit()
             return kaynak, True
         except Exception as exc:
@@ -106,12 +111,13 @@ class IceAktarmaServisi:
             raise
 
     def dizin_tara(self, dizin: Path) -> dict[str, int]:
-        sonuc = {"bulunan": 0, "islenen": 0, "atlanan": 0, "hatali": 0}
+        sonuc = {"bulunan": 0, "islenen": 0, "karantina": 0, "atlanan": 0, "hatali": 0}
         for yol in sorted(x for x in dizin.iterdir() if x.is_file() and x.name != ".gitkeep"):
             sonuc["bulunan"] += 1
             try:
-                _, islendi = self.ice_aktar(yol)
-                sonuc["islenen" if islendi else "atlanan"] += 1
+                kaynak, islendi = self.ice_aktar(yol)
+                anahtar = "karantina" if kaynak.durum == "KARANTINA" else "islenen"
+                sonuc[anahtar if islendi else "atlanan"] += 1
             except (ValueError, OSError):
                 sonuc["hatali"] += 1
         return sonuc

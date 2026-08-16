@@ -279,6 +279,24 @@ def gelenler(
     )
     if ay:
         sorgu = sorgu.where(extract("month", KaynakDosya.olusturulma_zamani) == ay)
+    kaynaklar = list(db.scalars(sorgu))
+    aday_ozetleri: dict[int, dict[str, int]] = {
+        kaynak.id: {"aday_sayisi": 0, "eksik_tarih_sayisi": 0} for kaynak in kaynaklar
+    }
+    if aday_ozetleri:
+        kayitlar = db.execute(
+            select(
+                KaynakKayit.kaynak_dosya_id,
+                KaynakKayit.tutar,
+                KaynakKayit.islem_zamani,
+            ).where(KaynakKayit.kaynak_dosya_id.in_(aday_ozetleri))
+        )
+        for kaynak_id, tutar, islem_zamani in kayitlar:
+            if tutar is None or tutar <= 0:
+                continue
+            aday_ozetleri[kaynak_id]["aday_sayisi"] += 1
+            if islem_zamani is None:
+                aday_ozetleri[kaynak_id]["eksik_tarih_sayisi"] += 1
     return [
         {
             "id": kaynak.id,
@@ -288,8 +306,10 @@ def gelenler(
             "durum": kaynak.durum,
             "olusturulma_zamani": kaynak.olusturulma_zamani,
             "islenme_zamani": kaynak.islenme_zamani,
+            **aday_ozetleri[kaynak.id],
+            "uyari_kodu": kaynak.hata_ozeti if kaynak.durum == "KARANTINA" else None,
         }
-        for kaynak in db.scalars(sorgu)
+        for kaynak in kaynaklar
     ]
 
 

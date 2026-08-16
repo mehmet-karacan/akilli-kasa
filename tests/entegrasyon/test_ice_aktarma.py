@@ -54,6 +54,32 @@ class HataliRegistry:
         return HataliParser()
 
 
+class TarihsizParser:
+    ad = "sentetik_tarihsiz"
+    surum = "1.0"
+
+    def parse(self, _yol) -> ParseSonucu:
+        return ParseSonucu(
+            [
+                HamKayitDTO(
+                    sira_no=1,
+                    ham_metin="Tarihsiz finansal aday",
+                    islem_zamani=None,
+                    aciklama="Tarihsiz finansal aday",
+                    gonderen=None,
+                    kayit_turu="GORSEL_OCR",
+                    tutar=Decimal("10.00"),
+                )
+            ],
+            0,
+        )
+
+
+class TarihsizRegistry:
+    def sec(self, _yol) -> TarihsizParser:
+        return TarihsizParser()
+
+
 def test_idempotent_ve_atomik_import(tmp_path) -> None:
     yol = tmp_path / "sentetik.zip"
     with zipfile.ZipFile(yol, "w") as z:
@@ -93,6 +119,23 @@ def test_parser_hatasi_kaynak_durumunu_korur(tmp_path) -> None:
         assert kaynak.parser_adi == "sentetik_hatali"
         assert kaynak.hata_ozeti == "OSError"
         assert session.scalar(select(func.count()).select_from(KaynakKayit)) == 0
+
+
+def test_tarihsiz_finansal_aday_karantinaya_alinir(tmp_path) -> None:
+    yol = tmp_path / "tarihsiz.png"
+    yol.write_bytes(b"sentetik-tarihsiz")
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'test.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        servis = IceAktarmaServisi(session, TarihsizRegistry())
+        kaynak, ilk = servis.ice_aktar(yol)
+        _, ikinci = servis.ice_aktar(yol)
+
+        assert ilk is True
+        assert ikinci is False
+        assert kaynak.durum == "KARANTINA"
+        assert kaynak.hata_ozeti == "FINANSAL_ADAY_TARIHI_EKSIK"
+        assert session.scalar(select(func.count()).select_from(KaynakKayit)) == 1
 
 
 def test_farkli_dosyalardaki_ayni_banka_hareketi_tekrar_kaydedilmez(tmp_path) -> None:

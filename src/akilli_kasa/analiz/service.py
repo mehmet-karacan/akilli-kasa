@@ -11,6 +11,7 @@ from akilli_kasa.domain.models import (
     Islem,
     IslemKaynagi,
     Kategori,
+    KaynakDosya,
     KaynakKayit,
     Kredi,
     KrediTaksiti,
@@ -526,6 +527,13 @@ def dashboard_ozeti(
             KaynakKayit.islem_zamani < bitis,
         )
     )
+    karantina_dosya_sayisi = session.scalar(
+        select(func.count(KaynakDosya.id)).where(
+            KaynakDosya.durum == "KARANTINA",
+            KaynakDosya.olusturulma_zamani >= baslangic,
+            KaynakDosya.olusturulma_zamani < bitis,
+        )
+    )
     return {
         "yil": yil,
         "ay": ay,
@@ -533,6 +541,7 @@ def dashboard_ozeti(
             **finans_ozeti(session, yil, ay),
             "islem_sayisi": islem_sayisi or 0,
             "bekleyen_aday_sayisi": bekleyen_aday_sayisi or 0,
+            "karantina_dosya_sayisi": karantina_dosya_sayisi or 0,
         },
         "aylar": aylik_ozet(session, yil, ay),
         "gider_kategorileri": kategori_ozeti(session, "GIDER", yil, ay),

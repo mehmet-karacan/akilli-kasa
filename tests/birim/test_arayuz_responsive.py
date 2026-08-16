@@ -11,6 +11,9 @@ def test_mobil_ana_gezinme_yatay_kaymaz() -> None:
     assert "font:700 13px/1.15 var(--body)" in html
     assert "font-size:10px;line-height:1.15;white-space:normal" in html
     assert 'data-nav="debts"' not in html
+    assert "Karantinada" in html
+    assert "FINANSAL_ADAY_TARIHI_EKSIK" in html
+    assert 'id="openQuarantine"' in html
 
 
 def test_mobil_grafik_sutunlari_daralabilir() -> None:

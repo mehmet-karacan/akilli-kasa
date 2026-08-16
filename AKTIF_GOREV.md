@@ -292,6 +292,13 @@ turuyle gorunur kalir.
 Ana gezinmedeki Genel Bakis, Hareketler, Finansal Urunler, Bordrolar ve Belge Yukle
 basliklari masaustunde 13 px'e, mobilde 10 px'e buyutuldu. Dar ekranda etiketler
 kesilmek yerine iki satira sarilir ve yatay kayma olusturmaz.
+Gelen belgeler icin zorunlu alan kalite kapisi eklendi. Pozitif finansal aday ureten
+ancak islem tarihi cikartilamayan kaynaklar `KARANTINA` durumuna alinir; otomatik
+taramalarda yeniden islenmez, onayli hareketlere ve finans toplamlarina gecmez.
+Genel Bakis karantina sayisini ve Gelenleri Ac eylemini gosterir. Gelenler listesi
+eksik tarih sayisini, nedeni ve tarih iceren ekstre ya da daha net goruntu yukleme
+yonlendirmesini acik/koyu temada gosterir. Uc yeni kart goruntusu sifreli yedek
+sonrasinda yeniden taranarak karantinaya alindi; 20 tarihsiz aday onaysiz kaldi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle

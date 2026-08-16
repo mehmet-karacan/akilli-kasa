@@ -71,7 +71,7 @@ def test_gelen_belge_not_ve_tekrar_akisi(tmp_path, monkeypatch) -> None:
         belge = {"belge": ("sentetik.txt", b"Sentetik aciklama 10 TL", "text/plain")}
         ilk = client.post("/api/v1/gelenler", files=belge, data={"aciklama": "Test notu"})
         assert ilk.status_code == 201
-        assert ilk.json()["durum"] == "TAMAMLANDI"
+        assert ilk.json()["durum"] == "KARANTINA"
 
         tekrar = client.post("/api/v1/gelenler", files=belge)
         assert tekrar.status_code == 201
@@ -85,6 +85,15 @@ def test_gelen_belge_not_ve_tekrar_akisi(tmp_path, monkeypatch) -> None:
         assert liste.status_code == 200
         assert len(liste.json()) == 2
         assert all("sha256" not in kayit and "saklanan_yol" not in kayit for kayit in liste.json())
+        assert all("aday_sayisi" in kayit for kayit in liste.json())
+        assert all("eksik_tarih_sayisi" in kayit for kayit in liste.json())
+        assert all("uyari_kodu" in kayit for kayit in liste.json())
+        karantina = next(kayit for kayit in liste.json() if kayit["durum"] == "KARANTINA")
+        assert karantina["aday_sayisi"] == 1
+        assert karantina["eksik_tarih_sayisi"] == 1
+        assert karantina["uyari_kodu"] == "FINANSAL_ADAY_TARIHI_EKSIK"
+        dashboard = client.get("/api/v1/analiz/dashboard", params={"yil": 2026}).json()
+        assert dashboard["ozet"]["karantina_dosya_sayisi"] == 1
 
         desteklenmeyen = client.post(
             "/api/v1/gelenler",
