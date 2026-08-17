@@ -1,5 +1,11 @@
 # PostgreSQL Hedef Veri Modeli
 
+> **PG2 kimlik karari:** Bu belgedeki `aktor`, `public_id` ve aktor tabanli audit
+> alanlari uygulanmayacaktir. Kimlik, yetki ve denetim diliminin guncel otoritesi
+> `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` dosyasidir. Diger domain
+> tablolarinin kolonlari kendi yasam dongusu incelemesinden sonra bu standarda
+> tasinacaktir.
+
 ## 1. Modelleme hedefi
 
 Bu belge mevcut SQLite semasini bire bir PostgreSQL'e kopyalamaz. Mevcut kanit ve

@@ -9,6 +9,14 @@ veri guvenligi ve karar kilidi tamamlanarak P1 zorunlu CI/yoneisim asamasina gec
 Cloud veritabani hazirliginda PostgreSQL saglayici, sema standardi, hedef veri modeli
 ve sifir finans farkli gecis kapilari PG0 seviyesinde tanimlandi.
 
+PG2 kimlik dilimi icin Etkinlik Yonetim tablo disiplini referans alinarak yeni karar
+kilidi olusturuldu. Ayri `aktor` tablosu kullanilmayacak; audit baglari dogrudan
+`kullanici` kaydina gidecek. Her tabloda ilk kolon sayisal `id`, tasinabilir dis kimlik
+olarak audit blogundan hemen once degismez `uuid` olacak. `aktif_mi`, `silindi_mi` ve
+`durum` alanlari her tabloya mekanik eklenmeyecek; tabloya ozel yasam dongusu ile
+secilerek kullanilacak. Uygulama sirasi ve ilk tablo sozlesmeleri
+`belgeler/POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` dosyasindadir.
+
 ## Kapsam
 Local profil korunurken cloud profile gecis icin olcum, yedek/restore, ADR, CI,
 reproducible runtime, mimari portlar, veri butunlugu, asenkron belge isleme,
@@ -64,6 +72,9 @@ PostgreSQL 17 uzerinde tum paket 93 testle gecti. Ayrintilar
 `POSTGRESQL_PG2_TEMEL_SEMA.md` dosyasindadir. Banka/kart/kredi uzantilari, ekstreler,
 snapshot'lar, normalize bordro ve backfill sonraki PG2 dilimleridir; panel henuz
 PostgreSQL profiline cevrilmedi ve cloud'a veri tasinmadi.
+Bu ilk PG2 uygulamasi sonraki kullanici karariyla duzeltme beklemektedir. Yeni domain
+tablosu eklenmeden once bos PG2 tablolari takip migration'iyla yeni kimlik standardina
+tasinarak `aktor` baglari kaldirilacaktir; yayimlanmis Git gecmisi yeniden yazilmaz.
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
 Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda

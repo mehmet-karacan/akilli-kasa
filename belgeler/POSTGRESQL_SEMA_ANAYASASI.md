@@ -1,5 +1,12 @@
 # PostgreSQL Sema Anayasasi
 
+> **PG2 kimlik karari:** Bu belgedeki `aktor`, `public_id` ve genel audit blogu
+> tanimlari, kimlik dilimi icin
+> `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` ile gecersiz kilinmistir.
+> Yeni standartta ilk kolon sayisal `id`, dis/tasinabilir kimlik `uuid` ve audit
+> baglari dogrudan `kullanici.id` olur. Anayasanin ilgili bolumleri duzeltme
+> migration'iyla birlikte kalici olarak yeniden yazilacaktir.
+
 ## 1. Amac ve kapsam
 
 Bu belge Akilli Kasa'nin local SQLite ve cloud PostgreSQL profillerinde kullanilan
