@@ -3,8 +3,8 @@
 > **PG2 kimlik karari:** Bu belgedeki `aktor`, `public_id` ve aktor tabanli audit
 > alanlari uygulanmayacaktir. Kimlik, yetki ve denetim diliminin guncel otoritesi
 > `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` dosyasidir. Diger domain
-> tablolarinin kolonlari kendi yasam dongusu incelemesinden sonra bu standarda
-> tasinacaktir.
+> tablolarinin ust haritasi `POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasindadir;
+> kolonlari kendi yasam dongusu incelemesinden sonra bu standarda tasinacaktir.
 
 ## 1. Modelleme hedefi
 

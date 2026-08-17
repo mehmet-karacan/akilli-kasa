@@ -1,5 +1,13 @@
 # PostgreSQL Finansal Domain Sozlugu
 
+> **Nihai tablo karari:** Bu belgedeki kavramsal ayrimlar korunur; ancak `aktor`,
+> `public_id`, kimliksiz bag tablosu ve `finansal_urun_id`yi alt tablo primary key'i
+> yapma kararlari uygulanmayacaktir. Guncel ust otorite
+> `POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md`, kimlik/audit otoritesi
+> `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` dosyasidir. Bu sozluk her
+> domain uygulama diliminde yeni `id`, `uuid` ve kullanici audit standardina gore
+> yeniden yazilacaktir.
+
 ## 1. Kapsam
 
 Bu belge Akilli Kasa'nin banka, banka hesabi, ek hesap, banka karti, kredi karti,

@@ -412,9 +412,9 @@ tablolari kontrollu takip migration'i ile duzeltilir.
 - SQLite ve PostgreSQL semalari ayni domain constraint testlerinden gecer.
 - Gercek finans veya kimlik verisi Git'e, loga, migration'a veya fixture'a girmez.
 
-## 11. Bu planin siniri
+## 11. Bu planin sistem genelindeki yeri
 
-Bu belge kimlik, yetki ve denetim cekirdegini kesinlestirir. Personel, bordro, banka,
-hesap, kart, kredi ve hareket tablolarinin kolonlari bu belgede uygulanmis sayilmaz.
-Onlar 8. bolumdeki sirayla, her biri icin ayri yasam dongusu ve kolon sozlugu
-onaylandiktan sonra uygulanir.
+Bu belge kimlik, yetki ve denetim cekirdeginin kolon sozlesmesidir. Sistemin personel,
+bordro, banka, hesap, kart, kredi, taksit, hareket, belge ve snapshot alanlarini
+kapsayan ust plani `POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasidir. Her domain
+bu ortak standarda uyar fakat kendi tablo ve yasam dongusu sozlugunu ayrica tamamlar.

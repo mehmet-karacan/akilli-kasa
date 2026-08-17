@@ -16,6 +16,11 @@ olarak audit blogundan hemen once degismez `uuid` olacak. `aktif_mi`, `silindi_m
 `durum` alanlari her tabloya mekanik eklenmeyecek; tabloya ozel yasam dongusu ile
 secilerek kullanilacak. Uygulama sirasi ve ilk tablo sozlesmeleri
 `belgeler/POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` dosyasindadir.
+Tum personel, bordro, banka, hesap, kart, kredi, taksit, ekstre, hareket, belge,
+mutabakat ve snapshot tablolari icin ust domain haritasi
+`belgeler/POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasinda kilitlenmistir. Kredi,
+kredi karti ve banka hesabi ayri tablolardir; kredi/kart taksiti ile gercek odeme
+ayri tablolarda kanitli baglarla izlenir.
 
 ## Kapsam
 Local profil korunurken cloud profile gecis icin olcum, yedek/restore, ADR, CI,

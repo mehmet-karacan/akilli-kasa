@@ -5,7 +5,8 @@
 > `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` ile gecersiz kilinmistir.
 > Yeni standartta ilk kolon sayisal `id`, dis/tasinabilir kimlik `uuid` ve audit
 > baglari dogrudan `kullanici.id` olur. Anayasanin ilgili bolumleri duzeltme
-> migration'iyla birlikte kalici olarak yeniden yazilacaktir.
+> migration'iyla birlikte kalici olarak yeniden yazilacaktir. Tum domainlerin tablo
+> ayrimi ve uygulama sirasi `POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasindadir.
 
 ## 1. Amac ve kapsam
 
