@@ -43,7 +43,7 @@ kararlastirildi. Neon AWS Frankfurt, Cloudflare Container'dan TLS ve psycopg 3 i
 dogrudan baglanilacak ilk saglayici olarak ADR-0016'da kaydedildi; gercek cloud kaynagi
 ve veri henuz olusturulmadi.
 `POSTGRESQL_SEMA_ANAYASASI.md` ile tablo/kolon sirasi, BIGINT identity, foreign key,
-NUMERIC, TIMESTAMPTZ/DATE, JSONB, aktor tabanli audit, PII, constraint, indeks ve
+NUMERIC, TIMESTAMPTZ/DATE, JSONB, kullanici tabanli audit, PII, constraint, indeks ve
 migration kurallari sabitlendi. `POSTGRESQL_HEDEF_VERI_MODELI.md` kisi, kullanici,
 personel, istihdam, isveren/kurum, bordro, bordro kalemi, ucret sozlesmesi, yan hak,
 finansal urun, kaynak isleme ve borc snapshot sinirlarini tanimladi. Bordro banka maas
@@ -67,19 +67,16 @@ NUMERIC/timezone tipleri ve Alembic upgrade-downgrade-upgrade zinciri dogrulandi
 SQLite ve gercek PostgreSQL testleri birlikte 90 testle gecti; gecici test container'i
 kaldirildi. Ayrintilar `POSTGRESQL_PG1_UYUMLULUK.md` dosyasindadir. Gercek finans verisi
 ve cloud veritabani olusturulmadi.
-PG2'nin ilk temel sema dilimi uygulandi. Mevcut tablolar korunarak `kullanici`, `aktor`,
-`denetim_olayi`, `kaynak_isleme`, `kisi`, `personel`, `istihdam`, `kurum`,
-`kurum_birimi`, `finansal_urun`, sahiplik ve maskeli referans tablolari yan yana
-eklendi. Kanonik kolon sirasi, BIGINT identity/SQLite integer varyanti, audit foreign
-key'leri, CHECK/UNIQUE kurallari ve aktif referans partial unique indeksi testlidir.
-Yerel migration oncesi sifreli yedek alindi; SQLite butunlugu korundu. Gecici
-PostgreSQL 17 uzerinde tum paket 93 testle gecti. Ayrintilar
-`POSTGRESQL_PG2_TEMEL_SEMA.md` dosyasindadir. Banka/kart/kredi uzantilari, ekstreler,
-snapshot'lar, normalize bordro ve backfill sonraki PG2 dilimleridir; panel henuz
-PostgreSQL profiline cevrilmedi ve cloud'a veri tasinmadi.
-Bu ilk PG2 uygulamasi sonraki kullanici karariyla duzeltme beklemektedir. Yeni domain
-tablosu eklenmeden once bos PG2 tablolari takip migration'iyla yeni kimlik standardina
-tasinarak `aktor` baglari kaldirilacaktir; yayimlanmis Git gecmisi yeniden yazilmaz.
+D1 kimlik cekirdegi son karara gore duzeltildi. Ayri `aktor` ve `public_id` yoktur;
+`kisi`, `kullanici`, IdP bagi, temporal rol/yetki ve append-only denetim olaylari
+dogrudan `kullanici` kimligine baglidir. Uc credentialless teknik kullanici iki asamali
+bootstrap ile olusturulur. Yeni kayit UUIDv4, legacy backfill UUIDv5 kullanir; UUID
+degisikligi ve denetim olayi UPDATE/DELETE islemleri DB tetikleyicisiyle engellenir.
+D2 kisi borcu dilimi eklendi. Borc iliskisi, kullandirim, odeme ve tarihli TL degerleme
+ayridir. TRY, USD, EUR ile gram/ceyrek/yarim/tam altin birimleri katalogda bulunur.
+Ana borc miktari kendi biriminde korunur; kur veya altin fiyati yalniz kaynak ve zaman
+damgali degerlemedir. Gercek kisi borcu verisi henuz eklenmemistir. SQLite ve gecici
+PostgreSQL 17 migration zincirleri gecer; cloud'a veri tasinmamistir.
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
 Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda
@@ -375,17 +372,17 @@ etkin config `.github/dependabot.yml.disabled` adiyla park edildi. Yerel pre-pus
 aktif kalir; workflow'lar kullanici istediginde yeniden acilacaktir.
 
 ## Sonraki Gorev
-Kullaniciyla PG0 kararlarini kesinlestir: RPO, RTO, yedek/PITR saklama suresi, personel
-tablosunda tutulacak PII alani ve cloud plan maliyet siniri. P1 GitHub Actions
-odeme/harcama engeli ve private repository GitHub Pro sinirini gider; Backend CI ile
-Security islerini basariyla calistir, `verify` required check ve PR zorunluluguyla main
-korumasini etkinlestir. Bu harici kapilar ve kullanici kararlari tamamlanmadan PG2 hedef
-model migration'ina, P2 container deploy'una veya gercek veri gecisine baslama.
+D3 icin tablo sozluklerini kolon, constraint, indeks ve yasam dongusu seviyesinde
+tamamla. Oncelik sirasiyla `finansal_urun` alt tip butunlugu, cok ayakli canonical
+`islem`, versiyonlu kredi odeme plani, kart ekstresi/taksit yansimasi ve bordro
+normalizasyonu uygulanacak. Her dilim SQLite ile PostgreSQL 17 kontrat testinden
+gececek. RPO, RTO, yedek/PITR saklama suresi, PII kapsami ve cloud maliyet siniri
+kararlari tamamlanmadan gercek veri cutover'i yapilmayacak.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.
 Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
-P1 CI, dependency lock ve repository yoneisim paketi uygulandi; harici GitHub hesap
-engelleri nedeniyle kabul kapisi acik kaldi.
+D1 kimlik/denetim ile D2 kisi borcu/degerleme dilimleri uygulanip iki veritabani
+motorunda dogrulandi; gercek finans verisi eklenmedi.

@@ -218,9 +218,9 @@ class Kredi(Base):
 
 class KrediTaksiti(Base):
     __tablename__ = "kredi_taksiti"
-    __table_args__ = (UniqueConstraint("kredi_id", "sira_no"),)
+    __table_args__ = (UniqueConstraint("kredi_id", "sira_no", name="uq_kredi_taksiti_sira"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    kredi_id: Mapped[int] = mapped_column(ForeignKey("kredi.id", ondelete="CASCADE"))
+    kredi_id: Mapped[int] = mapped_column(ForeignKey("kredi.id"))
     sira_no: Mapped[int] = mapped_column(Integer)
     taksit_tarihi: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     taksit_tutari: Mapped[Decimal] = mapped_column(Numeric(18, 2))
@@ -252,8 +252,9 @@ class BorcKalemi(Base):
 
 class Bordro(Base):
     __tablename__ = "bordro"
+    __table_args__ = (UniqueConstraint("donem", name="uq_bordro_donem"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    donem: Mapped[str] = mapped_column(String(7), unique=True, index=True)
+    donem: Mapped[str] = mapped_column(String(7), index=True)
     isveren: Mapped[str] = mapped_column(String(200))
     aylik_net_ucret: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     aylik_brut_ucret: Mapped[Decimal] = mapped_column(Numeric(18, 2))

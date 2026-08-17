@@ -1,48 +1,44 @@
-# PostgreSQL PG2 Temel Sema Kaydi
+# PostgreSQL D1-D2 Temel Sema Kaydi
 
-## Kapsam
+## Otorite notu
 
-PG2'nin ilk migration dilimi mevcut uretim tablolarini degistirmeden hedef v2 semasinin
-kimlik, audit, personel ve finansal urun omurgasini yan yana kurar. Bu dilimde gercek
-finans verisi yeni tablolara aktarilmaz ve panelin mevcut API sozlesmesi degismez.
+Bu dosyanin onceki PG2 tasarimi gecersizdir. Guncel sema otoritesi
+`POSTGRESQL_SEMA_ANAYASASI.md`, hedef harita
+`POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` ve uygulama sirasi
+`POSTGRESQL_GECIS_VE_DOGRULAMA_PLANI.md` dosyalaridir.
 
-## Eklenen tablolar
+## D1 kimlik ve denetim
 
-- `kullanici`, `aktor`, `denetim_olayi`
-- `kaynak_isleme`
-- `kisi`, `personel`, `istihdam`
-- `kurum`, `kurum_birimi`
-- `finansal_urun`, `finansal_urun_sahibi`, `finansal_urun_referansi`
+- `kisi`, `kullanici`, `kullanici_kimlik_saglayici`
+- `rol`, `yetki`, temporal `rol_yetki`, temporal `kullanici_rol`
+- append-only `denetim_olayi`
+- dogrudan `kullanici` audit baglari; ayri araci kimlik tablosu yok
+- yeni kayit icin UUIDv4, legacy aktarim icin deterministik UUIDv5
+- iki asamali, uc credentialless teknik kullanicili bootstrap
 
-Kolonlar `POSTGRESQL_SEMA_ANAYASASI.md` kanonik sirasi ile yazildi. Yeni varlik
-kimlikleri PostgreSQL'de `BIGINT IDENTITY`, SQLite'ta `INTEGER PRIMARY KEY` olarak
-calisir. Para birimi, durum, tarih araligi, satir surumu ve tur alanlari CHECK
-constraint'leriyle korunur. Audit actor foreign key'leri ve sorgu gerektiren foreign
-key indeksleri eklenmistir.
+## D2 kisi borcu ve degerleme
 
-## Guvenlik ve tekillik
+- `deger_birimi`
+- `kisi_borc_iliskisi`
+- append-only `kisi_borc_kullandirimi`
+- append-only `kisi_borc_odeme_olayi`
+- append-only `kisi_borc_degerleme_goruntusu`
 
-- Kullanici parolasi tutulmaz; IdP saglayici ve subject ikilisi tekildir.
-- Tam kart, IBAN veya hesap numarasi icin kolon yoktur.
-- Finansal urun referansi maskeli deger, son dort ve SHA-256 normalize hash tutar.
-- Ayni kurum/tur/hash referansi aktifken kismi unique indeksle bir kez bulunabilir.
-- `aktor -> kullanici -> kisi -> aktor` bootstrap dongusu adlandirilmis ve sonradan
-  eklenen foreign key ile hem SQLite batch migration'inda hem PostgreSQL'de korunur.
+Ana borc birimi TRY, doviz veya tanimli altin birimi olabilir. TL karsiligi, borcun
+kendisi degil; kaynak ve zaman damgasi bulunan bir degerleme goruntusudur. Farkli
+birimle odeme yapildiginda hem odenen miktar hem ana borctan dusulen miktar saklanir.
 
 ## Dogrulama
 
-- SQLite migration upgrade/downgrade/upgrade testi basarili.
-- Hedef tablo ve fiziksel kolon sirasi testleri basarili.
-- Aktif maskeli referans tekilligi ve gecersiz urun turu reddi test edildi.
-- Gecici PostgreSQL 17 uzerinde tum test paketi `93 passed` sonucu verdi.
-- Yerel SQLite icin migration oncesi sifreli yedek alindi, migration uygulandi ve
-  `PRAGMA integrity_check` sonucu `ok` bulundu.
-- Cloudflare Tunnel calismaya devam eder; mevcut panel halen yerel SQLite profilini
-  kullanir.
+- Yerel SQLite upgrade-downgrade-upgrade basarili.
+- Gecici PostgreSQL 17 bos sema ve tam migration zinciri basarili.
+- Teknik kullanici, IdP, UUID degismezligi ve append-only kurallari testlidir.
+- Eksik degerleme paketi ve ayni kisinin iki taraf olmasi reddedilir.
+- Gercek finans verisi test fixture'ina veya Git'e eklenmemistir.
 
 ## Sonraki dilim
 
-Banka hesabi, ek hesap, kart hesabi, fiziksel/sanal kart, kredi sozlesmesi, ekstre ve
-tarihli durum goruntuleri eklenecek. Ardindan bordro normalize tablolari ve tekrar
-calistirilabilir backfill uygulanir. Finansal mutabakat testleri sifir fark vermeden
-uygulama PostgreSQL profiliyle tünel arkasinda denenmez ve cloud cutover yapilmaz.
+Finansal urun, hesap, kart, kredi, ekstre, canonical hareket ayaklari, bordro ve kaynak
+kaniti tablolarinin tablo sozlukleri tamamlanacak; her dilim ayni SQLite/PostgreSQL
+kontrat testinden gececektir. Sifir finans farki ve restore tatbikati olmadan cloud
+cutover yapilmaz.

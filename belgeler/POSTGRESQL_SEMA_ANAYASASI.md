@@ -1,271 +1,222 @@
 # PostgreSQL Sema Anayasasi
 
-> **PG2 kimlik karari:** Bu belgedeki `aktor`, `public_id` ve genel audit blogu
-> tanimlari, kimlik dilimi icin
-> `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` ile gecersiz kilinmistir.
-> Yeni standartta ilk kolon sayisal `id`, dis/tasinabilir kimlik `uuid` ve audit
-> baglari dogrudan `kullanici.id` olur. Anayasanin ilgili bolumleri duzeltme
-> migration'iyla birlikte kalici olarak yeniden yazilacaktir. Tum domainlerin tablo
-> ayrimi ve uygulama sirasi `POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasindadir.
+## 1. Otorite ve kapsam
 
-## 1. Amac ve kapsam
+Bu belge Akilli Kasa'nin SQLite ve PostgreSQL kalici semasi icin baglayici fiziksel
+standarttir. Domain ayrimi `POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md`, kimlik ve
+yetkilendirme ayrintisi `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md`, finans
+ayrintisi `POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasindadir.
 
-Bu belge Akilli Kasa'nin local SQLite ve cloud PostgreSQL profillerinde kullanilan
-kalici veri semasinin baglayici standardidir. Tablo, kolon, anahtar, constraint,
-indeks, audit ve migration kararlarinda bu belge uygulanir. Domain gercegi
-`belgeler/FINAL_ARCHITECTURE.md` dosyasinda; saglayici karari ADR-0016'da; hedef tablo
-haritasi `POSTGRESQL_HEDEF_VERI_MODELI.md` dosyasinda tanimlidir.
-
-Bu belge fiziksel semayi duzenler; uygulama katmani sinirlarini kaldirmaz. Domain
-mantigi route, arayuz veya ORM event'i icine gomulmez.
+Eski `aktor`, `public_id`, kimliksiz bag tablosu ve alt tablo foreign key'ini primary
+key yapma kararlari gecersizdir.
 
 ## 2. Temel ilkeler
 
 1. Her finansal sonuc kaynak belgeden canonical kayda kadar izlenebilir olur.
-2. Ham kaynak veri append-only'dir; duzeltme yeni yorum veya yeni canonical bagdir.
+2. Ham kaynak, denetim ve snapshot tablolari append-only'dir.
 3. Para `Decimal` / `NUMERIC` ile tutulur; `float` kullanilmaz.
-4. SQLAlchemy modelleri ve Alembic migration'lari sema otoritesidir.
-5. Uygulama hem SQLite hem PostgreSQL sozlesme testlerinden gecer.
-6. Provider ozellikleri domain modeline sizmaz.
-7. Her kolonun anlami, null politikasi, birimi ve kaynagi acikca belgelenir.
-8. Kanitsiz finansal veri uretilmez; bilinmeyen deger `0`, bos metin veya tahminle
-   doldurulmaz.
-9. Soft delete tum tablolara mekanik olarak eklenmez.
-10. Fiziksel kolon sirasi migration yazilirken kabul kriteridir.
+4. Kanitsiz bilgi `0`, bos metin veya tahminle tamamlanmaz.
+5. Domain mantigi route, frontend, trigger veya ORM nesnesi icine gizlenmez.
+6. Her tablo icin yasam dongusu, silme, duzeltme ve audit politikasi ayrica yazilir.
+7. SQLite ve PostgreSQL ayni domain invariant kontrat testlerinden gecer.
+8. Fiziksel kolon sirasi yeni tablo olusturulurken kalite kriteridir; dolu tablo
+   yalniz estetik icin yeniden kurulmaz.
 
-## 3. Adlandirma standardi
+## 3. Adlandirma
 
-- Tablo ve kolonlar Turkce ASCII `snake_case` kullanir.
-- Tekil tablo adi kullanilir: `personel`, `bordro`, `bordro_kalemi`.
-- Primary key `id`, foreign key `<hedef_tablo>_id` bicimindedir.
-- Boolean alanlari olumlu anlam tasir: `aktif`, `birincil`, `raporlama_disi`.
-- Zaman noktasi `_zamani`, takvim tarihi `_tarihi`, donem `_baslangic_tarihi` ve
-  `_bitis_tarihi` ile adlandirilir.
-- Parasal alan adi anlami tasir: `brut_tutar`, `net_tutar`, `vergi_tutari`.
-- Olcusuz `tutar1`, `deger`, `bilgi`, `veri2` gibi adlar kullanilmaz.
-- Constraint adlari `pk_`, `fk_`, `uq_`, `ck_`; indeksler `ix_` on eki kullanir.
-- PostgreSQL semalari (`core`, `payroll` gibi) ilk geciste kullanilmaz. SQLite
-  uyumlulugu korunur; domain sinirlari Python paketleri ve tablo sahipligiyle kurulur.
+- Tablo ve kolonlar Turkce ASCII `snake_case`, tablo adlari tekildir.
+- Primary key `id`, tasinabilir kimlik `uuid` olur.
+- Foreign key `<hedef_tablo>_id` bicimindedir.
+- Zaman noktasi `_zamani`, takvim tarihi `_tarihi`, parasal alan `_tutari` ile biter.
+- Constraint: `pk_`, `fk_`, `uq_`, `ck_`; indeks: `ix_` on eki kullanir.
+- Olcusuz `deger`, `tutar1`, `bilgi2` gibi adlar kullanilmaz.
 
 ## 4. Kanonik kolon sirasi
 
-Bir varlik tablosunda kolonlar asagidaki sirayla yazilir:
+```text
+id
+sahiplik ve ust varlik foreign key'leri
+diger domain foreign key'leri
+dogal anahtarlar ve dis kaynak referanslari
+tur, durum ve yasam dongusu alanlari
+tarih, tutar ve diger domain alanlari
+ad, aciklama ve serbest metin alanlari
+uuid
+tabloya ozel audit alanlari
+```
 
-1. `id`
-2. sahiplik ve ust varlik foreign key'leri
-3. diger domain foreign key'leri
-4. dogal anahtarlar ve dis sistem referanslari
-5. tur, durum ve yasam dongusu alanlari
-6. is tarihleri ve donemler
-7. parasal ve sayisal alanlar
-8. ad, aciklama ve degisken icerik
-9. audit ve eszamanlilik alanlari
-
-Standart audit blogu:
+Degisebilen varliklarda audit blogu:
 
 ```text
 olusturulma_zamani
-olusturan_aktor_id
+olusturan_kullanici_id
 guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
+guncelleyen_kullanici_id
+versiyon_no
 ```
 
-Yalniz kontrollu silinebilen referans/configuration tablolarina su alanlar eklenebilir:
+Append-only tablolarda yalniz olusturma audit'i bulunur. Silme alanlari standart
+blogun parcasi degildir.
 
-```text
-silinme_zamani
-silen_aktor_id
-```
+## 5. Kimlik standardi
 
-Saf bag tablolari bu siralama icin belgeli istisnadir. Ornegin `islem_kaynagi`nda iki
-foreign key birlikte primary key olarak kalabilir; anlamsiz bir surrogate `id`
-eklenmez.
+### 5.1 `id`
 
-Bire bir uzanti tablolarinda ust varlik foreign key'i ayni zamanda primary key olabilir.
-Ornegin `banka_hesabi.finansal_urun_id`; ayrica ikinci bir `id` uretilmez.
+- Her tablo, saf bag tablosu dahil, ilk kolon olarak sayisal `id` tasir.
+- PostgreSQL: `BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY`.
+- SQLite: SQLAlchemy `BigInteger().with_variant(Integer, "sqlite")` uyumlu PK.
+- Veritabani ici FK ve joinlerde `id` kullanilir.
+- Sayisal `id` dis API'de kalici kimlik olarak verilmez.
 
-## 5. Anahtar standardi
+### 5.2 `uuid`
 
-### 5.1 Dahili anahtar
+- Her tabloda `UUID NOT NULL UNIQUE` bulunur.
+- Yeni kayitlarda uygulama UUIDv4 uretir.
+- Legacy backfill sabit namespace + kaynak tablo + legacy kimlik + kaynak manifesti
+  ile deterministik UUIDv5 uretir.
+- Import mevcut UUID'yi korur; tekrar ETL ayni UUID'yi uretir.
+- UUID normal uygulama rolu tarafindan guncellenemez; DB yetkisi veya deny trigger
+  ile degismezlik korunur.
+- UUID yetkilendirme anahtari degildir.
 
-- Yeni varlik tablolarinda `BIGINT GENERATED ALWAYS AS IDENTITY` kullanilir.
-- Identity kolonu ayrica `PRIMARY KEY` olur; identity tek basina benzersizlik garantisi
-  sayilmaz.
-- SQLite profilinde ayni alan SQLAlchemy `BigInteger().with_variant(Integer, "sqlite")`
-  ile tekil integer primary key davranisini korur.
-- Mevcut integer kimlikler PostgreSQL aktariminda korunur; aktarim sonrasinda sequence
-  en buyuk `id` degerinin ilerisine alinir.
+## 6. Foreign key ve sahiplik
 
-### 5.2 Dis kimlik
+- Varsayilan silme davranisi `RESTRICT` / `NO ACTION`dir.
+- `CASCADE` yalniz gercek sahiplikte ve kanit zincirini bozmuyorsa kullanilir.
+- Her alt tip tablosu kendi `id` ve `uuid` alanina sahiptir; ust tipe
+  `finansal_urun_id UNIQUE FK` ile baglanir.
+- Urun turu ile tek uygun alt tip eslesmesi kontrollu factory service ve iki DB'de
+  calisan reconciliation testiyle korunur.
+- Kartta `kart_turu` ile `kart_hesabi_id` / `bagli_banka_hesabi_id` XOR kurali CHECK
+  ve servis invariant'i ile korunur.
+- Sorgulanan her FK icin ihtiyaca dayali indeks tanimlanir; PostgreSQL FK'yi otomatik
+  indekslemez.
 
-- API'de tahmin edilemez kimlik gercekten gerekiyorsa ayri `public_id UUID` eklenir.
-- Dahili join anahtari sirf cloud'a geciliyor diye UUID'ye cevrilmez.
-- Hash, banka referansi veya dosya adi primary key yapilmaz.
+## 7. Veri tipleri
 
-### 5.3 Dogal anahtar
+| Anlam | PostgreSQL | Kural |
+| --- | --- | --- |
+| Kimlik | `BIGINT IDENTITY` | PK |
+| Dis kimlik | `UUID` | NOT NULL, UNIQUE, immutable |
+| Para | `NUMERIC(18,2)` | Decimal, float yok |
+| Altin/doviz miktari | `NUMERIC(24,8)` | Birim hassasiyeti belgeli |
+| Kur/fiyat | `NUMERIC(24,10)` | Kaynak ve zaman zorunlu |
+| Oran | `NUMERIC(12,8)` | Yuzde/katsayi sozlukte belirtilir |
+| Tarih | `DATE` | Saat eklenmez |
+| Zaman | `TIMESTAMPTZ` | UTC saklanir |
+| Para birimi | `VARCHAR(3)` | ISO 4217 uppercase |
+| Esnek ham veri | `JSONB` / SQLite JSON | Yalniz kaynak/audit allowlist |
+| Hash | `VARCHAR(64)` | Lowercase SHA-256 |
 
-- Dogal anahtar ayrica `UNIQUE` constraint ile korunur.
-- Kapsam aciktir: bordro icin `(istihdam_id, donem_baslangic_tarihi,
-  donem_bitis_tarihi, revizyon_no)` gibi.
-- Nullable kolonlara dayali benzersizlikte PostgreSQL/SQLite farki test edilir;
-  gerekiyorsa partial unique index kullanilir.
+PostgreSQL `money`, `real`, `double precision`, saat dilimsiz audit zamani ve core
+alanlarda serbest JSON kullanilmaz.
 
-## 6. Foreign key ve silme politikasi
+## 8. Null ve default
 
-- Foreign key varsayilan olarak `RESTRICT` / `NO ACTION` davranir.
-- Yalniz gercek sahiplikte `ON DELETE CASCADE` kullanilir: bordro -> bordro kalemi,
-  kaynak dosya -> kaynak kayit gibi.
-- Finansal kurum, personel, hesap, kategori veya aktor silinince finansal kanit
-  zincirinin yok olmasina izin verilmez.
-- Opsiyonel baglar nullable olur; "bilinmeyen" sahte satirla doldurulmaz.
-- Her foreign key icin sorgu yuku varsa ayri indeks tanimlanir. PostgreSQL foreign key
-  kolonlarini otomatik indekslemez.
+- Domain zorunlulugu olan alan `NOT NULL` olur.
+- Kaynakta olmayan veri nullable kalir; `BILINMIYOR`, bos string veya sifir uydurulmaz.
+- Bos metin kabul edilmeyen alan `CHECK (btrim(alan) <> '')` ile korunur.
+- Audit zamani DB `CURRENT_TIMESTAMP` default'u alabilir.
+- Guncelleme zamani repository/application katmaninda acikca yazilir.
+- Bootstrap disinda `olusturan_kullanici_id` null olamaz.
 
-## 7. Veri tipi standardi
+## 9. Kullanici audit ve teknik hesap
 
-| Anlam | PostgreSQL | SQLAlchemy | Kural |
-| --- | --- | --- | --- |
-| Dahili kimlik | `BIGINT IDENTITY` | `BigInteger` | PK |
-| Para | `NUMERIC(18,2)` | `Numeric(18, 2)` | `Decimal`, float yok |
-| Oran | `NUMERIC(9,6)` | `Numeric(9, 6)` | yuzde mi katsayi mi alan sozlugunde yazilir |
-| Skor | `NUMERIC(5,2)` | `Numeric(5, 2)` | 0-100 CHECK |
-| Para birimi | `VARCHAR(3)` | `String(3)` | ISO 4217, uppercase CHECK |
-| Takvim tarihi | `DATE` | `Date` | saat eklenmez |
-| Zaman noktasi | `TIMESTAMPTZ` | `DateTime(timezone=True)` | UTC saklanir |
-| Donem | `DATE` araligi | `Date` | `YYYY-MM` metni yeni semada kullanilmaz |
-| Degisken ham veri | `JSONB` | PostgreSQL JSONB / SQLite JSON | yalniz esnek kaynak verisi |
-| Aciklama | `TEXT` | `Text` | sinir gerekmiyorsa varchar degil |
-| Durum/tur | `VARCHAR` + CHECK/ref | `String` | native PG enum ilk geciste yok |
-| Hash | `VARCHAR(64)` | `String(64)` | lowercase SHA-256 CHECK |
+- Ayri `aktor` tablosu yoktur.
+- Audit FK'leri dogrudan `kullanici.id` alanina gider.
+- Teknik islemler credentialless `SISTEM` kullanicilariyla yurutulur.
+- Teknik kullanicinin `kisi_id` ve IdP bagi olamaz; interaktif rol alamaz.
+- Worker olayinda `yuruten_kullanici_id` teknik hesabi,
+  `tetikleyen_kullanici_id` varsa insan kullaniciyi gosterir.
+- Ilk bootstrap kullanicisi gecici nullable creator -> idempotent seed -> self-FK
+  backfill -> NOT NULL/batch rebuild adimlariyla kurulur.
 
-`NUMERIC(18,2)` mevcut TRY belgeleri icin kanonik karardir. Ileride iki ondaliktan
-fazla alt birimi olan para birimi desteklenecekse kolonlar topluca degil, para
-hassasiyeti ADR'siyle ele alinir.
+## 10. Yasam dongusu
 
-PostgreSQL `money`, `real`, `double precision`, limitsiz `numeric`, saat dilimsiz audit
-timestamp'i ve core alanlarda serbest JSON kullanilmaz.
+- `aktif_mi`, `silindi_mi` ve `durum` es anlamli degildir.
+- `aktif_mi` yalniz acilip kapatilabilen basit configuration kaydinda kullanilir.
+- `silindi_mi` varsayilan kolon degildir; geri alinabilir UI silmesi kanitlanmadan
+  eklenmez.
+- Kullanici, kart, kredi ve finansal urun durum + tarih alanlariyla yasatilir.
+- Rol, sahiplik, istihdam ve ucret gibi tarihli baglar gecerlilik araligiyla tutulur.
+- Kaynak, snapshot, denetim, ekstre ve finansal kanit hard/soft delete edilmez.
+- Canonical yanlis kayit durum, ters/duzeltme bagi ve denetim olayi ile korunur.
 
-## 8. Null, default ve bilinmeyen deger
+## 11. Temporal ve append-only kurallar
 
-- Bir alan domain geregi zorunluysa `NOT NULL` olur.
-- Kaynak belgede bulunmayan bilgi nullable kalir; `BILINMIYOR`, `0` veya bos string
-  uydurulmaz.
-- Bos string kabul edilmeyen alanlarda `CHECK (btrim(ad) <> '')` kullanilir.
-- Para birimi gibi gercek domain default'lari olabilir; belge kaynakli degerler default
-  ile sessizce tamamlanmaz.
-- Audit zamanlari veritabani `CURRENT_TIMESTAMP` default'u alir. Aktor kimligi uygulama
-  islem baglamindan zorunlu olarak verilir.
-- `guncellenme_zamani` veritabani trigger'iyle gizlice degil, repository/application
-  katmaninda acikca guncellenir.
+- Temporal araliklar cakismayacak bicimde korunur.
+- PostgreSQL'de uygun yerde exclusion constraint; SQLite'ta servis kontrolu ve
+  kontrat testi kullanilir.
+- Append-only tablolarda uygulama DB rolunden `UPDATE`/`DELETE` yetkisi kaldirilir;
+  gerekirse deny trigger eklenir.
+- Snapshotlarda kaynak etkin zamani, sisteme alinma zamani ve kaynak isleme bagi
+  birbirinden ayrilir.
+- Snapshot idempotency anahtari en az urun, gozlem zamani ve kaynak isleme baglamini
+  kapsar.
 
-## 9. Aktor ve audit standardi
+## 12. Finansal temel kurallar
 
-`kullanici` oturum kimligidir; `aktor` bir degisikligi yapan ozneyi temsil eder.
-Aktor turleri en az `KULLANICI`, `SISTEM`, `WORKER` ve `MIGRASYON`dur. Otomatik
-ice aktarma kayitlarina sahte kullanici kimligi yazilmaz.
+- `islem` finansal olay basligi; `islem_ayagi` varlik/borc yonu;
+  `islem_bileseni` anapara/faiz/vergi gibi ekonomik dagilimdir.
+- Kart odemesi banka hesabindan kart hesabina transferdir.
+- Kart taksiti ekstreye yansir; kart odemesi taksite kanitsiz dagitilmaz.
+- Kredi planlari revizyonludur; eski plan ve taksitler ezilmez.
+- Kredi odemesi olay ve taksit dagitimlariyla izlenir.
+- Kredi/kart/ek hesap borcu stoktur; canonical gider toplamına yazilmaz.
+- Kisi borcu asil deger biriminde izlenir; TL karsiligi tarihli degerlemedir.
 
-Audit seviyeleri:
+## 13. Constraint ve indeks matrisi
 
-1. Kaynak kaniti: `kaynak_dosya`, `kaynak_kayit`, parser ve hash bilgisi.
-2. Satir sahipligi: olusturan/guncelleyen aktor ve zamanlar.
-3. Domain karari: onay, mutabakat, kategori degisikligi gibi olaylar
-   `denetim_olayi`nda append-only kayit olur.
-4. Teknik iz: request/correlation kimligi hassas veri icermeyen loglarda tutulur.
+Her tablo sozlugu su kurallari tek tek yazar:
 
-`denetim_olayi` finansal tablonun kopyasi degildir. Yalniz anlamli domain degisiklikleri
-icin onceki/sonraki ozet JSONB'si tutar; ham belge veya tam PII loglanmaz.
+- natural unique ve idempotency anahtarlari,
+- pozitif tutar/miktar/sira kontrolleri,
+- baslangic <= bitis ve vade sirasi,
+- para/deger birimi uyumu,
+- bos metin ve hash bicimi,
+- durum gecisleri,
+- temporal cakisma,
+- sorgulanan FK ve donem indeksleri,
+- partial unique veya exclusion constraint'in SQLite karsiligi.
 
-## 10. Yasam dongusu ve silme
+Tablolar arasi toplam invariantlari normal CHECK ile kurulmaz; service transaction,
+reconciliation query ve test ile dogrulanir.
 
-- Ham kaynak, canonical islem, bordro, kredi, borc goruntusu ve audit olaylari hard
-  delete edilmez.
-- Yanlis canonical kayit `IPTAL`/`GECERSIZ` durumu ve duzeltme olayi ile korunur.
-- Kategori, kural, isyeri alias'i gibi kullanici yonetimli referanslar `aktif=false`
-  ile kapatilir.
-- PII silme ihtiyaci ileride dogarsa finansal kanit ile kimlik verisi ayrilarak anonim
-  hale getirme plani uygulanir; referans butunlugu bozulmaz.
+## 14. PII ve guvenlik
 
-## 11. Constraint standardi
+- Parola, token, OTP, CVV, tam kart numarasi ve Access cookie saklanmaz.
+- Tam IBAN/TCKN varsayilan semada yoktur; is gerekcesi, sifreleme ve erisim karari
+  olmadan eklenmez.
+- E-posta, telefon, dogum tarihi, bordro ve ham belge alanlari PII envanterinde amac,
+  rol, maskeleme, retention ve yedek etkisiyle listelenir.
+- Audit JSON yalniz olay bazli allowlist alanlarini ve boyut sinirini kabul eder.
+- Migration, uygulama ve salt-okunur DB rolleri ayridir.
+- Gercek veri Git, log, fixture veya migration SQL'ine girmez.
 
-Asgari constraint'ler:
+## 15. Migration standardi
 
-- para birimi: `^[A-Z]{3}$`
-- SHA-256: `^[0-9a-f]{64}$`
-- tutar semantigi: isleme gore pozitif magnitude; yon `tur` ve kaynak/hedef bagindan
-  gelir
-- transfer: kaynak ve hedef urun ikisi de dolu ve birbirinden farkli
-- gelir/gider: ilgili kaynak/hedef bag kurali domain constraint veya service invariant'i
-  ile korunur
-- donem baslangici <= donem bitisi
-- kredi taksit sira no > 0
-- skorlar 0 ile 100 arasinda
-- oran ve gun sayilari belgelenmis aralikta
-- `satir_surumu >= 1`
+- Uretimde `create_all()` kullanilmaz.
+- Her degisiklik Alembic revision'i; veri tasima tekrar calistirilabilir ETL'dir.
+- SQLite migration'lari batch uyumlu olur.
+- Destructive degisiklik genislet -> doldur -> dogrula -> daralt sirasi izler.
+- Bos PostgreSQL, temiz SQLite ve mevcut SQLite kopyasinda
+  upgrade-downgrade-upgrade test edilir.
+- Hata enjeksiyonu, yedek/restore, UUID set hash'i, satir sayisi, orphan ve finans
+  invariantlari kabul kapisidir.
+- Gercek veri cutover'i once salt-okunur kabul, sonra kontrollu yazma seklindedir.
+- Yazma sonrasi rollback icin delta export veya acik forward-fix karari runbook'ta
+  test edilmeden cloud cutover yapilmaz.
 
-Veritabaninin tek satirda dogrulayabildigi kurallar CHECK/FK/UNIQUE ile, tablolar arasi
-finansal kurallar application service ve invariant testleriyle korunur.
+## 16. Yeni tablo kabul listesi
 
-## 12. Indeks standardi
-
-- Indeks sorgu ve rapor ihtiyacindan dogar; her kolona otomatik indeks konmaz.
-- Composite indekste esitleme kolonlari, sonra aralik/siralama kolonu gelir.
-- Sik donem sorgulari icin `(hesap_id, islem_zamani)` ve
-  `(istihdam_id, donem_baslangic_tarihi)` gibi indeksler kullanilir.
-- Aktif en guncel goruntuler icin partial index degerlendirilir.
-- JSONB GIN indeksi ancak olculmus sorgu ihtiyaci varsa eklenir.
-- Case-insensitive arama ilk geciste normalize kolon veya fonksiyonel indeksle yapilir;
-  rastgele `ILIKE '%...%'` indeks stratejisi sayilmaz.
-- Her indeks migration aciklamasinda destekledigi sorguyu belirtir.
-
-## 13. Guvenlik ve PII
-
-- TCKN, tam IBAN, kart numarasi, adres ve bordro kimlik bilgileri varsayilan olarak
-  saklanmaz; is gereksinimi varsa alan bazli PII envanterine eklenir.
-- Kartta yalniz maskeli gorunum ve son dort hane saklanir.
-- Kullanici parolasi uygulama veritabaninda tutulmaz; kimlik Cloudflare Access veya
-  ileride secilecek IdP tarafindan dogrulanir.
-- Baglanti TLS zorunludur. Uygulama, migration ve salt-okunur roller ayridir.
-- Gercek finans verisi fixture, log, Git, migration SQL'i veya hata metnine yazilmaz.
-- Backup sifreli, restore denemesi yapilmis ve saklama suresi belirlenmis olur.
-
-## 14. Migration standardi
-
-- Uretimde `Base.metadata.create_all()` kullanilmaz.
-- Her sema degisikligi ileri ve geri donus etkisi yazili Alembic revision'idir.
-- SQLite migration'lari batch uyumlu kalir.
-- PostgreSQL'e ilk geciste fiziksel kolon sirasi icin temiz kanonik baseline uretilir;
-  eski `ADD COLUMN` sirasi cloud semasinin otoritesi yapilmaz.
-- Destructive degisiklikler genislet -> doldur -> dogrula -> daralt sirasi izler.
-- Migration ile veri donusumu ayrilir; buyuk/finansal ETL tekrar calistirilabilir script
-  olur.
-- Her migration bos PostgreSQL, mevcut SQLite kopyasi ve test fixture'i uzerinde denenir.
-- Lock suresi ve rollback plani migration review'un parcasidir.
-
-## 15. Tablo siniflari ve zorunlu alanlar
-
-| Sinif | Ornek | Audit | Silme |
-| --- | --- | --- | --- |
-| Kimlik/config | `kullanici`, `kategori`, `kural` | tam audit | pasiflestirme |
-| Kaynak/ham | `kaynak_dosya`, `kaynak_kayit` | olusturma + isleme denemeleri | append-only |
-| Canonical finans | `islem`, `kredi`, `bordro` | tam audit + domain olayi | iptal/duzeltme |
-| Bag | `islem_kaynagi` | olusturma | sahiplikle cascade |
-| Snapshot | `borc_goruntusu`, `hesap_bakiye_goruntusu` | kaynak + durum zamani | append-only |
-| Teknik kuyruk | `belge_isi` | deneme ve correlation | retention politikasi |
-
-## 16. Kabul kontrol listesi
-
-Yeni veya degisen her tablo icin:
-
-- [ ] Domain sahibi ve amaci yazili.
-- [ ] Kolonlar kanonik sirada.
-- [ ] PK ve gerekli FK'ler tanimli.
-- [ ] Null/default kararlari gerekceli.
-- [ ] Para ve zaman tipi standarda uygun.
-- [ ] UNIQUE/CHECK/FK constraint'leri tanimli.
-- [ ] Sorguya dayali indeksler belirli.
-- [ ] Audit aktoru ve zamanlari mevcut veya belgeli istisna.
-- [ ] Silme/yasam dongusu politikasi belirli.
-- [ ] PII sinifi ve loglama siniri belirli.
-- [ ] SQLite ve PostgreSQL testleri mevcut.
-- [ ] Migration, veri doldurma, dogrulama ve geri donus yolu yazili.
+- [ ] `id` ilk kolon, `uuid` audit oncesinde.
+- [ ] Domain sahibi ve tablo amaci yazili.
+- [ ] FK, unique, CHECK ve indeks matrisi tamam.
+- [ ] Null/default kararlari kaynak gercegine uygun.
+- [ ] Yasam dongusu ve allowed transitions yazili.
+- [ ] Duzeltme, iptal, anonimlestirme ve DELETE politikasi yazili.
+- [ ] Audit blogu gerekli kadar, mekanik degil.
+- [ ] UUID uretim/backfill/immutable testi var.
+- [ ] PostgreSQL ve SQLite kontrat testi var.
+- [ ] Migration, backfill, dogrulama ve geri donus yolu var.
+- [ ] Gercek finans ve PII verisi Git disinda.

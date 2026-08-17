@@ -1,572 +1,216 @@
 # PostgreSQL Hedef Veri Modeli
 
-> **PG2 kimlik karari:** Bu belgedeki `aktor`, `public_id` ve aktor tabanli audit
-> alanlari uygulanmayacaktir. Kimlik, yetki ve denetim diliminin guncel otoritesi
-> `POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` dosyasidir. Diger domain
-> tablolarinin ust haritasi `POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasindadir;
-> kolonlari kendi yasam dongusu incelemesinden sonra bu standarda tasinacaktir.
+## 1. Hedef
 
-## 1. Modelleme hedefi
+Akilli Kasa mevcut SQLite tablolarini bire bir PostgreSQL'e kopyalamaz. Kaynak kanit,
+canonical hareket, plan, odeme, varlik/borc ve snapshot kavramlarini ayirarak hem
+SQLite hem PostgreSQL'de calisan normalize bir hedef model kurar.
 
-Bu belge mevcut SQLite semasini bire bir PostgreSQL'e kopyalamaz. Mevcut kanit ve
-canonical islem davranisini koruyup kimlik, personel/bordro, finansal urun, snapshot ve
-audit alanlarini profesyonel sinirlara ayirir. Model ilk harici kullaniciya kadar
-tek kullanicili kalabilir; ancak satir sahipligi ve otomatik worker islemleri kaynaksiz
-birakilmaz.
-
-Banka, hesap, kart, ekstre, hareket, karsi taraf, kredi, taksit, bakiye ve borc
-alanlarinin kolon seviyesindeki baglayici ayrintisi
-`belgeler/POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasindadir.
+Fiziksel standart `POSTGRESQL_SEMA_ANAYASASI.md`, tum tablo haritasi
+`POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasindadir.
 
 ## 2. Domain haritasi
 
 ```text
-Kimlik ve audit
-  kullanici -> aktor -> denetim_olayi
-
-Kisi ve istihdam
-  kisi -> personel -> istihdam -> bordro -> bordro_kalemi
-                              \-> ucret_sozlesmesi
-                              \-> yan_hak_tanimi -> bordro_yan_hak
-
-Kurum ve finansal urun
-  kurum -> kurum_birimi -> finansal_urun -> banka_hesabi -> kart
-                                          -> kart_hesabi -> kart
-                                          -> ek_hesap
-                                          -> kredi -> kredi_taksiti
-  finansal_urun -> finansal_urun_sahibi / finansal_urun_referansi
-
-Kaynak ve canonical finans
-  kaynak_dosya -> kaynak_isleme -> kaynak_kayit
-  kaynak_kayit <-> islem_kaynagi <-> islem
-  islem -> kategori / isyeri / finansal_urun / karsi_taraf
-  kaynak_kayit -> hesap_ekstresi_satiri / kart_ekstresi_satiri
-
-Snapshot ve plan
-  borc_goruntusu -> borc_goruntusu_kalemi -> finansal_urun
-  plan_kalemi -> kategori / finansal_urun
-
-Yan hak cuzdanlari
-  yan_hak_cuzdani -> yan_hak_hareketi
-  yan_hak_hareketi -> islem (opsiyonel mutabakat)
+kimlik:     kisi -> kullanici -> IdP / rol / yetki / denetim
+personel:   kisi -> personel -> istihdam -> bordro / ucret / yan hak
+kurum:      kurum -> kurum_birimi
+urun:       finansal_urun -> banka_hesabi / ek_hesap / kart_hesabi / kredi
+kart:       kart_hesabi -> kart / ekstre / taksit yansimasi / odeme / snapshot
+kredi:      kredi -> versiyonlu plan -> taksit -> odeme olayi/dagitimi / snapshot
+kisi borcu: kisi_borc_iliskisi -> kullandirim / odeme / degerleme
+kaynak:     kaynak_dosya -> kaynak_isleme -> kaynak_kayit
+hareket:    kaynak_kayit -> islem_kaynagi -> islem -> ayak / bilesen
+rapor:      urun snapshot'lari -> borc_goruntusu ve kalemleri
 ```
 
-## 3. Kimlik ve audit
+## 3. Kimlik ve yetkilendirme
 
-### 3.1 `kullanici`
+- `kisi`: gercek kisi; uygulama hesabi olmak zorunda degildir.
+- `kullanici`: insan veya credentialless teknik hesap.
+- `kullanici_kimlik_saglayici`: `(issuer, subject)` ile Access/IdP bagi.
+- `rol`, `yetki`, `rol_yetki`, `kullanici_rol`: tarihli RBAC.
+- `denetim_olayi`: yuruten ve varsa tetikleyen kullanicili append-only olay.
 
-Oturum acabilen uygulama kimligi. Parola tutmaz; Cloudflare Access/IdP subject bilgisini
-esler.
+Ayri `aktor` yoktur. Teknik hesap IdP bagi veya interaktif rol alamaz. Ilk kullanici
+bootstrap'i iki asamali creator backfill ile kurulur.
 
-Kanonik kolonlar:
+## 4. Kisi, personel ve bordro
 
 ```text
-id
-kisi_id
-public_id
-kimlik_saglayici
-kimlik_saglayici_subject
-email
-gorunen_ad
-durum
-son_giris_zamani
-olusturulma_zamani
-olusturan_aktor_id       -- bootstrap sirasinda nullable, sonra zorunlu
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
+kisi
+└── personel
+    └── istihdam
+        ├── ucret_sozlesmesi
+        ├── bordro
+        │   ├── bordro_kalemi
+        │   ├── bordro_yan_hak
+        │   └── bordro_odeme_eslesmesi -> islem
+        └── yan_hak_tanimi
 ```
 
-Kurallar:
+- Personel ile kullanici ayni kavram degildir.
+- Istihdam isverenle zaman sinirli iliskidir.
+- Bordro banka hareketi degildir; banka maas geliriyle mutabakat bagi kurar.
+- Bordro revizyonu eski bordroyu ezmez.
+- Yan haklar canonical gelir/gider toplamına eklenmez.
 
-- `(kimlik_saglayici, kimlik_saglayici_subject)` unique.
-- Email kimlik anahtari degildir; degisebilir.
-- Ilk asamada tek kullanici vardir, fakat tabloya `tenant_id` eklenmez.
+## 5. Kurum ve finansal urun
 
-### 3.2 `aktor`
+`kurum` banka, isveren, sigorta veya saglayicidir. `finansal_urun`, ortak kurum,
+sahiplik, para birimi ve urun turu kimligidir; urun detaylarini tek tabloda toplamaz.
 
-Audit oznesi. Kullanici, sistem, worker veya migration olabilir.
+Her detay tablosu kendi `id`/`uuid` alanina ve `finansal_urun_id UNIQUE FK` bagina
+sahiptir:
+
+- `banka_hesabi`
+- `ek_hesap`
+- `kart_hesabi`
+- `kredi`
+- ileride onaylanan diger urun tipleri
+
+`finansal_urun_sahibi` Mehmet, Betul, ortak sahip veya kart hamili iliskisini tarihli
+tutar. `finansal_urun_referansi` maskeli IBAN/hesap/kart/kredi referanslarini korur.
+
+## 6. Banka hesabi ve ek hesap
+
+- `banka_hesabi`: sozlesme ve maskeli hesap kimligi.
+- `hesap_ekstresi` / `hesap_ekstresi_satiri`: banka belgesi ve satirlari.
+- `hesap_bakiye_goruntusu`: tarihli bakiye kaniti.
+- `ek_hesap`: kredili mevduat sozlesmesi.
+- `ek_hesap_durum_goruntusu`: limit, kullanilan borc ve kalan limit.
+
+Bakiye ve limit ana urun satirinin ustune yazilmaz. Negatif bakiye ile ek hesap borcu
+ayni borcu kanitliyorsa toplamda bir kez sayilir.
+
+## 7. Kart
 
 ```text
-id
-kullanici_id
-kod
-tur
-ad
-durum
-olusturulma_zamani
-guncellenme_zamani
-satir_surumu
+kart_hesabi
+├── kart
+├── kart_ekstresi
+│   └── kart_ekstresi_satiri
+├── kart_taksit_plani
+│   └── kart_taksiti
+│       └── kart_taksit_yansimasi -> kart_ekstresi_satiri
+├── kart_hesabi_odemesi -> islem
+│   └── kart_ekstresi_odeme_dagitimi
+└── kart_durum_goruntusu
 ```
 
-`kod` unique; `tur` = `KULLANICI | SISTEM | WORKER | MIGRASYON`.
+- Kart hesabi borc/ekstre sozlesmesi, kart fiziksel/sanal aracdir.
+- Ek kartlar ayni kart hesabina ayri kart satiri olarak baglanir.
+- Kart taksiti ekstreye yansir; banka hesabi kart hesabini toplu oder.
+- Kanit yoksa kart odemesi alisveris taksitlerine dagitilmaz.
+- Taksitli alisverisin orijinal toplami taahhut, yansiyan taksit donem gideridir.
 
-### 3.3 `denetim_olayi`
-
-Anlamli domain kararlarinin append-only kaydi.
+## 8. Kredi
 
 ```text
-id
-aktor_id
-kaynak_dosya_id
-hedef_turu
-hedef_id
-olay_turu
-olay_zamani
-correlation_id
-onceki_ozet
-sonraki_ozet
-aciklama
+kredi
+├── kredi_odeme_plani
+│   └── kredi_taksiti
+│       └── kredi_taksiti_bileseni
+├── kredi_odeme_olayi -> islem
+│   └── kredi_odeme_dagitimi -> kredi_taksiti
+│       └── kredi_odeme_dagitimi_bileseni
+└── kredi_durum_goruntusu
 ```
 
-Kategori degisikligi, aday onayi/reddi, bordro revizyonu ve finansal kayit iptali gibi
-olaylar burada tutulur. PII veya ham belge icerigi ozetlere yazilmaz.
+- Odeme plani revizyonludur; yapilandirma eski plani ezmez.
+- Taksit planlanan borc, odeme olayi gercek banka hareketidir.
+- `ODENDI`, `KISMI_ODENDI`, `GECIKMIS` rapor tarihi, vade ve onayli dagitimlardan
+  turetilir.
+- Erken kapama ayri odeme turudur ve kredi kapanisini belirler.
+- Kalan borc snapshot'tir; tek seferde gider sayilmaz.
 
-## 4. Kisi, personel ve istihdam
-
-### 4.1 `kisi`
-
-Gercek kisinin finans ve istihdam domainlerinden bagimsiz temel kimligi.
+## 9. Kisiler arasi borc ve alacak
 
 ```text
-id
-public_id
-ad
-ikinci_ad
-soyad
-tercih_edilen_ad
-dogum_tarihi             -- yalniz gereksinim ve kaynak varsa
-durum
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
+deger_birimi
+kisi_borc_iliskisi
+├── kisi_borc_kullandirimi
+├── kisi_borc_odeme_olayi -> islem
+└── kisi_borc_degerleme_goruntusu
 ```
 
-TCKN varsayilan kolonu degildir. Gerekirse ayri, sifreli ve erisim denetimli PII
-tasarimi yapilir.
+Taraflar `alacakli_kisi_id` ve `borclu_kisi_id` ile aciktir. Borc TRY, doviz veya
+onayli altin biriminde dogar. Asil bakiye bu birimde kalir; islem anindaki kur/fiyat
+ve TL karsiligi kullandirim/odeme kanitidir. Bugunku TL karsiligi append-only
+degerleme snapshot'idir, gelir/gider degildir.
 
-### 4.2 `personel`
+## 10. Kaynak ve belge isleme
 
-Bir kisinin calisan/personel profilidir. Bordro kalemlerini tutmaz.
+- `kaynak_dosya`: hash, obje anahtari, tur, boyut ve kabul/karantina durumu.
+- `kaynak_isleme`: her parser/OCR denemesi, surumu ve sonucu.
+- `kaynak_kayit`: degistirilmeyen ham satir ve cikarilan aday alanlar.
+- Ekstre, plan ve snapshot kanitlari coktan-coga kaynak baglariyla desteklenebilir.
+
+Tekrar yukleme ayni hash ile yeni finansal sonuc uretmez. Yeni parser calismasi ham
+kaydi sessizce ezmez.
+
+## 11. Canonical hareket
 
 ```text
-id
-kisi_id
-personel_no
-sgk_sicil_sonu           -- tam numara yerine gerek duyulan maskeli referans
-durum
-ise_giris_tarihi
-isten_ayrilis_tarihi
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
+islem
+├── islem_ayagi
+├── islem_bileseni
+└── islem_kaynagi -> kaynak_kayit
 ```
 
-Personel kaydi kisinin ozluk baglamidir. Isveren degisimi yeni personel degil, yeni
-`istihdam` kaydi uretir; kurumun personel numarasi istihdama da tasinabilir.
-
-### 4.3 `kurum`
-
-Banka, isveren, sigorta, yan hak saglayicisi gibi kurumsal taraflarin ortak ana kaydi.
-
-```text
-id
-public_id
-ana_kurum_id
-kod
-unvan
-kisa_ad
-normalize_ad
-kurum_turu
-ulke_kodu
-vergi_no_sonu            -- ihtiyac varsa maskeli
-durum
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-`kurum_turu` birden fazla rol gerektirirse ileride `kurum_rolu` bag tablosuna ayrilir.
-Ilk asamada gereksiz genelleme yapilmaz.
-
-### 4.4 `istihdam`
-
-Personel ile isveren arasindaki zaman sinirli calisma iliskisi.
-
-```text
-id
-personel_id
-isveren_kurum_id
-personel_no
-istihdam_turu
-durum
-baslangic_tarihi
-bitis_tarihi
-unvan
-departman
-isyeri
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-Bir bordro dogrudan metinsel `isveren` yerine `istihdam_id` kullanir. Boylece isveren
-adi degisse de tarihsel bordro bagi bozulmaz.
-
-## 5. Ucret, bordro ve yan hak
-
-### 5.1 `ucret_sozlesmesi`
-
-Mevcut `ucret_bildirimi` kaydinin hedef modelidir. Maas artisi ve ucret kosullarini
-gecerlilik araligiyla tutar; prim/ozel odul burada tutulmaz.
-
-```text
-id
-istihdam_id
-kaynak_dosya_id
-onceki_ucret_sozlesmesi_id
-ucret_turu
-durum
-gecerlilik_baslangic_tarihi
-gecerlilik_bitis_tarihi
-brut_tutar
-net_tutar
-artis_orani
-para_birimi
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-`net_tutar` kaynakta yoksa nullable olur. Brut/net donusumu tahmin edilmez.
-
-### 5.2 `bordro`
-
-Aylik bordronun ust kaydi. PDF'nin butun kalemlerini JSON'a hapsetmez.
-
-```text
-id
-istihdam_id
-kaynak_dosya_id
-onceki_bordro_id
-revizyon_no
-durum
-donem_baslangic_tarihi
-donem_bitis_tarihi
-odeme_tarihi
-para_birimi
-brut_ucret
-kazanc_toplami
-yasal_kesinti_toplami
-ek_kesinti_toplami
-yan_hak_toplami
-net_odeme
-calisma_gunu
-sgk_gunu
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-Kurallar:
-
-- `(istihdam_id, donem_baslangic_tarihi, donem_bitis_tarihi, revizyon_no)` unique.
-- Bir revizyon onceki bordroya baglanir; eski kayit silinmez.
-- Bordro gelir hareketi degildir. Bankaya yatan maas `islem`dir.
-
-### 5.3 `bordro_kalemi`
-
-PDF'deki kazanc, matrah, vergi, prim, kesinti ve bilgi satirlarini kayipsiz ve sorgulanir
-hale getirir.
-
-```text
-id
-bordro_id
-kaynak_kayit_id          -- satir duzeyinde kanit varsa
-kalem_kodu
-kalem_adi
-grup
-tur
-sira_no
-miktar
-birim
-oran
-matrah
-brut_tutar
-net_tutar
-isveren_tutari
-calisan_tutari
-para_birimi
-raporlama_disi
-ham_etiket
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-```
-
-`grup`: `CALISMA | KAZANC | MATRAH | YASAL_KESINTI | EK_KESINTI | YAN_HAK | BILGI`.
-Kaynakta tek bir tutar varsa yalniz anlamli tutar kolonuna yazilir; digerleri nullable
-kalir.
-
-### 5.4 `yan_hak_tanimi`
-
-Bir istihdamdaki yol, internet, yemek, saglik vakfi, ozel sigorta gibi faydanin ana
-tanimidir.
-
-```text
-id
-istihdam_id
-saglayici_kurum_id
-kod
-ad
-tur
-durum
-gecerlilik_baslangic_tarihi
-gecerlilik_bitis_tarihi
-para_birimi
-nakdi
-vergiye_tabi
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-### 5.5 `bordro_yan_hak`
-
-Bir bordro donemindeki yan hak tahakkuku.
-
-```text
-id
-bordro_id
-yan_hak_tanimi_id
-bordro_kalemi_id
-tahakkuk_tutari
-calisan_kesinti_tutari
-isveren_katki_tutari
-para_birimi
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-```
-
-### 5.6 `bordro_odeme_eslesmesi`
-
-Bordro ile canonical banka hareketini birlestirmeden mutabakatlar.
-
-```text
-bordro_id
-islem_id
-bag_turu
-eslesen_tutar
-guven_skoru
-durum
-karar_zamani
-karar_aktor_id
-olusturulma_zamani
-olusturan_aktor_id
-```
-
-Bir banka maas hareketi tek gelir olarak kalir. Bordro, bu gelirin hesaplama ve kanit
-detayidir.
-
-## 6. Finansal kurum ve urunler
-
-Finansal ana model `kurum -> finansal_urun -> tur uzantisi` seklindedir. Sahiplik ve
-maskeli dis referanslar urun ana kaydindan ayri tutulur. Banka hesabi, ek hesap, kart
-hesabi, fiziksel/sanal kart ve kredi birbirinden farkli varliklardir. Ekstre satiri
-canonical islem; limit, bakiye ve borc ise hareket degil tarihli snapshot'tir.
-
-Bu alandaki butun tablolar, kolon siralari, kaynak parser eslemeleri, constraint'ler ve
-raporlama invariantlari `belgeler/POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasinda
-baglayici olarak tanimlanir. Bu ayrim sayesinde ana/ek/sanal kartlar, Mehmet/Betul gibi
-urun sahipleri, kart odemesi, iade, taksit, faiz, vergi, ek hesap ve bankalar arasi
-transferler urun adina veya serbest JSON'a gomulmez.
-
-## 7. Kaynak ve isleme zinciri
-
-### 7.1 `kaynak_dosya`
-
-Yerel yol ve R2 obje anahtarini tek `saklanan_yol` alanina karistirmaz.
-
-```text
-id
-yukleyen_aktor_id
-sha256
-orijinal_ad
-depolama_saglayicisi
-obje_anahtari
-kaynak_turu
-mime_turu
-durum
-boyut_bayt
-ilk_alinma_zamani
-son_islenme_zamani
-karantina_nedeni
-hata_kodu
-olusturulma_zamani
-olusturan_aktor_id
-```
-
-`obje_anahtari` bucket adi veya signed URL degildir. Local adapter'da goreli yol, R2
-adapter'inda private object key olur.
-
-### 7.2 `kaynak_isleme`
-
-Her parser/OCR denemesini dosyadan ayri tutar.
-
-```text
-id
-kaynak_dosya_id
-aktor_id
-parser_adi
-parser_surumu
-is_turu
-durum
-baslama_zamani
-bitis_zamani
-deneme_no
-uretilen_kayit_sayisi
-eksik_zorunlu_alan_sayisi
-hata_kodu
-hata_ozeti
-correlation_id
-olusturulma_zamani
-```
-
-Boylece ayni dosyanin yeni parser surumuyle yeniden islenmesi kaynak satirini ezmez.
-
-### 7.3 `kaynak_kayit`
-
-Mevcut ham metin ve ham veri korunur. `kaynak_isleme_id` eklenir; para/tarih gibi
-cikarilan aday alanlar kaynaktaki belirsizligi korur.
-
-### 7.4 `islem` ve `islem_kaynagi`
-
-Canonical model korunur. `hesap` foreign key'leri hedefte `finansal_urun` olur. Islem
-audit blogu ve durum kazanir. Transfer iki yeni islem degil, kaynak/hedef urun bagli tek
-canonical islem olmaya devam eder.
-
-## 8. Snapshot, borc ve bakiye
-
-Mevcut `borc_kalemi` banka/tur metniyle tek basina tutuldugu icin urun sahipligi zayiftir.
-Hedefte goruntu, urun kalemi ve coklu kaynak bagi kullanilir.
-
-### 8.1 `borc_goruntusu`
-
-```text
-id
-durum_zamani
-para_birimi
-toplam_borc
-durum
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-```
-
-### 8.2 `borc_goruntusu_kalemi`
-
-```text
-id
-borc_goruntusu_id
-finansal_urun_id
-kalem_turu
-tutar
-para_birimi
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-```
-
-### 8.3 `borc_goruntusu_kaynagi`
-
-```text
-borc_goruntusu_id
-kaynak_dosya_id
-bag_turu
-birincil
-olusturulma_zamani
-olusturan_aktor_id
-```
-
-Toplam borc, ayni tarihin aktif/en guncel urun kalemlerinden bir kez hesaplanir. Yillik
-gider, kredi plani veya kart harcama hacmi snapshot'a eklenmez.
-
-Hesap bakiyesi, kart durumu ve kredi durumu da tarihli snapshot'tir; mevcut urun
-satirinin ustune yazilmaz. Ayrintili kolonlar finansal domain sozlugundedir.
-
-## 9. Kategori, isyeri, kural ve mutabakat
-
-- `kategori` mevcut agac yapisini korur; audit blogu ve unique kapsam eklenir.
-- `isyeri` ve `isyeri_alias` korunur; alias degisikligi auditlenir.
-- `kural.kosullar` ve `kural.eylemler` JSONB kalabilir; schema version ve audit eklenir.
-- `kural_uygulama` zamanla genel `denetim_olayi`na baglanir, ancak aciklanabilir onceki
-  ve sonraki ozet davranisi korunur.
-- `mutabakat_adayi` karar aktoru, karar zamani ve aday algoritma surumu kazanir.
-
-## 10. Mevcut tablodan hedefe esleme
-
-| Mevcut | Hedef | Islem |
-| --- | --- | --- |
-| `hesap` banka | `finansal_urun` + `banka_hesabi` | kontrollu ayirma |
-| `hesap` kart | `finansal_urun` + `kart_hesabi` + `kart` | hesap/kart ayrimi |
-| `hesap` gecis | dahili urun veya `karsi_taraf_hesabi` | sahte hesaplari kaldir |
-| `kredi` | `finansal_urun` + `kredi` + durum goruntusu | sozlesme/durum ayrimi |
-| `bordro` | `bordro` + `bordro_kalemi` | JSON kalemleri normalize et |
-| `ucret_bildirimi` | `ucret_sozlesmesi` veya bordro ozel odul kaniti | belge turune gore ayir |
-| `yan_hak_cuzdani` | `finansal_urun` uzantisi veya mevcut adapter tablo | ikinci faz karari |
-| `borc_kalemi` | `borc_goruntusu` + kalem | urune bagla |
-| `kaynak_dosya` | genisletilmis `kaynak_dosya` | local/R2 adresini ayir |
-| `kaynak_kayit` | genisletilmis `kaynak_kayit` | isleme denemesine bagla |
-| `islem` | genisletilmis `islem` | urun FK + durum + audit |
-| `islem_kaynagi` | ayni | composite PK istisnasi |
-| `kategori`, `isyeri` | ayni | audit/constraint ekle |
-| `kredi_taksiti` | ayni | DATE ve audit standardi |
-
-## 11. Uygulama modulu sahipligi
-
-```text
-akilli_kasa/kimlik/       kullanici, aktor, erisim baglami
-akilli_kasa/personel/     kisi, personel, istihdam
-akilli_kasa/bordro/       bordro, kalem, ucret, yan hak tahakkuku
-akilli_kasa/finans/       kurum ve finansal urunler
-akilli_kasa/domain/       canonical islem, kategori, isyeri
-akilli_kasa/kaynak/       dosya, obje portu, isleme denemesi
-akilli_kasa/mutabakat/    aday ve kararlar
-akilli_kasa/denetim/      audit olaylari
-akilli_kasa/db/           SQLAlchemy/Alembic ve provider adapter'i
-```
-
-Bu paketler ayri servis veya ayri deployment degildir; moduler monolit sinirlaridir.
-
-## 12. Uygulama sirasi
-
-1. Aktor/audit ve kaynak isleme modeli.
-2. Kurum ve finansal urun ana modeli.
-3. Kisi/personel/istihdam ana modeli.
-4. Bordro ust kaydi ve normalize kalemler.
-5. Bordro-banka hareketi mutabakati.
-6. Borc snapshot modeli.
-7. PostgreSQL baseline ve ETL eslemeleri.
-
-Her adim mevcut API cevabini bir uyumluluk katmaniyla korur. Arayuz, veri modeli
-tamamlanmadan yeni tablolara dogrudan baglanmaz.
+- `islem`: olay basligi, tarih, tur ve aciklama.
+- `islem_ayagi`: urun/kisi borcu uzerindeki varlik veya borc artisi/azalisi.
+- `islem_bileseni`: anapara, faiz, vergi, komisyon gibi ekonomik etki.
+- `islem_kaynagi`: eslesen kaynak satir, tutar, guven ve karar bilgisi.
+
+Transfer tek olaydir. Kart odemesi transfer; kredi odemesinde nakit cikisi, borc
+azalisi ve finansman gideri ayri ayak/bilesenlerle raporlanir.
+
+## 12. Kategori, isyeri ve karsi taraf
+
+- `kategori`: gelir/gider agaci.
+- `kategori_esleme_kurali`: deterministik siniflandirma.
+- `isyeri`, `isyeri_alias`, `isyeri_lokasyonu`: normalize isyeri ve kanitli konum.
+- `karsi_taraf`, `karsi_taraf_hesabi`: kullanicinin kendi urunu olmayan alici/gonderici.
+
+Yalniz configuration tablolari gerekceli `aktif_mi` kullanabilir.
+
+## 13. Snapshot ve toplam borc
+
+Hesap, ek hesap, kart, kredi, kisi borcu ve toplam borc goruntuleri append-only'dir.
+Rapor kesim zamani `T` icin her urunun `durum_zamani <= T` olan en guncel onayli,
+kaynakli snapshot'i secilir. Veri yasi ekranda gosterilir.
+
+- Kart borcu kart hesabi seviyesinde bir kez sayilir.
+- Guncel borc ile ekstre borcu birlikte toplanmaz.
+- Kredi politikasi kalan toplam borc/anapara/kapama tutarindan birini secerek sunar.
+- Kisi borcu asil birimde, TL degerleme mevcutsa ayrica gosterilir.
+- Farkli para birimleri kanitli kur olmadan tek toplama cevrilmez.
+
+## 14. Mevcut modelden gecis
+
+| Mevcut | Hedef |
+| --- | --- |
+| `hesap` banka | `finansal_urun` + `banka_hesabi` |
+| `hesap` kart | `finansal_urun` + `kart_hesabi` + `kart` |
+| `hesap` gecis | dahili urun veya `karsi_taraf_hesabi` |
+| `kredi` | `finansal_urun` + kredi/plan/taksit/snapshot |
+| `kredi_taksiti` | versiyonlu plan taksiti + odeme dagitimlari |
+| `bordro` | `bordro` + normalize `bordro_kalemi` |
+| `borc_kalemi` | `borc_goruntusu` + urun kalemleri |
+| `islem` | `islem` + ayak + bilesen + kaynak bagi |
+
+Gecis idempotent UUIDv5 eslemesi, satir/UUID set hash'i, kaynak zinciri ve sifir
+finans farki ile dogrulanir.
+
+## 15. Uygulama sirasi
+
+1. Otorite belgeleri, constraint/index ve yasam dongusu sozlukleri.
+2. Kimlik, teknik kullanici bootstrap, temporal RBAC ve denetim.
+3. Kisi, personel, istihdam ve bordro.
+4. Kurum, sahiplik ve finansal urun.
+5. Banka hesabi, ek hesap, kart ve ekstreler.
+6. Kredi planlari, odeme olaylari ve snapshot'lar.
+7. Kisiler arasi borc, degerleme ve odemeler.
+8. Kaynak zinciri, islem ayaklari ve bilesenleri.
+9. Raporlama, ETL, restore ve kontrollu cutover.

@@ -27,7 +27,10 @@ Kurallar:
 
 - `id` PostgreSQL'de `BIGINT GENERATED ... AS IDENTITY PRIMARY KEY`, SQLite'ta
   uyumlu integer primary key olur.
-- `uuid` `UUID NOT NULL UNIQUE` olur ve kayit olusturulduktan sonra degistirilemez.
+- Yeni kayit `uuid` degeri uygulama tarafinda UUIDv4 olarak uretilir. Legacy backfill
+  sabit namespace ile deterministik UUIDv5 kullanir.
+- `uuid` `UUID NOT NULL UNIQUE` olur ve kayit olusturulduktan sonra DB yetkisi/trigger
+  ile degistirilemez.
 - Foreign key'ler ayni veritabani icinde `id` kolonuna baglanir.
 - Entegrasyon sozlesmeleri ve disa aktarma paketleri `uuid` kullanir; sayisal `id`
   sistem disina kalici kimlik olarak verilmez.
@@ -63,8 +66,8 @@ Ayri bir `aktor` tablosu kullanilmayacaktir.
 
 - Kullanici tarafindan yapilan degisiklikler dogrudan `kullanici.id` ile izlenir.
 - Sistem, worker, migration ve belge isleyici islemleri icin `kullanici` tablosunda
-  parola veya insan profili olmayan, turu `SISTEM` olan kontrollu teknik kullanici
-  kayitlari bulunur.
+  parola veya insan profili olmayan, turu `SISTEM` olan ayri teknik kullanici
+  kayitlari bulunur: `SYSTEM_BOOTSTRAP`, `WORKER_DOCUMENT`, `MIGRATION`.
 - Teknik calisma ayrintisi `denetim_olayi.islem_kaynagi` ve gerekirse
   `kaynak_isleme.calistirici_turu` alaninda tutulur.
 - Bir kullanicinin insan mi teknik hesap mi oldugu `kullanici_turu` ile aciklanir;
@@ -72,10 +75,16 @@ Ayri bir `aktor` tablosu kullanilmayacaktir.
 
 Ilk bootstrap kullanicisi migration icinde sabit bir UUID ile uretilir. Kendi
 `olusturan_kullanici_id` degerine baglanabilmesi icin seed islemi ve foreign key
-siralamasi hem PostgreSQL hem SQLite uzerinde ayri test edilir. Bu alan yalniz
-bootstrap zorunlulugu nedeniyle gecici olarak bos birakilacaksa migration ayni
-transaction icinde geri doldurur; uygulama calisirken kaynaksiz kullanici kabul
-edilmez.
+siralamasi su iki asamali fiziksel migration ile uygulanir:
+
+1. `olusturan_kullanici_id` gecici nullable kurulur.
+2. Sabit UUID'li `SYSTEM_BOOTSTRAP` kaydi idempotent eklenir.
+3. Bootstrap kaydinin olusturucusu kendi `id` degerine baglanir.
+4. Null olusturucu sayisinin sifir oldugu dogrulanir.
+5. PostgreSQL'de kolon `NOT NULL` yapilir; SQLite'ta batch rebuild uygulanir.
+
+Upgrade/downgrade/upgrade ve transaction hata enjeksiyonu iki veritabaninda test
+edilir. Uygulama calisirken kaynaksiz kullanici kabul edilmez.
 
 ## 4. Yasam dongusu alanlarini secme kurali
 
@@ -199,8 +208,9 @@ kullanici birden fazla kimlik saglayicisiyla baglanabilir.
 ```text
 id                           BIGINT PK
 kullanici_id                 BIGINT NOT NULL FK -> kullanici.id
-saglayici_kodu               VARCHAR(50) NOT NULL
+issuer                       VARCHAR(500) NOT NULL
 subject                      VARCHAR(255) NOT NULL
+audience                     VARCHAR(255) NOT NULL
 e_posta                      VARCHAR(320) NULL
 baglanma_zamani              TIMESTAMPTZ NOT NULL
 baglantiyi_kesme_zamani      TIMESTAMPTZ NULL
@@ -215,9 +225,11 @@ versiyon_no                  INTEGER NOT NULL DEFAULT 1
 
 Kurallar:
 
-- `(saglayici_kodu, subject)` benzersizdir.
+- `(issuer, subject)` benzersizdir; `audience` uygulama allowlist'iyle dogrulanir.
 - `baglantiyi_kesme_zamani` doluysa bag etkin degildir; ayrica `aktif_mi` tutulmaz.
 - Token, parola, OTP ve Access cookie degeri saklanmaz.
+- Teknik kullaniciya kimlik saglayici bagi kurulamaz ve interaktif login verilemez.
+- JWT imzasi ile `iss`, `aud`, `exp` ve `nbf` dogrulanmadan bu tabloya guvenilmez.
 
 ### 6.4 `rol`
 
@@ -266,21 +278,24 @@ pasiflestirme veya serbest yetki olusturma ilk fazda yoktur. Bu nedenle `aktif_m
 id                           BIGINT PK
 rol_id                       BIGINT NOT NULL FK -> rol.id
 yetki_id                     BIGINT NOT NULL FK -> yetki.id
+gecerlilik_baslangic_zamani  TIMESTAMPTZ NOT NULL
+gecerlilik_bitis_zamani      TIMESTAMPTZ NULL
 uuid                         UUID NOT NULL UNIQUE
 olusturulma_zamani           TIMESTAMPTZ NOT NULL
 olusturan_kullanici_id       BIGINT NOT NULL FK -> kullanici.id
 ```
 
-Saf bag tablosudur; kullanicinin istedigi ortak tablo standardi geregi kendi `id` ve
-`uuid` kimlikleri vardir. `(rol_id, yetki_id)` ayrica benzersizdir. Guncelleme, silme
-ve surum alanlari yoktur. Yetki kaldirma fiziksel bag silme ve append-only
-`denetim_olayi` ile kaydedilir.
+Tarihli bag tablosudur; kendi `id` ve `uuid` kimlikleri vardir. Ayni rol/yetki icin
+gecerlilik araliklari cakismayacak bicimde korunur. Yetki kaldirma fiziksel silme
+degil `gecerlilik_bitis_zamani` ile yapilir ve ayni transaction'da denetim olayi
+uretilir.
 
 ### 6.7 `kullanici_rol`
 
 ```text
 id                           BIGINT PK
-kullanici_id                 BIGINT NOT NULL FK -> kullanici.id
+yuruten_kullanici_id         BIGINT NOT NULL FK -> kullanici.id
+tetikleyen_kullanici_id      BIGINT NULL FK -> kullanici.id
 rol_id                       BIGINT NOT NULL FK -> rol.id
 gecerlilik_baslangic_zamani  TIMESTAMPTZ NOT NULL
 gecerlilik_bitis_zamani      TIMESTAMPTZ NULL
@@ -320,9 +335,13 @@ uuid                         UUID NOT NULL UNIQUE
 Kurallar:
 
 - `islem_kaynagi`: `KULLANICI | SISTEM | WORKER | MIGRASYON`.
+- Worker bir insan eylemiyle basladiysa insan `tetikleyen_kullanici_id`, teknik hesap
+  `yuruten_kullanici_id` olur.
 - Append-only oldugu icin genel guncelleme, silme ve versiyon kolonlari yoktur.
 - `hedef_uuid`, dis aktarim ve tablo kimligi degisse bile olay bagini korur.
 - Ham belge, parola, token, tam kart, tam IBAN ve gereksiz PII JSON alanlarina yazilmaz.
+- Uygulama DB rolu bu tabloda `UPDATE` ve `DELETE` yapamaz; JSON ozetleri olay bazli
+  alan allowlist'i ve boyut siniriyla uretilir.
 
 ## 7. Ilk rol ve yetki katalogu
 
@@ -382,7 +401,7 @@ tablolari kontrollu takip migration'i ile duzeltilir.
 3. Mevcut `aktor` baglari ve yeni PG2 tablolarinin bagimlilik sirasi cikartilir.
 4. Duzeltme migration'i mevcut yanlis PG2 tablolarini guvenli sirayla kaldirir.
 5. Bu plandaki kimlik tablolarini dogru kolon sirasi ve constraint'lerle yeniden kurar.
-6. Sistem kullanicisi, ilk insan kullanici ve ilk rol/yetki katalogu idempotent seed
+6. Teknik kullanicilar, ilk insan kullanici ve ilk rol/yetki katalogu idempotent seed
    servisiyle eklenir; gercek kimlik veya finans verisi migration SQL'ine yazilmaz.
 7. `aktor_id`, `olusturan_aktor_id` ve `guncelleyen_aktor_id` kullanimlari tamamen
    kaldirilir.
@@ -405,8 +424,10 @@ tablolari kontrollu takip migration'i ile duzeltilir.
   kaybetmeden calisir.
 - Cloudflare Access subject'i ile yerel kullanici eslesmesi tekrar calistirildiginda
   ikinci kayit uretmez.
+- Yanlis issuer/audience, gecersiz imza ve suresi gecmis token reddedilir.
 - Rol/yetki kontrolu varsayilan olarak reddeder; yetkisiz kullanici finansal veriyi
   degistiremez.
+- Belirli bir tarih icin kullanici ve rolun etkin yetkileri yeniden hesaplanabilir.
 - Denetim olaylari append-only'dir ve hedefi `hedef_uuid` ile tasinabilir bicimde
   izler.
 - SQLite ve PostgreSQL semalari ayni domain constraint testlerinden gecer.

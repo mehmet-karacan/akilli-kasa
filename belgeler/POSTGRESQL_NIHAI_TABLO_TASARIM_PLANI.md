@@ -68,12 +68,21 @@ finansal_urun -> kart_hesabi -> kart
 kart_hesabi -> kart_ekstresi -> kart_ekstresi_satiri
 kart_hesabi -> kart_durum_goruntusu
 kart_hesabi -> kart_taksit_plani -> kart_taksiti
-kart_taksiti -> kart_taksit_odemesi -> islem
+kart_taksiti -> kart_taksit_yansimasi -> kart_ekstresi_satiri
+kart_hesabi -> kart_hesabi_odemesi -> islem
 
 KREDI
-finansal_urun -> kredi -> kredi_taksiti
+finansal_urun -> kredi -> kredi_odeme_plani -> kredi_taksiti
+kredi_taksiti -> kredi_taksiti_bileseni
+kredi -> kredi_odeme_olayi -> kredi_odeme_dagitimi -> kredi_taksiti
+kredi_odeme_dagitimi -> kredi_odeme_dagitimi_bileseni
 kredi -> kredi_durum_goruntusu
-kredi_taksiti -> kredi_taksit_odemesi -> islem
+
+KISILER ARASI BORC
+kisi -> kisi_borc_iliskisi <- kisi
+kisi_borc_iliskisi -> kisi_borc_kullandirimi
+kisi_borc_iliskisi -> kisi_borc_odeme_olayi -> islem
+kisi_borc_iliskisi -> kisi_borc_degerleme_goruntusu
 
 BELGE VE CANONICAL HAREKET
 kaynak_dosya -> kaynak_isleme -> kaynak_kayit
@@ -247,7 +256,8 @@ Kart limiti veya guncel borc `kart` ya da `kart_hesabi` satirinin uzerine yazilm
 ### 6.4 Kart taksitleri
 
 `kart_taksit_plani` orijinal taksitli alisverisi; `kart_taksiti` her donem taksitini;
-`kart_taksit_odemesi` ise gerceklesen canonical odeme/hareket bagini tutar.
+`kart_taksit_yansimasi` ise taksidin hangi ekstre satirina yansidigini tutar. Kart
+borcunun banka hesabindan odenmesi bu zincirin parcasi degildir.
 
 ```text
 kart_taksit_plani
@@ -258,13 +268,24 @@ kart_taksiti
   id, kart_taksit_plani_id, sira_no, beklenen_donem, vade_tarihi,
   beklenen_tutar, durum, uuid, audit
 
-kart_taksit_odemesi
-  id, kart_taksiti_id, islem_id, odeme_tarihi, eslesen_tutar,
-  bag_turu, mutabakat_durumu, uuid, audit
+kart_taksit_yansimasi
+  id, kart_taksiti_id, kart_ekstresi_satiri_id, yansiyan_tutar,
+  mutabakat_durumu, uuid, audit
+
+kart_hesabi_odemesi
+  id, kart_hesabi_id, islem_id, odeme_tarihi, odeme_tutari,
+  para_birimi, mutabakat_durumu, uuid, audit
+
+kart_ekstresi_odeme_dagitimi
+  id, kart_hesabi_odemesi_id, kart_ekstresi_id, dagitilan_tutar,
+  uuid, audit
 ```
 
 Kart ekstresine yansiyan taksit ile kart borcunun banka hesabindan odenmesi ayni olay
 degildir. Ilki kart harcamasinin donemlesmesi, ikincisi hesaplar arasi transferdir.
+Banka acik bir tahsis vermiyorsa kart odemesi alisveris taksitlerine dagitilmaz.
+Raporlama politikasi, taksitli alisverisin orijinal toplamını taahhut olarak; ekstreye
+yansiyan taksiti ise donem gideri olarak gosterir. Ikisi ayni anda gider yazilamaz.
 
 ## 7. Kredi modeli
 
@@ -306,25 +327,42 @@ PLANLANDI | AKTIF | ODEMESI_BITTI | ERKEN_KAPANDI | TEMERRUT | IPTAL
 Kalan anapara, kalan toplam borc, kapama tutari, odenen taksit sayisi ve sonraki
 taksit bilgisi `kredi` uzerine yazilmaz; tarihli `kredi_durum_goruntusu`nda tutulur.
 
-### 7.2 `kredi_taksiti`
+### 7.2 `kredi_odeme_plani`
+
+Kredinin kaynak belgelerle kanitlanan, versiyonlu odeme planidir. Yapilandirma,
+erteleme veya banka tarafindan duzeltilmis yeni plan eski taksitleri guncellemez.
+
+```text
+id
+kredi_id                     FK
+yerine_gectigi_plan_id       NULL FK
+kaynak_dosya_id              FK
+revizyon_no
+gecerlilik_baslangic_tarihi
+gecerlilik_bitis_tarihi      NULL
+plan_nedeni
+durum
+uuid
+[audit]
+```
+
+`UNIQUE (kredi_id, revizyon_no)` olur. Ayni tarih araliginda bir kredi icin birden
+fazla gecerli plan bulunamaz.
+
+### 7.3 `kredi_taksiti`
 
 Odeme planindaki her taksit ayri satirdir.
 
 ```text
 id
-kredi_id                     FK
+kredi_odeme_plani_id         FK
 kaynak_kayit_id              NULL FK
 sira_no
 vade_tarihi
 planlanan_taksit_tutari
-planlanan_anapara_tutari
-planlanan_faiz_tutari
-planlanan_kkdf_tutari
-planlanan_bsmv_tutari
-planlanan_finansman_maliyeti NULL
 plan_sonrasi_kalan_anapara
 para_birimi
-durum
+istisna_durumu
 uuid
 olusturulma_zamani
 olusturan_kullanici_id
@@ -333,31 +371,64 @@ guncelleyen_kullanici_id
 versiyon_no
 ```
 
-`durum`:
+`istisna_durumu` yalniz kalici plan istisnalarini tutar:
 
 ```text
-PLANLANDI | VADESI_GELDI | KISMI_ODENDI | ODENDI | GECIKMIS | AFFEDILDI | IPTAL
+NORMAL | IPTAL | AFFEDILDI | YENI_PLANLA_DEGISTIRILDI
 ```
 
-Tek basina `odendi_mi` kolonu tutulmaz. Cunku bir taksit kismi, birden fazla banka
-hareketiyle, gecikmeli, erken veya farkli tutarla odenebilir.
+Planlanan anapara, faiz ve vergi dagilimi `kredi_taksiti_bileseni` satirlarinda tutulur.
+`UNIQUE (kredi_odeme_plani_id, sira_no)` olur. Tek basina `odendi_mi`, `odeme_tarihi`
+veya zamanla degisen operasyonel durum tutulmaz.
 
-### 7.3 `kredi_taksit_odemesi`
-
-Planlanan taksit ile gercek canonical banka hareketinin coktan-coga eslesmesidir.
+### 7.4 `kredi_taksiti_bileseni`
 
 ```text
 id
 kredi_taksiti_id             FK
+kaynak_kayit_id              NULL FK
+bilesen_turu
+planlanan_tutar
+para_birimi
+uuid
+olusturulma_zamani
+olusturan_kullanici_id
+```
+
+`bilesen_turu`: `ANAPARA | FAIZ | KKDF | BSMV | SIGORTA | KOMISYON |
+GECIKME_FAIZI | DIGER_MALIYET | AYRISMAYAN_FINANSMAN_MALIYETI`.
+
+### 7.5 `kredi_odeme_olayi`
+
+Gercek canonical banka hareketini kredi baglaminda anlamlandirir.
+
+```text
+id
+kredi_id                     FK
 islem_id                     FK
 kaynak_kayit_id              NULL FK
+odeme_turu
 odeme_tarihi
+toplam_tutar
+para_birimi
+mutabakat_durumu
+uuid
+[audit]
+```
+
+`odeme_turu`: `NORMAL | KISMI | EK_ODEME | GECIKMIS | ERKEN_KAPAMA |
+NIHAI_KAPAMA | TERS_KAYIT`.
+
+### 7.6 `kredi_odeme_dagitimi`
+
+Bir kredi odeme olayinin bir veya birden fazla takside dagitimidir.
+
+```text
+id
+kredi_taksiti_id             FK
+kredi_odeme_olayi_id         FK
+kaynak_kayit_id              NULL FK
 eslesen_tutar
-anapara_tutari               NULL
-faiz_tutari                  NULL
-kkdf_tutari                  NULL
-bsmv_tutari                  NULL
-diger_maliyet_tutari         NULL
 bag_turu
 mutabakat_durumu
 uuid
@@ -365,11 +436,16 @@ olusturulma_zamani
 olusturan_kullanici_id
 ```
 
-Bir taksidin odendigi tarih, bu tablodaki onayli odemelerden bulunur. Tam odeme tarihi,
-onayli eslesen tutarlar taksit borcunu kapattiginda son odeme tarihidir. Kaynak toplam
-maliyeti ayirmiyorsa faiz/vergi bilesenleri uydurulmaz.
+Bir taksidin gorunen durumu, secilen rapor tarihi itibariyla onayli dagitimlarin
+toplami ve vade tarihinden turetilir. `ODENDI`, `KISMI_ODENDI`, `VADESI_GELDI` ve
+`GECIKMIS` kaynak gercek olarak saklanmaz.
 
-### 7.4 `kredi_durum_goruntusu`
+### 7.7 `kredi_odeme_dagitimi_bileseni`
+
+Gercek odemenin anapara, faiz, vergi veya ayrismayan maliyet dagilimidir. Ayni tutar
+hem ayrismis bilesenlere hem `AYRISMAYAN_FINANSMAN_MALIYETI` satirina yazilamaz.
+
+### 7.8 `kredi_durum_goruntusu`
 
 Belirli andaki kredi durum kanitidir:
 
@@ -395,9 +471,135 @@ olusturan_kullanici_id
 
 Append-only'dir; yeni mobil ekran veya belge eski gozlemi guncellemez.
 
-## 8. Canonical hareket modeli
+## 8. Kisiler arasi borc ve alacak
 
-### 8.1 `islem`
+### 8.1 Temel ilke
+
+Kisi borcu, kullanicinin bir kisiden aldigi veya bir kisiye verdigi degerin tarihsel
+ve finansal iliskisidir. `borc` ve `alacak` iki farkli tablo degildir; taraflar acikca
+`alacakli_kisi_id` ve `borclu_kisi_id` ile belirlenir.
+
+Asil bakiye borcun dogdugu birimde tutulur:
+
+- Turk lirasi veya yabanci para: `TRY`, `USD`, `EUR` gibi ISO 4217.
+- Altin: `XAU_GRAM`, `XAU_CEYREK`, `XAU_YARIM`, `XAU_TAM` gibi belgeli birim.
+- Diger ayni borclar ilk fazda desteklenmez; serbest metinle finans toplamına girmez.
+
+Bir USD veya altin borcunun TL karsiligi borcun kendisi degil, belirli andaki
+degerlemesidir. Kur/fiyat degisimi canonical gelir veya gider uretmez.
+
+### 8.2 `deger_birimi`
+
+```text
+id
+kod                          UNIQUE
+tur                          PARA | ALTIN
+ad
+olcu_birimi
+ondalik_hassasiyeti
+aktif_mi
+uuid
+[audit]
+```
+
+### 8.3 `kisi_borc_iliskisi`
+
+```text
+id
+alacakli_kisi_id             FK -> kisi.id
+borclu_kisi_id               FK -> kisi.id
+deger_birimi_id              FK
+sozlesme_turu                SOZLU | YAZILI | DIJITAL_KAYIT
+durum                        ACIK | KAPANDI | IPTAL | UYUSMAZLIK
+baslangic_tarihi
+planlanan_vade_tarihi        NULL
+gercek_kapanis_tarihi        NULL
+faiz_turu                    FAIZSIZ | SABIT | DEGISKEN | NULL
+faiz_orani                   NULL
+aciklama
+uuid
+[audit]
+```
+
+Alacakli ve borclu ayni kisi olamaz. Bir iliski tek deger biriminde tutulur; ayni
+anlasmada USD ve altin varsa ayri borc iliskileri acilir.
+
+### 8.4 `kisi_borc_kullandirimi`
+
+Borcun ilk verilmesi veya sonradan artirilmasidir.
+
+```text
+id
+kisi_borc_iliskisi_id        FK
+islem_id                     NULL FK
+kaynak_dosya_id              NULL FK
+kullandirim_turu             ILK | EK
+kullandirim_tarihi
+miktar
+deger_birimi_id              FK
+tl_birim_kuru_fiyati         NULL
+tl_karsiligi                 NULL
+kur_fiyat_zamani             NULL
+kur_fiyat_kaynagi            NULL
+aciklama
+uuid
+[audit]
+```
+
+`miktar`, borcun asil birimindeki miktardir. `tl_birim_kuru_fiyati` ve
+`tl_karsiligi`, yalniz o andaki kanitli kur/fiyat varsa birlikte yazilir. Kullanici
+beyani kaynak olabilir fakat `KULLANICI_BEYANI` olarak acikca isaretlenir.
+
+### 8.5 `kisi_borc_odeme_olayi`
+
+```text
+id
+kisi_borc_iliskisi_id        FK
+islem_id                     NULL FK
+kaynak_dosya_id              NULL FK
+odeme_tarihi
+odenen_miktar
+odeme_deger_birimi_id        FK
+anapara_karsiligi_miktar
+anapara_deger_birimi_id      FK
+tl_birim_kuru_fiyati         NULL
+tl_karsiligi                 NULL
+kur_fiyat_zamani             NULL
+kur_fiyat_kaynagi            NULL
+odeme_turu                   NORMAL | KISMI | NIHAI | TERS_KAYIT
+mutabakat_durumu
+aciklama
+uuid
+[audit]
+```
+
+Odeme borcun biriminden farkli olabilir. Ornegin USD borcu TRY ile kapatilirsa hem
+odenen TRY hem kapatilan USD miktari ve kullanilan kur kanitli olarak saklanir.
+
+### 8.6 `kisi_borc_degerleme_goruntusu`
+
+```text
+id
+kisi_borc_iliskisi_id        FK
+kaynak_dosya_id              NULL FK
+degerleme_zamani
+kalan_miktar
+deger_birimi_id              FK
+tl_birim_kuru_fiyati
+tl_karsiligi
+kur_fiyat_kaynagi
+uuid
+olusturulma_zamani
+olusturan_kullanici_id
+```
+
+Append-only'dir. Toplam kisi borcu/alacagi belirli rapor kesim zamani icin her acik
+iliskinin kendi birim bakiyesi ve en guncel kaynakli degerlemesiyle sunulur. Kur veya
+altin fiyati yoksa TL toplamına zorla eklenmez.
+
+## 9. Canonical hareket modeli
+
+### 9.1 `islem`
 
 Tekillestirilmis finansal olaydir. Ekstre satiri veya taksit plani degildir.
 
@@ -415,17 +617,37 @@ Temel turler `GELIR | GIDER | IADE | TRANSFER` olarak korunur. Kart odemesi bank
 hesabindan kart hesabina transferdir. Kredi anaparasi borc stokudur; gercek kredi
 taksit odemesi hesaptan cikis ve maliyet bilesenleriyle izlenir.
 
-### 8.2 `islem_bileseni`
+### 9.2 `islem_ayagi`
+
+Bir finansal olayin varlik, borc ve gider etkilerini cok ayakli olarak tutar.
+
+```text
+id
+islem_id                     FK
+finansal_urun_id             NULL FK
+kisi_borc_iliskisi_id        NULL FK
+ayak_turu
+yon                          ARTIS | AZALIS
+tutar
+para_birimi
+uuid
+olusturulma_zamani
+olusturan_kullanici_id
+```
+
+### 9.3 `islem_bileseni`
 
 Kanitli anapara, faiz, KKDF, BSMV, komisyon, vergi, sigorta veya diger maliyet
 dagilimini tutar. Bilesen bilinmiyorsa sifir yazilmaz.
 
-### 8.3 `islem_kaynagi`
+### 9.4 `islem_kaynagi`
 
 Bir canonical islemi bir veya birden fazla kaynak satira baglar. Her bagin kendi `id`
-ve `uuid` kimligi, bag turu, guven skoru, karar kullanicisi ve algoritma surumu olur.
+ve `uuid` kimligi, bag turu, eslesen tutari, guven skoru, karar kullanicisi ve
+algoritma surumu olur. Temel unique `(islem_id, kaynak_kayit_id)`dir; bir kaynak
+satirinin onayli dagitimlari kaynak tutarini asamaz.
 
-## 9. Belge ve kaynak modeli
+## 10. Belge ve kaynak modeli
 
 | Tablo | Sorumluluk |
 | --- | --- |
@@ -438,7 +660,7 @@ ve `uuid` kimligi, bag turu, guven skoru, karar kullanicisi ve algoritma surumu 
 `kaynak_dosya` silinmez. Yeniden yukleme ayni hash ile yeni finansal sonuc uretmez.
 Yeni parser surumu yeni `kaynak_isleme` satiri olusturur; ham kaydi sessizce ezmez.
 
-## 10. Kategori, isyeri ve karsi taraf
+## 11. Kategori, isyeri ve karsi taraf
 
 - `kategori`: hiyerarsik gelir/gider siniflandirmasi.
 - `kategori_esleme_kurali`: aciklanabilir ve oncelikli siniflandirma kurali.
@@ -452,7 +674,7 @@ Kategori veya alias yonetiminde `aktif_mi` kullanilabilir; cunku bunlar kullanic
 tarafindan acilip kapatilan configuration kayitlaridir. Finansal hareket silinmez;
 yanlis siniflandirma yeni karar ve denetim olayi ile duzeltilir.
 
-## 11. Snapshot ve toplam borc
+## 12. Snapshot ve toplam borc
 
 Snapshot tablolarinin tamami append-only'dir:
 
@@ -468,7 +690,7 @@ Toplam borc; kart, kredi ve ek hesaplarin ayni gozlem baglamindaki en guncel kay
 kalemlerinden birer kez hesaplanir. Kredi odeme plani, yillik gider, kart harcama
 hacmi veya gelecek taksitler tekrar borca eklenmez.
 
-## 12. Yasam dongusu matrisi
+## 13. Yasam dongusu matrisi
 
 | Tablo turu | `aktif_mi` | `silindi_mi` | Esas mekanizma |
 | --- | --- | --- | --- |
@@ -479,13 +701,14 @@ hacmi veya gelecek taksitler tekrar borca eklenmez.
 | Tarihli bag | Hayir | Hayir | Baslangic/bitis |
 | Kredi | Hayir | Hayir | Durum + kullandirim/kapanis tarihleri |
 | Kredi taksiti | Hayir | Hayir | Durum + odeme baglari |
+| Kisi borcu | Hayir | Hayir | Taraflar + durum + kullandirim/odeme olaylari |
 | Kart | Hayir | Hayir | Durum + kapama tarihi |
 | Finansal urun | Hayir | Hayir | Durum + acilis/kapanis |
 | Ekstre/kaynak/snapshot | Hayir | Hayir | Append-only/revizyon |
 | Canonical islem | Hayir | Hayir | Durum + duzeltme olayi |
 | Kategori/kural/alias | Gerekirse | Yalniz kanitli ihtiyacta | Configuration yasam dongusu |
 
-## 13. Uygulama dilimleri
+## 14. Uygulama dilimleri
 
 ### D0 - Karar kilidi
 
@@ -511,8 +734,13 @@ hacmi veya gelecek taksitler tekrar borca eklenmez.
 
 ### D5 - Kredi
 
-- Kredi, taksit, taksit odemesi ve kredi durum snapshot'i.
+- Kredi, versiyonlu odeme plani, taksit bilesenleri, odeme olayi/dagitimi ve snapshot.
 - Kismi/erken/gecikmis odeme invariant testleri.
+
+### D5B - Kisiler arasi borc
+
+- Deger birimi, alacakli/borclu iliskisi, kullandirim, odeme ve degerleme snapshot'i.
+- Doviz/altin asil bakiye, tarihli TL karsiligi ve kur/fiyat kaynak testleri.
 
 ### D6 - Kaynak ve canonical hareket
 
@@ -530,7 +758,7 @@ Her dilim bos PostgreSQL, mevcut SQLite kopyasi ve temiz SQLite uzerinde test ed
 Bir dilimin tablo sozlugu, constraint'leri, indeksleri, kaynak eslemesi ve rollback
 plani tamamlanmadan sonraki dilime gecilmez.
 
-## 14. Kredi ve kart icin zorunlu invariantlar
+## 15. Kredi, kart ve kisi borcu icin zorunlu invariantlar
 
 - Bir `finansal_urun` yalniz kendi `urun_turu` ile uyumlu tek detay tablosuna baglanir.
 - Kredi karti ile kredi ayni tabloya yazilamaz.
@@ -546,8 +774,14 @@ plani tamamlanmadan sonraki dilime gecilmez.
 - Kart ekstresi odemesi gider degil transferdir.
 - Kart taksitinin ekstreye yansimasi ile kart borcunun odenmesi iki ayri baglamdir.
 - Kredi kalan borcu ve kart guncel borcu canonical gider toplamina yazilmaz.
+- Kisi borcunda alacakli ile borclu ayni olamaz.
+- Kisi borcu bakiyesi kendi asil deger biriminde hesaplanir; TL degerleme bakiyenin
+  yerine gecmez.
+- Kur/fiyat ve TL karsiligi birlikte, kaynak ve fiyat zamaniyla saklanir.
+- Kisi borcu odemeleri kullandirim toplamindan fazla kapama yapamaz; ters kayitlar
+  ayri olaydir.
 
-## 15. Kabul sonucu
+## 16. Kabul sonucu
 
 Bu model tamamlandiginda kullanici bir krediye girdiginde:
 

@@ -33,7 +33,7 @@ Teslimatlar:
 Kabul:
 
 - Tablo/kolon standardi onayli.
-- Aktor, PK, para, tarih ve soft-delete politikalari acik.
+- Kullanici audit, ID/UUID, para, tarih ve secici yasam dongusu politikalari acik.
 - Gercek veri veya cloud secret'i olusturulmamis.
 
 ### PG1 - Surucu ve cift veritabani test profili
@@ -61,9 +61,12 @@ Geri donus:
 
 Isler:
 
-- Aktor/audit tablolarini ekle.
+- Kisi, kullanici, IdP esleme, temporal rol/yetki ve denetim tablolarini ekle.
+- Credentialless teknik kullanicilari iki asamali bootstrap ile ekle.
 - Kurum, finansal urun, sahiplik ve maskeli referans modelini ekle.
-- Banka hesabi, kart hesabi, fiziksel/sanal kart, ek hesap ve kredi uzantilarini ekle.
+- Banka hesabi, kart hesabi, fiziksel/sanal kart ve ek hesap uzantilarini ekle.
+- Versiyonlu kredi odeme plani, taksit bileseni, odeme olayi ve dagitimini ekle.
+- Kisiler arasi borc, kullandirim, odeme ve degerleme tablolarini ekle.
 - Hesap/kart ekstresi ve tarihli urun durum projection'larini ekle.
 - Dis transferler icin karsi taraf ve karsi taraf hesabi modelini ekle.
 - Kisi/personel/istihdam modelini ekle.
@@ -81,8 +84,9 @@ Strateji:
 Kabul:
 
 - Yeni kolonlar kanonik fiziksel siradadir.
-- Tum yeni tablolarin FK/CHECK/UNIQUE ve audit kurallari testlidir.
+- Her tablonun sozlugunde gereken FK/CHECK/UNIQUE, audit ve yasam dongusu testlidir.
 - Backfill ikinci calismada yeni satir uretmez.
+- `aktor_id`, `public_id` ve kimliksiz bag tablosu yeni semada yoktur.
 
 ### PG3 - Bordro domain gecisi
 
@@ -111,7 +115,7 @@ Isler:
 - Kart, hesap ve kredi sahipligini zaman aralikli urun sahipligine bagla.
 - Kaynak banka/kart ekstrelerini ust belge ve yapilandirilmis satirlara ac.
 - Gecis hesaplarini dahili urun veya kanitli dis karsi taraf hesabina donustur.
-- Kredi/taksitleri yeni urun anahtarina tasi.
+- Kredi/taksitleri versiyonlu plan ve odeme dagitimi modeline tasi.
 - Kaynakli borc kalemlerini snapshot ve urun kalemlerine cevir.
 
 Kabul:
@@ -149,12 +153,12 @@ Geri donus:
 
 Aktarim sirasi:
 
-1. Kimlik/aktor bootstrap.
+1. Teknik kullanici bootstrap, insan kullanici ve temporal RBAC.
 2. Kisi, kurum, personel, istihdam.
 3. Kategori, isyeri, kural ve referanslar.
 4. Kaynak dosya, isleme ve kaynak kayit.
-5. Finansal urun, kredi ve taksit.
-6. Canonical islem ve kaynak baglari.
+5. Finansal urun, hesap, kart, kredi planlari ve kisi borclari.
+6. Canonical islem, islem ayaklari/bilesenleri ve kaynak baglari.
 7. Bordro, kalem, ucret ve yan hak.
 8. Borc snapshot ve plan kalemleri.
 9. Mutabakat ve audit olaylari.
@@ -163,6 +167,7 @@ ETL kurallari:
 
 - Parametreli SQL/SQLAlchemy kullanilir; SQL metni string birlestirme yok.
 - Her kaynak satirinin hedef kimligi mapping tablosu veya manifestte tutulur.
+- Yeni kayit UUIDv4, legacy backfill sabit namespace UUIDv5 kullanir.
 - Batch checkpoint ve dry-run desteklenir.
 - Gercek degerler konsola yazilmaz; yalniz sayi, hash ve invariant sonucu loglanir.
 - Aktarim sonu identity sequence'leri ayarlanir.
@@ -173,6 +178,7 @@ Kabul:
 - Yetim FK sifir.
 - Kaynak manifest hash'leri ayni.
 - Bir kurus aciklanamayan fark yok.
+- Kaynak ve hedef UUID set hash'leri tekrar calistirmada ayni.
 
 ### PG7 - Golge okuma ve restore tatbikati
 
@@ -215,15 +221,18 @@ Sirali uygulama:
 3. Nihai ETL'yi calistir.
 4. Finansal invariant raporunu dogrula.
 5. Cloud uygulamayi salt-okunur smoke test et.
-6. Yazma profilini PostgreSQL'e cevir.
-7. Yakindan izleme penceresini baslat.
+6. Sureli salt-okunur kabul penceresini tamamla.
+7. Yazma profilini PostgreSQL'e cevir.
+8. Yakindan izleme penceresini baslat.
 
 Rollback:
 
 - Cloud'da yeni kullanici yazisi yoksa URL/config SQLite'a geri alinir.
-- Yeni cloud yazisi varsa geriye sessizce donulmez; degisiklik gunlugu ve onayli ters
-  aktarim gerekir.
+- Yeni cloud yazisi varsa geriye sessizce donulmez. Test edilmis delta export/ters
+  aktarim uygulanir veya onayli forward-fix karari kullanilir.
 - SQLite kesim kopyasi degistirilmeden saklanir.
+- Cutover manifesti sema revision, kaynak hash, satir sayisi, UUID set hash'i ve
+  finans invariant hash'ini icerir.
 
 ## 4. Finansal dogrulama matrisi
 
@@ -235,6 +244,7 @@ Rollback:
 | Iade | gelir olmama, net gider azaltma |
 | Kart | harcama, odeme, faiz, taksit ve limitin ayri kalmasi |
 | Kredi | anapara, faiz, vergi, kalan anapara ve taksit denklemi |
+| Kisi borcu | asil birim, kullandirim-odeme, kur/fiyat ve TL degerleme |
 | Borc | ayni urun/tarih icin tek aktif kalem, toplam stok |
 | Bordro | kazanc - yasal kesinti - ek kesinti = net odeme semantigi |
 | Yan hak | canonical gelir/gider toplamindan dislanma |
@@ -261,3 +271,16 @@ Uygulamaya gecmeden once su degerler kesinlestirilir:
 3. PITR/yedek saklama suresi (onerilen minimum: 30 gun).
 4. Kisi/personel tablosunda saklanmasi istenen PII alanlari.
 5. Cloud hesabi/plan maliyet ust siniri.
+
+## 7. Sirali guvenlik ve gecis kapilari
+
+1. G0: Otorite belgelerinde tek terminoloji; aktif semada `aktor/public_id` yok.
+2. G1: Bootstrap ve teknik kullanici threat modeli iki DB'de testli.
+3. G2: Access JWT, `(issuer, subject)`, audience ve rebind sozlesmesi testli.
+4. G3: Temporal RBAC, varsayilan deny ve endpoint/use-case yetki matrisi testli.
+5. G4: Append-only DB yetkileri, audit JSON allowlist ve PII matrisi tamam.
+6. G5: UUIDv4/v5 ve idempotent migration kimlik sozlesmesi tamam.
+7. G6: SQLite/PostgreSQL parity, failure injection ve ETL resume tamam.
+8. G7: Restore, cutover ve rollback/forward-fix game day basarili.
+
+G0-G5 bitmeden D1 fiziksel sema; G6-G7 bitmeden gercek cloud veri cutover'i yapilmaz.
