@@ -364,6 +364,10 @@ gorunmedigi icin, ayni hareket zincirindeki kanitli kart hesabi tum gruba aktari
 hareketlerin tamami kredi karti hesabinda ve kategorili olarak dogrulandi. Beklemede
 ve gerceklesen kaynak durumlari ham kanitta korunur. Gercek veri degisikliginden once
 yeni sifreli yerel yedek alindi.
+Mobil detay ekraninda ortak 290 px liste yuksekliginin Hareketler kartini gereksiz
+kisalttigi giderildi. Detay listesi artik ekran yuksekligine gore 430-620 px arasinda
+uzar, kendi icinde kayar ve alt guvenli alan korunurken footer boslugu azalir. 390x844
+mobil kontrolde yatay tasma olmadan 523 px liste ve kaydirilabilir kart dogrulandi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle

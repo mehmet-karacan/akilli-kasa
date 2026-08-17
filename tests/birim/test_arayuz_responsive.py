@@ -62,3 +62,12 @@ def test_belge_yukleme_ana_gezinmede_acikca_adlandirilmistir() -> None:
     html = ARAYUZ.read_text(encoding="utf-8")
 
     assert 'data-nav="incoming">Belge Yükle</button>' in html
+
+
+def test_mobil_detay_listesi_karti_kullanilabilir_yukseklige_uzanir() -> None:
+    html = ARAYUZ.read_text(encoding="utf-8")
+
+    assert ".detail-view>.panel{display:flex;flex-direction:column}" in html
+    assert ".detail-view>.panel .detail-list{height:min(620px,70vh);max-height:none}" in html
+    assert "height:clamp(430px,62dvh,620px)" in html
+    assert ".shell{padding-bottom:calc(20px + env(safe-area-inset-bottom))}" in html
