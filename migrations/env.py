@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from akilli_kasa.config import ayarlari_al
+from akilli_kasa.db import hedef_modeller  # noqa: F401
 from akilli_kasa.db.base import Base
 from akilli_kasa.domain import models  # noqa: F401
 

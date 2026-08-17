@@ -34,4 +34,4 @@ jobs:
           AKILLI_KASA_DB_URL: sqlite:////tmp/akilli-kasa-ci.db
         run: |
           uv run alembic upgrade head
-          test "$(uv run alembic current | tail -n 1)" = "a12c45e78b90 (head)"
+          test "$(uv run alembic current | tail -n 1)" = "ecb6b2958ff8 (head)"

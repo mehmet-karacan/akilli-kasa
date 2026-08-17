@@ -54,6 +54,16 @@ NUMERIC/timezone tipleri ve Alembic upgrade-downgrade-upgrade zinciri dogrulandi
 SQLite ve gercek PostgreSQL testleri birlikte 90 testle gecti; gecici test container'i
 kaldirildi. Ayrintilar `POSTGRESQL_PG1_UYUMLULUK.md` dosyasindadir. Gercek finans verisi
 ve cloud veritabani olusturulmadi.
+PG2'nin ilk temel sema dilimi uygulandi. Mevcut tablolar korunarak `kullanici`, `aktor`,
+`denetim_olayi`, `kaynak_isleme`, `kisi`, `personel`, `istihdam`, `kurum`,
+`kurum_birimi`, `finansal_urun`, sahiplik ve maskeli referans tablolari yan yana
+eklendi. Kanonik kolon sirasi, BIGINT identity/SQLite integer varyanti, audit foreign
+key'leri, CHECK/UNIQUE kurallari ve aktif referans partial unique indeksi testlidir.
+Yerel migration oncesi sifreli yedek alindi; SQLite butunlugu korundu. Gecici
+PostgreSQL 17 uzerinde tum paket 93 testle gecti. Ayrintilar
+`POSTGRESQL_PG2_TEMEL_SEMA.md` dosyasindadir. Banka/kart/kredi uzantilari, ekstreler,
+snapshot'lar, normalize bordro ve backfill sonraki PG2 dilimleridir; panel henuz
+PostgreSQL profiline cevrilmedi ve cloud'a veri tasinmadi.
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
 Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda
