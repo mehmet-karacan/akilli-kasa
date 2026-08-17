@@ -6,6 +6,8 @@ DEVAM EDIYOR
 ## Hedef
 Onaylanan mimari denetim planini sirali kabul kapilariyla uygulamak. P0 baseline,
 veri guvenligi ve karar kilidi tamamlanarak P1 zorunlu CI/yoneisim asamasina gecildi.
+Cloud veritabani hazirliginda PostgreSQL saglayici, sema standardi, hedef veri modeli
+ve sifir finans farkli gecis kapilari PG0 seviyesinde tanimlandi.
 
 ## Kapsam
 Local profil korunurken cloud profile gecis icin olcum, yedek/restore, ADR, CI,
@@ -21,6 +23,21 @@ dogrulamasiyla tamamlanir. P0-P8 bitmeden gercek veri cloud'a tasinmaz; aciklana
 finans farkinda cutover yapilmaz.
 
 ## Yapilanlar
+PostgreSQL cloud hedefi mevcut FastAPI ve senkron SQLAlchemy mimarisi uzerinden ayrintili
+incelendi. Cloudflare D1'in PostgreSQL olmadigi, Hyperdrive'in dis veritabani icin
+baglanti katmani oldugu ve ilk fazda Python Container'a ek gateway getirmemesi gerektigi
+kararlastirildi. Neon AWS Frankfurt, Cloudflare Container'dan TLS ve psycopg 3 ile
+dogrudan baglanilacak ilk saglayici olarak ADR-0016'da kaydedildi; gercek cloud kaynagi
+ve veri henuz olusturulmadi.
+`POSTGRESQL_SEMA_ANAYASASI.md` ile tablo/kolon sirasi, BIGINT identity, foreign key,
+NUMERIC, TIMESTAMPTZ/DATE, JSONB, aktor tabanli audit, PII, constraint, indeks ve
+migration kurallari sabitlendi. `POSTGRESQL_HEDEF_VERI_MODELI.md` kisi, kullanici,
+personel, istihdam, isveren/kurum, bordro, bordro kalemi, ucret sozlesmesi, yan hak,
+finansal urun, kaynak isleme ve borc snapshot sinirlarini tanimladi. Bordro banka maas
+gelirinden ayri kanit olarak kalir ve canonical hareketle mutabakat bagi kurar.
+`POSTGRESQL_GECIS_VE_DOGRULAMA_PLANI.md` PG0-PG9 kapilarini, cift SQLite/PostgreSQL test
+profilini, tekrar calistirilabilir ETL'yi, bordro/finansal urun backfill'ini, finansal
+invariant matrisini, restore tatbikatini, cutover ve rollback yolunu belirledi.
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
 Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda
@@ -316,9 +333,12 @@ etkin config `.github/dependabot.yml.disabled` adiyla park edildi. Yerel pre-pus
 aktif kalir; workflow'lar kullanici istediginde yeniden acilacaktir.
 
 ## Sonraki Gorev
-GitHub Actions odeme/harcama engelini ve private repository GitHub Pro sinirini gider.
-Backend CI ile Security islerini basariyla calistir, `verify` required check ve PR
-zorunluluguyla main korumasini etkinlestir. Ancak bundan sonra P2 container kapisina gec.
+Kullaniciyla PG0 kararlarini kesinlestir: RPO, RTO, yedek/PITR saklama suresi, personel
+tablosunda tutulacak PII alani ve cloud plan maliyet siniri. P1 GitHub Actions
+odeme/harcama engeli ve private repository GitHub Pro siniri giderilmeden PostgreSQL
+surucu/model uygulamasina veya P2 container kapisina gecme. Backend CI ile Security
+islerini basariyla calistir, `verify` required check ve PR zorunluluguyla main korumasini
+etkinlestir; sonrasinda PG1 cift veritabani test profilini uygula.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.

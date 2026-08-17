@@ -9,6 +9,13 @@ Workers Static Assets kullanir. Provider farklari infrastructure adapter'larinda
 Cloud gecisi `ADR-0013`, `ADR-0014` ve `ADR-0015` kararlarindaki sirali kabul kapilarina
 tabidir; P0-P8 tamamlanmadan gercek finans verisi cloud'a tasinmaz.
 
+Cloud PostgreSQL saglayicisi Neon AWS Frankfurt; ilk baglanti deseni Cloudflare
+Container'dan TLS uzerinden senkron SQLAlchemy ve psycopg 3 ile dogrudan erisimdir.
+Hyperdrive ilk fazda kullanilmaz. Bu karar `ADR-0016` ile; tablo, kolon, audit ve
+migration standartlari `belgeler/POSTGRESQL_SEMA_ANAYASASI.md` ile; hedef domain/tablo
+haritasi `belgeler/POSTGRESQL_HEDEF_VERI_MODELI.md` ile yonetilir. Gercek veri gecisi
+`belgeler/POSTGRESQL_GECIS_VE_DOGRULAMA_PLANI.md` kapilari tamamlanmadan baslamaz.
+
 Veri zinciri `KaynakDosya -> KaynakKayit -> Islem`dir. Ham veri degistirilmez; bir Islem birden cok kaynaktan destek alabilir. Para `Decimal`/`Numeric`, para birimi ISO 4217 kodudur. GELIR, GIDER, gider azaltan IADE ve kaynak-hedef hesapli TRANSFER desteklenir. Isyeri alias'lari ayri satirlardir; kategori agactir.
 
 Banka bazli hesap ve kredi karti ekstreleri ozel parser'larla ham kaynak zincirine girer.
