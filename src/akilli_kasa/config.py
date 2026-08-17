@@ -1,6 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,12 +13,41 @@ class Ayarlar(BaseSettings):
 
     uygulama_adi: str = "Akilli Kasa"
     surum: str = "0.1.0"
+    calisma_profili: Literal["local", "cloud"] = "local"
     db_url: str = "sqlite:///veriler/akilli_kasa.db"
+    db_pool_boyutu: int = 5
+    db_pool_tasma_siniri: int = 5
+    db_pool_bekleme_saniyesi: int = 10
+    db_baglanti_zaman_asimi_saniyesi: int = 10
+    db_sorgu_zaman_asimi_ms: int = 15_000
     log_seviyesi: str = "INFO"
     gelenler_dizini: Path = Path("veriler/gelenler")
     gelen_belge_ust_siniri: int = 25 * 1024 * 1024
     arsiv_dizini: Path = Path("veriler/arsiv")
     hatali_dizini: Path = Path("veriler/hatali")
+
+    @model_validator(mode="after")
+    def veritabani_profilini_dogrula(self) -> "Ayarlar":
+        sqlite = self.db_url.startswith("sqlite")
+        postgresql = self.db_url.startswith("postgresql")
+        if not sqlite and not postgresql:
+            raise ValueError("Yalniz SQLite veya PostgreSQL veritabani desteklenir")
+        if self.calisma_profili == "local" and not sqlite:
+            raise ValueError("Local profil SQLite kullanmalidir")
+        if self.calisma_profili == "cloud" and not postgresql:
+            raise ValueError("Cloud profil PostgreSQL kullanmalidir")
+        if self.db_pool_boyutu < 1 or self.db_pool_tasma_siniri < 0:
+            raise ValueError("Veritabani pool degerleri gecersiz")
+        if (
+            min(
+                self.db_pool_bekleme_saniyesi,
+                self.db_baglanti_zaman_asimi_saniyesi,
+                self.db_sorgu_zaman_asimi_ms,
+            )
+            < 1
+        ):
+            raise ValueError("Veritabani zaman asimlari pozitif olmalidir")
+        return self
 
 
 @lru_cache

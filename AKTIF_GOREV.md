@@ -47,6 +47,13 @@ canonical hareket, bakiye/borc ile gelir-gider birbirinden ayrildi. Mevcut gecis
 hesaplarinin hedefte kanitli karsi taraf ve karsi banka hesabina donusumu belirlendi.
 Finansal domain belge genisletmesi sonrasi 82 test, Ruff, format, mypy, Alembic
 head/current, Markdown kod citi ve diff kontrolleri basarili oldu.
+PG1 baglanti uyumlulugu uygulandi. Psycopg 3, local/cloud veritabani profil dogrulamasi,
+PostgreSQL icin sinirli pool, baglanti ve sorgu timeout'u; SQLite'a ozel Alembic batch
+secimi eklendi. Gecici PostgreSQL 17 Docker veritabaninda SQLAlchemy bos sema kurulumu,
+NUMERIC/timezone tipleri ve Alembic upgrade-downgrade-upgrade zinciri dogrulandi.
+SQLite ve gercek PostgreSQL testleri birlikte 90 testle gecti; gecici test container'i
+kaldirildi. Ayrintilar `POSTGRESQL_PG1_UYUMLULUK.md` dosyasindadir. Gercek finans verisi
+ve cloud veritabani olusturulmadi.
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
 Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda
@@ -344,10 +351,10 @@ aktif kalir; workflow'lar kullanici istediginde yeniden acilacaktir.
 ## Sonraki Gorev
 Kullaniciyla PG0 kararlarini kesinlestir: RPO, RTO, yedek/PITR saklama suresi, personel
 tablosunda tutulacak PII alani ve cloud plan maliyet siniri. P1 GitHub Actions
-odeme/harcama engeli ve private repository GitHub Pro siniri giderilmeden PostgreSQL
-surucu/model uygulamasina veya P2 container kapisina gecme. Backend CI ile Security
-islerini basariyla calistir, `verify` required check ve PR zorunluluguyla main korumasini
-etkinlestir; sonrasinda PG1 cift veritabani test profilini uygula.
+odeme/harcama engeli ve private repository GitHub Pro sinirini gider; Backend CI ile
+Security islerini basariyla calistir, `verify` required check ve PR zorunluluguyla main
+korumasini etkinlestir. Bu harici kapilar ve kullanici kararlari tamamlanmadan PG2 hedef
+model migration'ina, P2 container deploy'una veya gercek veri gecisine baslama.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.

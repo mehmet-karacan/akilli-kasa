@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pytest
 from sqlalchemy import Column, ForeignKey, Integer, Table, text
 from sqlalchemy.exc import IntegrityError
@@ -32,3 +34,33 @@ def test_session_rollback(tmp_path) -> None:
         session.execute(text("insert into ornek values (1)"))
         session.rollback()
         assert session.scalar(text("select count(*) from ornek")) == 0
+
+
+def test_postgresql_engine_sinirli_pool_ve_timeout_kullanir() -> None:
+    with patch("akilli_kasa.db.session.create_engine") as create_engine:
+        engine_olustur(
+            "postgresql+psycopg://user:example_password@localhost/akilli_kasa",
+            pool_boyutu=4,
+            pool_tasma_siniri=2,
+            pool_bekleme_saniyesi=7,
+            baglanti_zaman_asimi_saniyesi=8,
+            sorgu_zaman_asimi_ms=9_000,
+        )
+
+    create_engine.assert_called_once_with(
+        "postgresql+psycopg://user:example_password@localhost/akilli_kasa",
+        connect_args={
+            "connect_timeout": 8,
+            "options": "-c statement_timeout=9000",
+            "application_name": "akilli-kasa",
+        },
+        pool_pre_ping=True,
+        pool_size=4,
+        max_overflow=2,
+        pool_timeout=7,
+    )
+
+
+def test_desteklenmeyen_veritabani_reddedilir() -> None:
+    with pytest.raises(ValueError, match="Yalniz SQLite veya PostgreSQL"):
+        engine_olustur("mysql://localhost/akilli_kasa")
