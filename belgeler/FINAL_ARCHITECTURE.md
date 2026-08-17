@@ -15,6 +15,9 @@ Hyperdrive ilk fazda kullanilmaz. Bu karar `ADR-0016` ile; tablo, kolon, audit v
 migration standartlari `belgeler/POSTGRESQL_SEMA_ANAYASASI.md` ile; hedef domain/tablo
 haritasi `belgeler/POSTGRESQL_HEDEF_VERI_MODELI.md` ile yonetilir. Gercek veri gecisi
 `belgeler/POSTGRESQL_GECIS_VE_DOGRULAMA_PLANI.md` kapilari tamamlanmadan baslamaz.
+Banka, hesap, kart hesabi, fiziksel kart, ekstre, canonical hareket, karsi taraf,
+kredi, taksit, bakiye ve borc snapshot ayrimlarinin kolon sozlesmesi
+`belgeler/POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasindadir.
 
 Veri zinciri `KaynakDosya -> KaynakKayit -> Islem`dir. Ham veri degistirilmez; bir Islem birden cok kaynaktan destek alabilir. Para `Decimal`/`Numeric`, para birimi ISO 4217 kodudur. GELIR, GIDER, gider azaltan IADE ve kaynak-hedef hesapli TRANSFER desteklenir. Isyeri alias'lari ayri satirlardir; kategori agactir.
 

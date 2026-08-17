@@ -62,7 +62,10 @@ Geri donus:
 Isler:
 
 - Aktor/audit tablolarini ekle.
-- Kurum ve finansal urun modelini ekle.
+- Kurum, finansal urun, sahiplik ve maskeli referans modelini ekle.
+- Banka hesabi, kart hesabi, fiziksel/sanal kart, ek hesap ve kredi uzantilarini ekle.
+- Hesap/kart ekstresi ve tarihli urun durum projection'larini ekle.
+- Dis transferler icin karsi taraf ve karsi taraf hesabi modelini ekle.
 - Kisi/personel/istihdam modelini ekle.
 - Bordro normalize tablolarini ekle.
 - Kaynak isleme denemesi ve obje adresi modelini ekle.
@@ -104,13 +107,20 @@ Isler:
 
 - Banka/isveren/saglayici kurumlarini tekillestir.
 - `hesap` kayitlarini finansal urun ve tur uzantilarina ayir.
-- Kart, hesap ve kredi sahipligini kisiye bagla.
+- Kart hesabini fiziksel/sanal karttan ayir; ana/ek kart hamilini kisiye bagla.
+- Kart, hesap ve kredi sahipligini zaman aralikli urun sahipligine bagla.
+- Kaynak banka/kart ekstrelerini ust belge ve yapilandirilmis satirlara ac.
+- Gecis hesaplarini dahili urun veya kanitli dis karsi taraf hesabina donustur.
 - Kredi/taksitleri yeni urun anahtarina tasi.
 - Kaynakli borc kalemlerini snapshot ve urun kalemlerine cevir.
 
 Kabul:
 
 - Kart/hesap/kredi sayilari ve referans sonlari bire bir.
+- Ekstre satirlarindaki kanal, banka kodu/referansi, bakiye, kart hareket turu ve taksit
+  alanlari kayipsizdir.
+- Kart odemesi, iade, dis transfer ve dahili transfer yonleri mevcut canonical sonucla
+  aynidir.
 - Toplam borc ayni kaynak tarihindeki kalemlerden bir kez hesaplanir.
 - Kart odemeleri transfer, kredi bakiyesi stok, taksit odemesi nakit akisi olarak kalir.
 

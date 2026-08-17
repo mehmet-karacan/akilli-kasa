@@ -38,6 +38,15 @@ gelirinden ayri kanit olarak kalir ve canonical hareketle mutabakat bagi kurar.
 `POSTGRESQL_GECIS_VE_DOGRULAMA_PLANI.md` PG0-PG9 kapilarini, cift SQLite/PostgreSQL test
 profilini, tekrar calistirilabilir ETL'yi, bordro/finansal urun backfill'ini, finansal
 invariant matrisini, restore tatbikatini, cutover ve rollback yolunu belirledi.
+Mevcut banka hesap/kart/kredi parser'lari ve analiz katmani kolon seviyesinde yeniden
+denetlendi. `POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` kurum, sube, urun sahipligi, maskeli
+referans, banka hesabi, ek hesap, kart hesabi, fiziksel/sanal kart, hesap/kart ekstresi,
+ekstre satiri, kart/kredi taksiti, karsi taraf, canonical islem bileseni, bakiye, kart
+durumu ve borc snapshot tablolarini tanimladi. Kart hesabi ile kart, ekstre satiri ile
+canonical hareket, bakiye/borc ile gelir-gider birbirinden ayrildi. Mevcut gecis
+hesaplarinin hedefte kanitli karsi taraf ve karsi banka hesabina donusumu belirlendi.
+Finansal domain belge genisletmesi sonrasi 82 test, Ruff, format, mypy, Alembic
+head/current, Markdown kod citi ve diff kontrolleri basarili oldu.
 M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
 Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
 Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda

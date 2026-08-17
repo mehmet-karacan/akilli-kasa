@@ -8,6 +8,10 @@ audit alanlarini profesyonel sinirlara ayirir. Model ilk harici kullaniciya kada
 tek kullanicili kalabilir; ancak satir sahipligi ve otomatik worker islemleri kaynaksiz
 birakilmaz.
 
+Banka, hesap, kart, ekstre, hareket, karsi taraf, kredi, taksit, bakiye ve borc
+alanlarinin kolon seviyesindeki baglayici ayrintisi
+`belgeler/POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasindadir.
+
 ## 2. Domain haritasi
 
 ```text
@@ -20,14 +24,17 @@ Kisi ve istihdam
                               \-> yan_hak_tanimi -> bordro_yan_hak
 
 Kurum ve finansal urun
-  kurum -> finansal_urun -> banka_hesabi
-                         -> kredi_karti
-                         -> kredi -> kredi_taksiti
+  kurum -> kurum_birimi -> finansal_urun -> banka_hesabi -> kart
+                                          -> kart_hesabi -> kart
+                                          -> ek_hesap
+                                          -> kredi -> kredi_taksiti
+  finansal_urun -> finansal_urun_sahibi / finansal_urun_referansi
 
 Kaynak ve canonical finans
   kaynak_dosya -> kaynak_isleme -> kaynak_kayit
   kaynak_kayit <-> islem_kaynagi <-> islem
-  islem -> kategori / isyeri / finansal_urun
+  islem -> kategori / isyeri / finansal_urun / karsi_taraf
+  kaynak_kayit -> hesap_ekstresi_satiri / kart_ekstresi_satiri
 
 Snapshot ve plan
   borc_goruntusu -> borc_goruntusu_kalemi -> finansal_urun
@@ -377,105 +384,16 @@ detayidir.
 
 ## 6. Finansal kurum ve urunler
 
-### 6.1 `finansal_urun`
+Finansal ana model `kurum -> finansal_urun -> tur uzantisi` seklindedir. Sahiplik ve
+maskeli dis referanslar urun ana kaydindan ayri tutulur. Banka hesabi, ek hesap, kart
+hesabi, fiziksel/sanal kart ve kredi birbirinden farkli varliklardir. Ekstre satiri
+canonical islem; limit, bakiye ve borc ise hareket degil tarihli snapshot'tir.
 
-Hesap, kredi karti ve kredinin ortak sahiplik ve kurum bagini tutar.
-
-```text
-id
-kurum_id
-sahip_kisi_id
-ust_urun_id
-public_id
-dis_referans
-referans_sonu
-urun_turu
-durum
-acilis_tarihi
-kapanis_tarihi
-para_birimi
-ad
-aciklama
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-`urun_turu`: `VADESIZ_HESAP | KREDI_KARTI | KREDI | EK_HESAP | YAN_HAK_CUZDANI`.
-Yan hak cuzdaninin canonical gelir/gider disi davranisi degismez.
-
-### 6.2 `banka_hesabi`
-
-```text
-finansal_urun_id
-iban_sonu
-hesap_numarasi_sonu
-sube_kodu
-ek_hesap_limiti
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-### 6.3 `kredi_karti`
-
-```text
-finansal_urun_id
-bagli_odeme_urunu_id
-kart_urun_adi
-kart_sonu
-hesap_kesim_gunu
-son_odeme_gunu
-kart_limiti
-nakit_avans_limiti
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-Tam kart numarasi ve CVV saklanmaz.
-
-### 6.4 `kredi`
-
-Mevcut model finansal urun uzantisina donusur. `banka` metni ve `referans_sonu`
-`finansal_urun` uzerinden gelir.
-
-```text
-finansal_urun_id
-kaynak_dosya_id
-kredi_turu
-sozlesme_referansi
-durum
-kullandirim_tarihi
-bitis_tarihi
-sonraki_taksit_tarihi
-bloke_cozulme_tarihi
-kredi_tutari
-kalan_anapara
-kalan_toplam_borc
-taksit_tutari
-blokeli_tutar
-kapama_tutari
-faiz_orani
-toplam_taksit
-odenen_taksit
-olusturulma_zamani
-olusturan_aktor_id
-guncellenme_zamani
-guncelleyen_aktor_id
-satir_surumu
-```
-
-### 6.5 `kredi_taksiti`
-
-Mevcut anapara, faiz, KKDF, BSMV ve ayrismayan finansman maliyeti semantigi korunur.
-`taksit_tarihi` ve `odeme_tarihi` hedefte `DATE` olur.
+Bu alandaki butun tablolar, kolon siralari, kaynak parser eslemeleri, constraint'ler ve
+raporlama invariantlari `belgeler/POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasinda
+baglayici olarak tanimlanir. Bu ayrim sayesinde ana/ek/sanal kartlar, Mehmet/Betul gibi
+urun sahipleri, kart odemesi, iade, taksit, faiz, vergi, ek hesap ve bankalar arasi
+transferler urun adina veya serbest JSON'a gomulmez.
 
 ## 7. Kaynak ve isleme zinciri
 
@@ -544,16 +462,16 @@ canonical islem olmaya devam eder.
 ## 8. Snapshot, borc ve bakiye
 
 Mevcut `borc_kalemi` banka/tur metniyle tek basina tutuldugu icin urun sahipligi zayiftir.
-Hedefte iki katman kullanilir.
+Hedefte goruntu, urun kalemi ve coklu kaynak bagi kullanilir.
 
 ### 8.1 `borc_goruntusu`
 
 ```text
 id
-kaynak_dosya_id
 durum_zamani
 para_birimi
 toplam_borc
+durum
 aciklama
 olusturulma_zamani
 olusturan_aktor_id
@@ -573,11 +491,22 @@ olusturulma_zamani
 olusturan_aktor_id
 ```
 
+### 8.3 `borc_goruntusu_kaynagi`
+
+```text
+borc_goruntusu_id
+kaynak_dosya_id
+bag_turu
+birincil
+olusturulma_zamani
+olusturan_aktor_id
+```
+
 Toplam borc, ayni tarihin aktif/en guncel urun kalemlerinden bir kez hesaplanir. Yillik
 gider, kredi plani veya kart harcama hacmi snapshot'a eklenmez.
 
-Ileride hesap bakiye tarihcesi istenirse ayni desenle `bakiye_goruntusu` eklenir; mevcut
-`hesap` satirina surekli bakiye yazilmaz.
+Hesap bakiyesi, kart durumu ve kredi durumu da tarihli snapshot'tir; mevcut urun
+satirinin ustune yazilmaz. Ayrintili kolonlar finansal domain sozlugundedir.
 
 ## 9. Kategori, isyeri, kural ve mutabakat
 
@@ -592,8 +521,10 @@ Ileride hesap bakiye tarihcesi istenirse ayni desenle `bakiye_goruntusu` eklenir
 
 | Mevcut | Hedef | Islem |
 | --- | --- | --- |
-| `hesap` | `finansal_urun` + uzanti | kontrollu ayirma |
-| `kredi` | `finansal_urun` + `kredi` | banka/ref tekrarini kaldir |
+| `hesap` banka | `finansal_urun` + `banka_hesabi` | kontrollu ayirma |
+| `hesap` kart | `finansal_urun` + `kart_hesabi` + `kart` | hesap/kart ayrimi |
+| `hesap` gecis | dahili urun veya `karsi_taraf_hesabi` | sahte hesaplari kaldir |
+| `kredi` | `finansal_urun` + `kredi` + durum goruntusu | sozlesme/durum ayrimi |
 | `bordro` | `bordro` + `bordro_kalemi` | JSON kalemleri normalize et |
 | `ucret_bildirimi` | `ucret_sozlesmesi` veya bordro ozel odul kaniti | belge turune gore ayir |
 | `yan_hak_cuzdani` | `finansal_urun` uzantisi veya mevcut adapter tablo | ikinci faz karari |

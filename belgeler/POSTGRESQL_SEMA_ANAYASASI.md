@@ -74,6 +74,9 @@ Saf bag tablolari bu siralama icin belgeli istisnadir. Ornegin `islem_kaynagi`nd
 foreign key birlikte primary key olarak kalabilir; anlamsiz bir surrogate `id`
 eklenmez.
 
+Bire bir uzanti tablolarinda ust varlik foreign key'i ayni zamanda primary key olabilir.
+Ornegin `banka_hesabi.finansal_urun_id`; ayrica ikinci bir `id` uretilmez.
+
 ## 5. Anahtar standardi
 
 ### 5.1 Dahili anahtar
