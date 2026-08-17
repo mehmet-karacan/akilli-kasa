@@ -1,3 +1,4 @@
+from decimal import Decimal
 from unittest.mock import patch
 
 from docx import Document
@@ -5,6 +6,7 @@ from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
 from akilli_kasa.ice_aktarma.belgeler import GorselParser, MetinParser, PdfParser, WordParser
+from akilli_kasa.ice_aktarma.isbankasi_kart_gorsel import parse_sonucu
 from akilli_kasa.ice_aktarma.registry import ParserRegistry
 
 
@@ -44,3 +46,36 @@ def test_gorsel_ocr_sonucu(tmp_path) -> None:
     ):
         sonuc = GorselParser().parse(yol)
     assert sonuc.kayitlar[0].ham_veri["ocr"] is True
+
+
+def test_isbankasi_kart_gorsel_tarih_tutar_ve_durum_eslesir() -> None:
+    tarih_metni = """
+    16
+    Ağu
+    12:28
+    GERÇEKLEŞEN
+    15
+    Ağu
+    09:05
+    """
+    hareket_metni = """
+    BEKLEMEDE
+    Ornek Isyeri Ankara TR - 12:28
+    -240.00 TL
+    Temassiz Odeme
+    GERCEKLESEN
+    Ornek Iade Istanbul TR - 09:05
+    +1.250,75 TL
+    Iptal Edilen MaxiMil:2,50
+    """
+
+    sonuc = parse_sonucu(tarih_metni, hareket_metni, 2026)
+
+    assert len(sonuc.kayitlar) == 2
+    assert sonuc.kayitlar[0].islem_zamani.isoformat() == "2026-08-16T12:28:00"
+    assert sonuc.kayitlar[0].tutar == 240
+    assert sonuc.kayitlar[0].kayit_turu == "KART_HARCAMASI"
+    assert sonuc.kayitlar[0].ham_veri["islem_durumu"] == "BEKLEMEDE"
+    assert sonuc.kayitlar[1].tutar == Decimal("1250.75")
+    assert sonuc.kayitlar[1].kayit_turu == "KART_IADESI"
+    assert sonuc.kayitlar[1].ham_veri["islem_durumu"] == "GERCEKLESEN"

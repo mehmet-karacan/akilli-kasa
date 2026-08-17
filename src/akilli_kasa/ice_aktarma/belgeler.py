@@ -1,12 +1,18 @@
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytesseract
 from docx import Document
 from pdf2image import convert_from_path
-from PIL import Image
+from PIL import Image, ImageOps
 from pypdf import PdfReader
 
+from akilli_kasa.ice_aktarma.isbankasi_kart_gorsel import (
+    dosya_yili,
+    isbankasi_kart_hareket_gorseli_mi,
+    parse_sonucu,
+)
 from akilli_kasa.ice_aktarma.whatsapp import HamKayitDTO, ParseSonucu, tutar_adaylari
 
 
@@ -66,7 +72,7 @@ class WordParser:
 
 
 class GorselParser:
-    ad, surum = "gorsel_ocr", "1.0"
+    ad, surum = "gorsel_ocr", "1.1"
 
     def destekler_mi(self, yol: Path) -> bool:
         return yol.suffix.lower() in {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp"}
@@ -74,6 +80,41 @@ class GorselParser:
     def parse(self, yol: Path) -> ParseSonucu:
         with Image.open(yol) as gorsel:
             metin = pytesseract.image_to_string(gorsel, lang="tur+eng")
+            if isbankasi_kart_hareket_gorseli_mi(metin):
+                genislik, yukseklik = gorsel.size
+                tarih_kirpi = ImageOps.grayscale(
+                    gorsel.crop(
+                        (
+                            int(genislik * 0.015),
+                            int(yukseklik * 0.226),
+                            int(genislik * 0.125),
+                            int(yukseklik * 0.889),
+                        )
+                    )
+                )
+                tarih_metni = pytesseract.image_to_string(
+                    tarih_kirpi.resize((tarih_kirpi.width * 2, tarih_kirpi.height * 2)),
+                    lang="tur+eng",
+                    config="--psm 6",
+                )
+                hareket_metni = pytesseract.image_to_string(
+                    gorsel.crop(
+                        (
+                            int(genislik * 0.12),
+                            int(yukseklik * 0.20),
+                            int(genislik * 0.99),
+                            int(yukseklik * 0.90),
+                        )
+                    ),
+                    lang="tur+eng",
+                    config="--psm 6",
+                )
+                return parse_sonucu(
+                    tarih_metni,
+                    hareket_metni,
+                    dosya_yili(yol.name, datetime.fromtimestamp(yol.stat().st_mtime).year),
+                    metin,
+                )
         return _kayitlar(metin.splitlines(), "GORSEL_OCR", True)
 
 

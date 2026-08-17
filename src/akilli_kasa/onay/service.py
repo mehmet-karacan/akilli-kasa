@@ -36,6 +36,7 @@ class KaynakTopluOnayServisi:
                 .order_by(self._onay_onceligi(), KaynakKayit.islem_zamani, KaynakKayit.id)
             )
         )
+        kanitli_kart_hesaplari = self._kanitli_kart_hesaplari(kayitlar)
         hesaplar = self._hesaplar(kayitlar)
         olusturulan = eslestirilen = atlanan = 0
         try:
@@ -47,9 +48,12 @@ class KaynakTopluOnayServisi:
                 mevcut = self._eslesen_islem(kaynak, tur)
                 if mevcut:
                     self._kaynak_bagla(mevcut, kaynak)
+                    self._kart_kanitini_ekle(kanitli_kart_hesaplari, kaynak, mevcut, tur)
                     eslestirilen += 1
                     continue
-                kaynak_hesap_id, hedef_hesap_id = self._hesap_yonu(kaynak, tur, hesaplar)
+                kaynak_hesap_id, hedef_hesap_id = self._hesap_yonu(
+                    kaynak, tur, hesaplar, kanitli_kart_hesaplari
+                )
                 kaynaktan_islem_olustur(
                     self.session,
                     kaynak,
@@ -128,10 +132,15 @@ class KaynakTopluOnayServisi:
 
     @staticmethod
     def _hesap_yonu(
-        kaynak: KaynakKayit, tur: str, hesaplar: dict[str, Hesap]
+        kaynak: KaynakKayit,
+        tur: str,
+        hesaplar: dict[str, Hesap],
+        kanitli_kart_hesaplari: dict[int, Hesap] | None = None,
     ) -> tuple[int | None, int | None]:
         kart_sonu = kaynak.ham_veri.get("kart_sonu")
-        kart = hesaplar.get(f"kart:{kart_sonu}")
+        kart = hesaplar.get(f"kart:{kart_sonu}") or (kanitli_kart_hesaplari or {}).get(
+            kaynak.kaynak_dosya_id
+        )
         banka_adi = kaynak.ham_veri.get("banka", "isbankasi")
         hesap_sonu = kaynak.ham_veri.get("hesap_sonu")
         banka = hesaplar.get(
@@ -146,6 +155,47 @@ class KaynakTopluOnayServisi:
             return banka.id, hesaplar["diger_banka"].id
         hesap = kart or banka
         return (None, hesap.id) if tur in {"GELIR", "IADE"} else (hesap.id, None)
+
+    def _kanitli_kart_hesaplari(self, kayitlar: list[KaynakKayit]) -> dict[int, Hesap]:
+        adaylar: dict[int, set[int]] = {}
+        for kaynak in kayitlar:
+            if not kaynak.kayit_turu.startswith("KART_") or kaynak.ham_veri.get("kart_sonu"):
+                continue
+            tur = self._tur(kaynak)
+            mevcut = self._eslesen_islem(kaynak, tur)
+            if mevcut is None:
+                continue
+            hesap_id = mevcut.hedef_hesap_id if tur == "IADE" else mevcut.kaynak_hesap_id
+            if hesap_id is None:
+                continue
+            hesap = self.session.get(Hesap, hesap_id)
+            if hesap is not None and hesap.tur == "kredi_karti":
+                adaylar.setdefault(kaynak.kaynak_dosya_id, set()).add(hesap.id)
+        kanitli: dict[int, Hesap] = {}
+        for kaynak_dosya_id, hesap_idleri in adaylar.items():
+            if len(hesap_idleri) != 1:
+                continue
+            hesap = self.session.get(Hesap, next(iter(hesap_idleri)))
+            if hesap is not None:
+                kanitli[kaynak_dosya_id] = hesap
+        return kanitli
+
+    def _kart_kanitini_ekle(
+        self,
+        kanitli: dict[int, Hesap],
+        kaynak: KaynakKayit,
+        islem: Islem,
+        tur: str,
+    ) -> None:
+        if not kaynak.kayit_turu.startswith("KART_") or kaynak.ham_veri.get("kart_sonu"):
+            return
+        hesap_id = islem.hedef_hesap_id if tur == "IADE" else islem.kaynak_hesap_id
+        hesap = self.session.get(Hesap, hesap_id) if hesap_id is not None else None
+        if hesap is None or hesap.tur != "kredi_karti":
+            return
+        mevcut = kanitli.get(kaynak.kaynak_dosya_id)
+        if mevcut is None or mevcut.id == hesap.id:
+            kanitli[kaynak.kaynak_dosya_id] = hesap
 
     def _eslesen_islem(self, kaynak: KaynakKayit, tur: str) -> Islem | None:
         baslangic = kaynak.islem_zamani - timedelta(days=3)

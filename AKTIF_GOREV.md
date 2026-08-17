@@ -355,6 +355,15 @@ Genel Bakis karantina sayisini ve Gelenleri Ac eylemini gosterir. Gelenler liste
 eksik tarih sayisini, nedeni ve tarih iceren ekstre ya da daha net goruntu yukleme
 yonlendirmesini acik/koyu temada gosterir. Uc yeni kart goruntusu sifreli yedek
 sonrasinda yeniden taranarak karantinaya alindi; 20 tarihsiz aday onaysiz kaldi.
+Is Bankasi kart hareketi ekran goruntuleri icin tarih sutunu ile hareket satirlarini
+birlikte okuyan ozel OCR profili eklendi. Uc kaynak yeniden islendi ve karantinadan
+cikarildi; ekrandaki cakisan satirlar ile daha onceki kart ekstresi kanitlari
+mutabakatla birlestirildi. Toplam 16 kaynak satiri 14 benzersiz canonical harekete
+baglandi, tarihsiz ve baglanmamis kayit kalmadi. Ilk iki goruntude kart numarasi
+gorunmedigi icin, ayni hareket zincirindeki kanitli kart hesabi tum gruba aktarildi;
+hareketlerin tamami kredi karti hesabinda ve kategorili olarak dogrulandi. Beklemede
+ve gerceklesen kaynak durumlari ham kanitta korunur. Gercek veri degisikliginden once
+yeni sifreli yerel yedek alindi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle

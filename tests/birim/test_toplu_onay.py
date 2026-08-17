@@ -142,3 +142,129 @@ def test_kart_hesaptan_aktarim_alacagi_iade_degil_transferdir() -> None:
     )
 
     assert KaynakTopluOnayServisi._tur(kaynak) == "TRANSFER"
+
+
+def test_maskesiz_kart_gorseli_eslesen_hareketin_kartini_kullanir(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'kart-gorsel-onay.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        kart = Hesap(ad="Sentetik kredi karti 9999", tur="kredi_karti")
+        session.add(kart)
+        session.flush()
+        mevcut = Islem(
+            tur="GIDER",
+            islem_zamani=datetime(2026, 8, 14, 10, 0),
+            tutar=Decimal("100"),
+            aciklama="Ornek Market Ankara",
+            kaynak_hesap_id=kart.id,
+        )
+        session.add(mevcut)
+        dosya = _kaynak_dosya(session, 5)
+        session.add_all(
+            [
+                KaynakKayit(
+                    kaynak_dosya_id=dosya.id,
+                    sira_no=1,
+                    ham_metin="Ornek Market Ankara",
+                    ham_veri={"banka": "isbankasi", "yon": "GIDER"},
+                    islem_zamani=datetime(2026, 8, 14, 10, 0),
+                    tutar=Decimal("100"),
+                    aciklama="Ornek Market Ankara",
+                    kayit_turu="KART_HARCAMASI",
+                ),
+                KaynakKayit(
+                    kaynak_dosya_id=dosya.id,
+                    sira_no=2,
+                    ham_metin="Ornek Ulasim Ankara",
+                    ham_veri={"banka": "isbankasi", "yon": "GIDER"},
+                    islem_zamani=datetime(2026, 8, 15, 10, 0),
+                    tutar=Decimal("25"),
+                    aciklama="Ornek Ulasim Ankara",
+                    kayit_turu="KART_HARCAMASI",
+                ),
+            ]
+        )
+        session.commit()
+
+        sonuc = KaynakTopluOnayServisi(session).onayla(999)
+
+        yeni = session.scalar(select(Islem).where(Islem.tutar == Decimal("25")))
+        assert sonuc.eslestirilen == 1
+        assert sonuc.olusturulan == 1
+        assert yeni is not None
+        assert yeni.kaynak_hesap_id == kart.id
+
+    engine.dispose()
+
+
+def test_maskesiz_kart_gorselleri_kart_kanitini_sirali_aktarir(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'kart-gorsel-zincir.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        kart = Hesap(ad="Sentetik kredi karti 9999", tur="kredi_karti")
+        session.add(kart)
+        session.flush()
+        session.add(
+            Islem(
+                tur="GIDER",
+                islem_zamani=datetime(2026, 8, 13, 10, 0),
+                tutar=Decimal("10"),
+                aciklama="Ornek ilk hareket",
+                kaynak_hesap_id=kart.id,
+            )
+        )
+        ilk = _kaynak_dosya(session, 6)
+        ikinci = _kaynak_dosya(session, 7)
+        session.add_all(
+            [
+                KaynakKayit(
+                    kaynak_dosya_id=ilk.id,
+                    sira_no=1,
+                    ham_metin="Ornek ilk hareket",
+                    ham_veri={"banka": "isbankasi", "yon": "GIDER"},
+                    islem_zamani=datetime(2026, 8, 13, 10, 0),
+                    tutar=Decimal("10"),
+                    aciklama="Ornek ilk hareket",
+                    kayit_turu="KART_HARCAMASI",
+                ),
+                KaynakKayit(
+                    kaynak_dosya_id=ilk.id,
+                    sira_no=2,
+                    ham_metin="Ornek ortak hareket",
+                    ham_veri={"banka": "isbankasi", "yon": "GIDER"},
+                    islem_zamani=datetime(2026, 8, 14, 10, 0),
+                    tutar=Decimal("20"),
+                    aciklama="Ornek ortak hareket",
+                    kayit_turu="KART_HARCAMASI",
+                ),
+                KaynakKayit(
+                    kaynak_dosya_id=ikinci.id,
+                    sira_no=1,
+                    ham_metin="Ornek ortak hareket",
+                    ham_veri={"banka": "isbankasi", "yon": "GIDER"},
+                    islem_zamani=datetime(2026, 8, 14, 10, 0),
+                    tutar=Decimal("20"),
+                    aciklama="Ornek ortak hareket",
+                    kayit_turu="KART_HARCAMASI",
+                ),
+                KaynakKayit(
+                    kaynak_dosya_id=ikinci.id,
+                    sira_no=2,
+                    ham_metin="Ornek son hareket",
+                    ham_veri={"banka": "isbankasi", "yon": "GIDER"},
+                    islem_zamani=datetime(2026, 8, 15, 10, 0),
+                    tutar=Decimal("30"),
+                    aciklama="Ornek son hareket",
+                    kayit_turu="KART_HARCAMASI",
+                ),
+            ]
+        )
+        session.commit()
+
+        KaynakTopluOnayServisi(session).onayla(999)
+
+        son = session.scalar(select(Islem).where(Islem.tutar == Decimal("30")))
+        assert son is not None
+        assert son.kaynak_hesap_id == kart.id
+
+    engine.dispose()
