@@ -238,7 +238,7 @@ class KaynakTopluOnayServisi:
                 kaynak_kayit_id=kaynak.id,
                 bag_turu="OTOMATIK_MUTABAKAT",
                 guven_skoru=Decimal("100"),
-                birincil=False,
+                birincil_mi=False,
             )
         )
         self.session.flush()

@@ -147,7 +147,16 @@ idempotent aktarildi. Yetim FK ve canonical hareket farki sifir, golge katalog b
 bir, tekrar kosusu sifir yeni satirdir. Custom dump ayri PostgreSQL veritabanina
 yuklenip verify tekrar gecti. Kredi odeme olaylari ve taksit dagitimlari hedef kaynak
 kaydi ile canonical hareket kimligine bagimli oldugundan `KAYNAK_ISLEM` diliminde
-kurulacak. Siradaki aktif dilim `KAYNAK_ISLEM`dir.
+kurulacak.
+
+KAYNAK_ISLEM dilimi `5c7eb54a7b7c` migration'i ile tamamlandi. Kaynak dosya, parser
+kosusu ve ham satir kimlikleri; canonical islem, kaynak bagi ve iki ayakli hareket;
+banka/kart ekstresi, kanitli kart taksiti yansimasi, kart hesabi odemesi ve bordro
+odeme eslesmesi hedef PostgreSQL'e atomik ve idempotent aktarildi. Gercek aktarimda
+1.695 ham kayit, 1.335 islem, 1.635 kaynak bagi ve 2.670 ayak mutabik; yetim FK sifir,
+ikinci kosu sifir yeni satirdir. Custom dump/restore verify gecti. Kanitsiz gelecek
+taksit veya kredi odeme dagitimi uretilmedi. Siradaki aktif dilim
+`KATEGORI_MUTABAKAT`tir.
 
 P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
 satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.

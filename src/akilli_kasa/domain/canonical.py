@@ -56,7 +56,7 @@ def kaynaktan_islem_olustur(
             kaynak_kayit_id=kaynak.id,
             bag_turu="KULLANICI_ONAYI",
             guven_skoru=Decimal("100"),
-            birincil=True,
+            birincil_mi=True,
         )
     )
     if commit:

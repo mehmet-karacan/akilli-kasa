@@ -27,6 +27,7 @@ from akilli_kasa.finansal_urun.models import (
     FinansalUrunReferansi,
     FinansalUrunSahibi,
 )
+from akilli_kasa.hareket_hedef.models import IslemAyagi, KartHesabiOdemesi
 from akilli_kasa.kimlik.models import Kisi, Kullanici, KullaniciKimlikSaglayici
 from akilli_kasa.kisi_borcu.models import (
     DegerBirimi,
@@ -131,6 +132,62 @@ def test_kurum_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
         "guncellenme_zamani",
         "guncelleyen_kullanici_id",
         "versiyon_no",
+    ]
+
+
+def test_kaynak_islem_ve_hareket_hedef_kolon_sirasi_sozlesmesi() -> None:
+    yeni_tablolar = {
+        "kaynak_isleme",
+        "belge_karantina_nedeni",
+        "islem_ayagi",
+        "islem_bileseni",
+        "hesap_ekstresi",
+        "hesap_ekstresi_satiri",
+        "kart_ekstresi",
+        "kart_ekstresi_satiri",
+        "kart_taksit_plani",
+        "kart_taksiti",
+        "kart_taksit_yansimasi",
+        "kart_hesabi_odemesi",
+        "kart_ekstresi_odeme_dagitimi",
+        "kredi_odeme_olayi",
+        "kredi_odeme_dagitimi",
+        "kredi_odeme_dagitimi_bileseni",
+        "bordro_odeme_eslesmesi",
+    }
+    assert yeni_tablolar <= set(Base.metadata.tables)
+    for tablo_adi in yeni_tablolar:
+        kolonlar = list(Base.metadata.tables[tablo_adi].columns.keys())
+        assert kolonlar[0] == "id"
+        assert kolonlar.index("uuid") < kolonlar.index("olusturulma_zamani")
+
+    assert list(IslemAyagi.__table__.columns.keys()) == [
+        "id",
+        "islem_id",
+        "finansal_urun_id",
+        "kisi_borc_iliskisi_id",
+        "sira_no",
+        "ayak_turu",
+        "yon",
+        "tutar",
+        "para_birimi",
+        "aciklama",
+        "uuid",
+        "olusturulma_zamani",
+        "olusturan_kullanici_id",
+    ]
+    assert list(KartHesabiOdemesi.__table__.columns.keys()) == [
+        "id",
+        "kart_hesabi_id",
+        "islem_id",
+        "kaynak_kayit_id",
+        "odeme_tarihi",
+        "odeme_tutari",
+        "para_birimi",
+        "mutabakat_durumu",
+        "uuid",
+        "olusturulma_zamani",
+        "olusturan_kullanici_id",
     ]
 
 

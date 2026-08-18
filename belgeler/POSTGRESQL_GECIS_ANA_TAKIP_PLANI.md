@@ -138,8 +138,8 @@ Son guncelleme: 2026-08-19
 | `FINANSAL_URUN` | `GECTI` | Ortak urun, temporal sahiplik ve maskeli referans semasi; iki DB kontrati; atomik/idempotent gercek ETL; API golge okuma ve restore tatbikati | Alt tip ayrintilari bilerek `BEKLIYOR`; banka/kart ve kredi dilimleri kendi detay tablolarinda tamamlayacak | `BANKA_KART` dilimine gec |
 | `BANKA_KART` | `GECTI` | Banka/ek hesap/kart hesabi/kart ayrimi, limit ve borc snapshot'lari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Ekstre, satir ve taksit yansimasi hedef kaynak kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KREDI` dilimine gec |
 | `KREDI` | `GECTI` | Kredi sozlesmesi, versiyonlu odeme plani, taksit bilesenleri ve append-only durum kanitlari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Odeme olayi ve taksit dagitimi hedef canonical hareket kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KAYNAK_ISLEM` dilimine gec |
-| `KAYNAK_ISLEM` | `BEKLIYOR` | Legacy kaynak ve canonical islem zinciri calisiyor | Cok ayakli islem modeli ve idempotent kaynak eslemesi | Urun/kredi dilimleri sonrasinda basla |
-| `KATEGORI_MUTABAKAT` | `BEKLIYOR` | Legacy kategori, kural ve mutabakat servisleri calisiyor | Hedef tablo kartlari ve alias/karsi taraf ayrimi | KAYNAK_ISLEM sonrasinda basla |
+| `KAYNAK_ISLEM` | `GECTI` | Kaynak/isleme/ham kayit kimligi, cok ayakli hareket, banka-kart ekstresi, kanitli kart taksiti yansimasi ve kart odemesi; iki DB kontrati; atomik/idempotent gercek ETL; canonical katalog mutabakati ve restore tatbikati | Belirsiz kredi odeme adaylari kanitsiz tahsis edilmedi; mutabakat karari sonraki dilimdedir | `KATEGORI_MUTABAKAT` dilimine gec |
+| `KATEGORI_MUTABAKAT` | `DEVAM EDIYOR` | Legacy kategori, kural ve mutabakat servisleri calisiyor | Hedef tablo kartlari, alias/karsi taraf ayrimi ve belirsiz kredi odeme karar kuyrugu | Hedef sozlugu ve migration'i tamamla |
 | `RAPOR_SNAPSHOT` | `BEKLIYOR` | Mevcut Dashboard/API SQLite'ta calisiyor | Tum domainlerden sifir farkli view ve API parity | Domain gecisleri sonrasinda basla |
 | `CLOUD_PROVA` | `BEKLIYOR` | Saglayici ve hedef mimari secili | Yerel dilimler, gercek cloud kaynagi onayi, roller, restore tatbikati | Kullanici onayi sonrasinda basla |
 | `CUTOVER` | `BEKLIYOR` | Cutover sirasi belgeli | PG0-PG8/G0-G7 kapilari ve kullanici bakim penceresi onayi | En son uygulanir |
@@ -204,6 +204,36 @@ Sonraki adim:
 ```
 
 ## 9. Ilerleme gunlugu
+
+### 2026-08-19 - KAYNAK_ISLEM gecti
+
+- `KAYNAK_ISLEM`: `BEKLIYOR -> GECTI`; hedef yerel Docker PostgreSQL 17 pilotu ve
+  Alembic `5c7eb54a7b7c` revision'idir.
+- `POSTGRESQL_KAYNAK_ISLEM_SOZLUGU.md` kaynak dosya/isleme/ham kayit, canonical islem,
+  ayak/bilesen, banka-kart ekstresi, kart taksiti yansimasi, kart hesabi odemesi,
+  kredi odeme/dagitim ve bordro odeme eslesmesi sinirlarini kilitledi.
+- Yerel SQLite mutasyonundan once sifreli tam yedek alindi; arsiv ayri dizine acildi,
+  manifest ve SQLite butunlugu dogrulandi. Legacy kaynak, isleme, kayit, islem ve
+  kaynak baglari deterministik UUIDv5 ile geriye donuk dolduruldu.
+- Temiz SQLite ile PostgreSQL 17 upgrade-downgrade-upgrade zinciri gecti. UUID
+  degismezligi ve append-only kaynak/kanit tablolari iki DB'de dogrulandi. PostgreSQL
+  composite anahtardan identity anahtara geciste sequence/default acigi gercek kuru
+  provada yakalanip migration icinde kalici duzeltildi.
+- Gercek ETL kuru provasi kalici satir birakmadi; hata enjeksiyonu tam rollback oldu.
+  Kalici aktarim 1.695 ham kaydi, 1.335 canonical islemi, 1.635 kaynak bagini ve her
+  hareket icin iki ayak olmak uzere 2.670 hareket ayagini mutabik tasidi. Ikinci kosu
+  sifir yeni satir uretti; yetim FK sifirdir.
+- Yedi banka hesap ekstresi/725 satir ile 14 kart ekstresi/737 satir kuruldu. Yalniz
+  ilk taksiti ve ekstre yansimasi gozlenen 12 kart plani, 22 taksit ve 22 yansima
+  olusturuldu; gelecek veya orijinal tutar uydurulmadi. 61 kart hesabi odemesi
+  canonical transfer olarak baglandi; taksitlere kanitsiz dagitilmadi.
+- Dord bordro-banka odemesi ayni donem ve bire bir net tutar kanitiyla eslesti. Birden
+  cok esit adayi bulunan kredi odemeleri otomatik secilmedi; karar sonraki
+  `KATEGORI_MUTABAKAT` dilimine acik devredildi.
+- PostgreSQL custom dump ayri restore test veritabanina acildi; UUID kapsami,
+  canonical katalog, iki-ayak denklemi ve yetim FK kontrolu tekrar gecti.
+- Yazma otoritesi degismedi; SQLite ana uygulamanin tek yazma kaynagidir. Cloud'a veri
+  cikmadi.
 
 ### 2026-08-18 - Baslangic standardi
 

@@ -1,3 +1,4 @@
+import uuid as uuid_lib
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -5,13 +6,16 @@ from enum import StrEnum
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -41,9 +45,44 @@ class KaynakDosya(Base):
     durum: Mapped[str] = mapped_column(String(20), default="BEKLIYOR")
     parser_adi: Mapped[str | None] = mapped_column(String(100))
     parser_surumu: Mapped[str | None] = mapped_column(String(30))
+    uuid: Mapped[uuid_lib.UUID] = mapped_column(Uuid, default=uuid_lib.uuid4, unique=True)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
     islenme_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hata_ozeti: Mapped[str | None] = mapped_column(String(500))
+
+
+class KaynakIsleme(Base):
+    __tablename__ = "kaynak_isleme"
+    __table_args__ = (
+        UniqueConstraint(
+            "kaynak_dosya_id",
+            "isleyici_adi",
+            "isleyici_surumu",
+            "deneme_no",
+            name="uq_kaynak_isleme_deneme",
+        ),
+        CheckConstraint("deneme_no>0", name="deneme_no_pozitif"),
+        CheckConstraint(
+            "durum IN ('BASLADI', 'TAMAMLANDI', 'BASARISIZ', 'KARANTINA')",
+            name="durum_gecerli",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    kaynak_dosya_id: Mapped[int] = mapped_column(ForeignKey("kaynak_dosya.id"), index=True)
+    onceki_isleme_id: Mapped[int | None] = mapped_column(ForeignKey("kaynak_isleme.id"))
+    isleyici_adi: Mapped[str] = mapped_column(String(100))
+    isleyici_surumu: Mapped[str] = mapped_column(String(30))
+    deneme_no: Mapped[int] = mapped_column(Integer)
+    calistirici_turu: Mapped[str] = mapped_column(String(30))
+    durum: Mapped[str] = mapped_column(String(20))
+    baslama_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    bitis_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hata_kodu: Mapped[str | None] = mapped_column(String(50))
+    hata_ozeti: Mapped[str | None] = mapped_column(String(500))
+    uuid: Mapped[uuid_lib.UUID] = mapped_column(Uuid, default=uuid_lib.uuid4, unique=True)
+    olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+    olusturan_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
 
 
 class KaynakKayit(Base):
@@ -51,6 +90,7 @@ class KaynakKayit(Base):
     __table_args__ = (UniqueConstraint("kaynak_dosya_id", "sira_no"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     kaynak_dosya_id: Mapped[int] = mapped_column(ForeignKey("kaynak_dosya.id", ondelete="CASCADE"))
+    kaynak_isleme_id: Mapped[int | None] = mapped_column(ForeignKey("kaynak_isleme.id"))
     sira_no: Mapped[int] = mapped_column(Integer)
     ham_metin: Mapped[str] = mapped_column(Text)
     ham_veri: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -61,6 +101,7 @@ class KaynakKayit(Base):
     gonderen: Mapped[str | None] = mapped_column(String(255))
     kaynak_hesap_referansi: Mapped[str | None] = mapped_column(String(255))
     kayit_turu: Mapped[str] = mapped_column(String(30))
+    uuid: Mapped[uuid_lib.UUID] = mapped_column(Uuid, default=uuid_lib.uuid4, unique=True)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
 
 
@@ -110,6 +151,8 @@ class Islem(Base):
     __tablename__ = "islem"
     id: Mapped[int] = mapped_column(primary_key=True)
     tur: Mapped[str] = mapped_column(String(20), index=True)
+    durum: Mapped[str] = mapped_column(String(20), default="ONAYLANDI")
+    duzelttigi_islem_id: Mapped[int | None] = mapped_column(ForeignKey("islem.id"))
     islem_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     tutar: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
@@ -119,22 +162,37 @@ class Islem(Base):
     isyeri_id: Mapped[int | None] = mapped_column(ForeignKey("isyeri.id"))
     kategori_id: Mapped[int | None] = mapped_column(ForeignKey("kategori.id"))
     raporlama_disi: Mapped[bool] = mapped_column(Boolean, default=False)
+    uuid: Mapped[uuid_lib.UUID] = mapped_column(Uuid, default=uuid_lib.uuid4, unique=True)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
     guncellenme_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+    olusturan_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
+    guncelleyen_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
+    versiyon_no: Mapped[int] = mapped_column(Integer, default=1)
     kaynaklar: Mapped[list["IslemKaynagi"]] = relationship(cascade="all, delete-orphan")
 
 
 class IslemKaynagi(Base):
     __tablename__ = "islem_kaynagi"
-    __table_args__ = (UniqueConstraint("kaynak_kayit_id"),)
-    islem_id: Mapped[int] = mapped_column(
-        ForeignKey("islem.id", ondelete="CASCADE"), primary_key=True
+    __table_args__ = (
+        UniqueConstraint("islem_id", "kaynak_kayit_id", name="uq_islem_kaynagi_bag"),
+        CheckConstraint("eslesen_tutar IS NULL OR eslesen_tutar>=0", name="tutar_negatif_degil"),
+        CheckConstraint(
+            "guven_skoru IS NULL OR guven_skoru BETWEEN 0 AND 100",
+            name="guven_skoru_gecerli",
+        ),
     )
-    kaynak_kayit_id: Mapped[int] = mapped_column(ForeignKey("kaynak_kayit.id"), primary_key=True)
+    id: Mapped[int] = mapped_column(Integer, Identity(), primary_key=True)
+    islem_id: Mapped[int] = mapped_column(ForeignKey("islem.id", ondelete="CASCADE"))
+    kaynak_kayit_id: Mapped[int] = mapped_column(ForeignKey("kaynak_kayit.id"))
     bag_turu: Mapped[str] = mapped_column(String(30))
+    eslesen_tutar: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
     guven_skoru: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
-    birincil: Mapped[bool] = mapped_column(Boolean, default=False)
+    birincil_mi: Mapped[bool] = mapped_column(Boolean, default=False)
+    algoritma_surumu: Mapped[str | None] = mapped_column(String(30))
+    karar_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
+    uuid: Mapped[uuid_lib.UUID] = mapped_column(Uuid, default=uuid_lib.uuid4, unique=True)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+    olusturan_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
 
 
 class Kural(Base):

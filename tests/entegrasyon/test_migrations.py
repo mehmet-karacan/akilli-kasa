@@ -337,14 +337,15 @@ def _bordro_kanit_kisitlarini_dogrula(db_url: str) -> None:
                         text(
                             "INSERT INTO kaynak_dosya "
                             "(sha256, orijinal_ad, saklanan_yol, kaynak_turu, "
-                            "boyut_bayt, durum, olusturulma_zamani) VALUES "
-                            "(:sha, :ad, :yol, 'TEST', 1, 'ISLENDI', :zaman) "
+                            "boyut_bayt, durum, uuid, olusturulma_zamani) VALUES "
+                            "(:sha, :ad, :yol, 'TEST', 1, 'ISLENDI', :uuid, :zaman) "
                             "RETURNING id"
                         ),
                         {
                             "sha": f"{sira:064x}",
                             "ad": f"sentetik-{sira}.pdf",
                             "yol": f"/sentetik/{sira}",
+                            "uuid": str(uuid.uuid4()),
                             "zaman": datetime(2026, 1, 1, tzinfo=UTC),
                         },
                     ).scalar_one()
@@ -820,11 +821,15 @@ def _kredi_kisitlarini_dogrula(db_url: str) -> None:
             source_file_id = connection.execute(
                 text(
                     "INSERT INTO kaynak_dosya (sha256, orijinal_ad, saklanan_yol, "
-                    "kaynak_turu, boyut_bayt, durum, olusturulma_zamani) VALUES "
+                    "kaynak_turu, boyut_bayt, durum, uuid, olusturulma_zamani) VALUES "
                     "(:sha, 'plan.pdf', 'plan.pdf', 'KREDI_ODEME_PLANI', 1, "
-                    "'ISLENDI', :time) RETURNING id"
+                    "'ISLENDI', :uuid, :time) RETURNING id"
                 ),
-                {"sha": "e" * 64, "time": datetime(2026, 1, 1, tzinfo=UTC)},
+                {
+                    "sha": "e" * 64,
+                    "uuid": str(uuid.uuid4()),
+                    "time": datetime(2026, 1, 1, tzinfo=UTC),
+                },
             ).scalar_one()
             contract_id = connection.execute(
                 text(
@@ -894,6 +899,77 @@ def _kredi_kisitlarini_dogrula(db_url: str) -> None:
             connection.execute(
                 text("UPDATE kredi_durum_goruntusu SET kalan_toplam_borc=90 WHERE uuid=:uuid"),
                 {"uuid": snapshot_uuid},
+            )
+    finally:
+        engine.dispose()
+
+
+def _kaynak_islem_kisitlarini_dogrula(db_url: str) -> None:
+    engine = engine_olustur(db_url)
+    try:
+        with engine.begin() as connection:
+            user_id = connection.execute(
+                text("SELECT id FROM kullanici WHERE kullanici_adi='system-bootstrap'")
+            ).scalar_one()
+            source_uuid = str(uuid.uuid4())
+            source_file_id = connection.execute(
+                text(
+                    "INSERT INTO kaynak_dosya (sha256, orijinal_ad, saklanan_yol, "
+                    "kaynak_turu, boyut_bayt, durum, uuid, olusturulma_zamani) VALUES "
+                    "(:sha, 'hareket.pdf', 'hareket.pdf', 'TEST', 1, 'ISLENDI', "
+                    ":uuid, :time) RETURNING id"
+                ),
+                {
+                    "sha": "f" * 64,
+                    "uuid": source_uuid,
+                    "time": datetime(2026, 1, 1, tzinfo=UTC),
+                },
+            ).scalar_one()
+            processing_id = connection.execute(
+                text(
+                    "INSERT INTO kaynak_isleme (kaynak_dosya_id, isleyici_adi, "
+                    "isleyici_surumu, deneme_no, calistirici_turu, durum, "
+                    "baslama_zamani, bitis_zamani, uuid, olusturulma_zamani, "
+                    "olusturan_kullanici_id) VALUES (:file_id, 'test', '1', 1, "
+                    "'TEST', 'TAMAMLANDI', :time, :time, :uuid, :time, :user_id) "
+                    "RETURNING id"
+                ),
+                {
+                    "file_id": source_file_id,
+                    "time": datetime(2026, 1, 1, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            ).scalar_one()
+            record_uuid = str(uuid.uuid4())
+            connection.execute(
+                text(
+                    "INSERT INTO kaynak_kayit (kaynak_dosya_id, kaynak_isleme_id, "
+                    "sira_no, ham_metin, ham_veri, para_birimi, kayit_turu, uuid, "
+                    "olusturulma_zamani) VALUES (:file_id, :processing_id, 1, "
+                    "'sentetik', '{}', 'TRY', 'MESAJ', :uuid, :time)"
+                ),
+                {
+                    "file_id": source_file_id,
+                    "processing_id": processing_id,
+                    "uuid": record_uuid,
+                    "time": datetime(2026, 1, 1, tzinfo=UTC),
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE kaynak_dosya SET uuid=:new_uuid WHERE uuid=:uuid"),
+                {"new_uuid": str(uuid.uuid4()), "uuid": source_uuid},
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE kaynak_kayit SET ham_metin='degisti' WHERE uuid=:uuid"),
+                {"uuid": record_uuid},
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM kaynak_kayit WHERE uuid=:uuid"), {"uuid": record_uuid}
             )
     finally:
         engine.dispose()
@@ -987,6 +1063,21 @@ def test_sqlite_kredi_migration_kisitlari(tmp_path, monkeypatch) -> None:
         ayarlari_al.cache_clear()
 
 
+def test_sqlite_kaynak_islem_migration_kisitlari(tmp_path, monkeypatch) -> None:
+    db_url = f"sqlite:///{tmp_path / 'kaynak-islem-migration.db'}"
+    monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
+    from akilli_kasa.config import ayarlari_al
+
+    ayarlari_al.cache_clear()
+    config = Config("alembic.ini")
+    try:
+        command.upgrade(config, "head")
+        _kaynak_islem_kisitlarini_dogrula(db_url)
+    finally:
+        command.downgrade(config, "base")
+        ayarlari_al.cache_clear()
+
+
 def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     db_url = os.getenv("AKILLI_KASA_TEST_POSTGRES_URL")
     if not db_url:
@@ -1009,6 +1100,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
         _finansal_urun_kisitlarini_dogrula(db_url)
         _banka_kart_kisitlarini_dogrula(db_url)
         _kredi_kisitlarini_dogrula(db_url)
+        _kaynak_islem_kisitlarini_dogrula(db_url)
     finally:
         command.downgrade(config, "base")
         ayarlari_al.cache_clear()

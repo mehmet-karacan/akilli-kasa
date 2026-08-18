@@ -78,7 +78,7 @@ class MutabakatServisi:
                     kaynak_kayit_id=k.id,
                     bag_turu="MUTABAKAT",
                     guven_skoru=aday.toplam_skor,
-                    birincil=i == 0,
+                    birincil_mi=i == 0,
                 )
                 for i, k in enumerate(kayitlar)
             ]
