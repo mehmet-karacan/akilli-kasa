@@ -14,6 +14,11 @@ from akilli_kasa.db import hedef_modeller  # noqa: F401
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
 from akilli_kasa.domain import models  # noqa: F401
+from akilli_kasa.finansal_urun.models import (
+    FinansalUrun,
+    FinansalUrunReferansi,
+    FinansalUrunSahibi,
+)
 from akilli_kasa.kimlik.models import Kisi, Kullanici, KullaniciKimlikSaglayici
 from akilli_kasa.kisi_borcu.models import (
     DegerBirimi,
@@ -112,6 +117,35 @@ def test_kurum_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
         "guncelleyen_kullanici_id",
         "versiyon_no",
     ]
+
+
+def test_finansal_urun_kolon_sirasi_sozlesmesi() -> None:
+    assert list(Base.metadata.tables["finansal_urun"].columns) == list(
+        FinansalUrun.__table__.columns
+    )
+    assert list(Base.metadata.tables["finansal_urun"].columns.keys()) == [
+        "id",
+        "kurum_id",
+        "kurum_birimi_id",
+        "ust_finansal_urun_id",
+        "urun_kodu",
+        "urun_turu",
+        "durum",
+        "detay_durumu",
+        "acilis_tarihi",
+        "kapanis_tarihi",
+        "para_birimi",
+        "ad",
+        "aciklama",
+        "uuid",
+        "olusturulma_zamani",
+        "olusturan_kullanici_id",
+        "guncellenme_zamani",
+        "guncelleyen_kullanici_id",
+        "versiyon_no",
+    ]
+    assert FinansalUrunSahibi.__tablename__ == "finansal_urun_sahibi"
+    assert FinansalUrunReferansi.__tablename__ == "finansal_urun_referansi"
 
 
 def test_personel_cekirdek_kolon_sirasi_sozlesmesi() -> None:

@@ -49,6 +49,24 @@ def _banka_adi(hesap: Hesap) -> str:
     return hesap.ad.split(" vadesiz", 1)[0].split(" kredi", 1)[0]
 
 
+def finansal_urun_katalogu(session: Session) -> list[dict[str, object]]:
+    """Gecis hesaplari haric salt-okunur ortak finansal urun katalogunu dondur."""
+
+    turler = {"banka": "BANKA_HESABI", "kredi_karti": "KART_HESABI", "kredi": "KREDI"}
+    return sorted(
+        [
+            {
+                "ad": row.ad,
+                "tur": turler[row.tur],
+                "para_birimi": row.para_birimi,
+                "durum": "AKTIF" if row.aktif else "KAPALI",
+            }
+            for row in session.scalars(select(Hesap).where(Hesap.tur.in_(tuple(turler))))
+        ],
+        key=lambda item: (str(item["ad"]).casefold(), str(item["tur"])),
+    )
+
+
 def _aciklamadaki_karsi_banka(aciklama: str) -> str | None:
     """Transfer aciklamasindaki acik banka adini sunum etiketi olarak kullanir."""
 

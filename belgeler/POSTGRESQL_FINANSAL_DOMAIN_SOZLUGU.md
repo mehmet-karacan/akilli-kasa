@@ -59,6 +59,21 @@ Temporal araliklar cakismayacak bicimde korunur.
 Maskeli IBAN, hesap, kart, kredi ve musteri referanslarini kaynak sistemi ve
 gecerlilik araligiyla tutar. Tam kart/CVV saklanmaz.
 
+### FINANSAL_URUN uygulama fazi karari
+
+Ortak kimlik diliminde `detay_durumu` yalniz `BEKLIYOR` olabilir. Bu alan urunun
+gercek yasam dongusu olan `durum`dan ayridir ve kaynak urun kanitini kaybetmeden,
+fiziksel alt tip tablosunun henuz kurulmadigini aciklar.
+
+- `BANKA_KART` migration'i banka hesabi, ek hesap ve kart hesabi ayrintilarini ekler.
+- `KREDI` migration'i kredi ve versiyonlu odeme plani ayrintilarini ekler.
+- Ilgili migration tamamlanmadan `detay_durumu = TAMAM` yapilamaz.
+- `TAMAM` durumunda urun turune uygun tam bir alt tip satiri ve diger alt tiplerde
+  sifir satir bulunmasi kontrollu servis ile reconciliation testinde zorunludur.
+- Legacy `gecis` hesaplari finansal urun degildir.
+- Referansta yalniz dort rakam saklanir. Tam IBAN, kart ve hesap numarasi tabloya,
+  loga, manifeste veya API cevabina giremez.
+
 ## 4. Banka hesabi ve ek hesap
 
 ### `banka_hesabi`

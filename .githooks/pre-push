@@ -16,4 +16,4 @@ migration_db="$(mktemp /tmp/akilli-kasa-pre-push.XXXXXX)"
 trap 'rm -f "$migration_db"' EXIT INT TERM
 AKILLI_KASA_DB_URL="sqlite:///$migration_db" uv run alembic upgrade head
 current="$(AKILLI_KASA_DB_URL="sqlite:///$migration_db" uv run alembic current | tail -n 1)"
-test "$current" = "d5e8f3b0c721 (head)"
+test "$current" = "2ad38a7b42e4 (head)"

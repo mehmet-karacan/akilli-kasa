@@ -121,6 +121,15 @@ ve borcsuz mevcut kart aktif olarak kaydedildi; kart limitleri finansal harekett
 hesap ozelliginde tutulur. Halkbank icin hesap, kredi ve kart veri toplama tamamlandi.
 
 ## Testler ve Sonuclari
+FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
+temporal sahiplik ve maskeli referans semasi SQLite ile PostgreSQL 17'de gecti. Gercek
+13 urun Git disi eslemeyle atomik ve idempotent aktarildi; gecis hesaplari disarida,
+yetim FK ve tam referans sizintisi sifir, canonical hareket farki sifir ve API golge
+okumasi esittir. Custom dump ayri PostgreSQL veritabanina geri yuklenip ayni verify
+tekrar calistirildi. Alt tip ayrintilari uydurulmadi ve `BANKA_KART`/`KREDI` dilimleri
+icin acik `BEKLIYOR` durumunda birakildi. Cloud'a veri cikmadi; SQLite tek uygulama
+yazma otoritesidir.
+
 P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
 satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.
 SQLite integrity ve Alembic head/current dogrulamalari basarili oldu. Gercek satir

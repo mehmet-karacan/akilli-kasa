@@ -135,7 +135,7 @@ Son guncelleme: 2026-08-18
 | `KISI_BORCU` | `GECTI` | Bes hedef tablo, sifreli yedek/restore, atomic ve idempotent gercek veri ETL'si, UUID/FK/domain/API golge okuma ve PostgreSQL restore tatbikati | Gecersiz tarihli degerleme tahmin edilmedi; yeni kanit gelirse ayri append-only kayit olacak | `KURUM` sozlugune gec |
 | `KURUM` | `GECTI` | Sozluk, ORM, iki DB migration/constraint testi, atomic ve idempotent gercek ETL, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati | Kaynakta olmayan kurum birimi uretilmedi; sonraki kanit ayri idempotent genisletmedir | `PERSONEL_BORDRO` migration'ina gec |
 | `PERSONEL_BORDRO` | `GECTI` | Acik Git disi kisi/isveren eslemesi; personel/istihdam/ucret/yan hak ve normalize bordro kanit semasi; idempotent gercek ETL; UUID/FK/domain mutabakati; bordro API golge okuma ve restore tatbikati | `bordro_odeme_eslesmesi` hedef canonical `islem` kimligine bagimli oldugu icin `KAYNAK_ISLEM` kapsamindadir | `FINANSAL_URUN` sozlugunu ve alt tip butunlugunu kilitle |
-| `FINANSAL_URUN` | `BEKLIYOR` | Hedef domain sozlugu taslagi var | Alt tip butunlugu, sahiplik temporal kurali ve indeks matrisi | KURUM ve PERSONEL_BORDRO sonrasinda kilitle |
+| `FINANSAL_URUN` | `GECTI` | Ortak urun, temporal sahiplik ve maskeli referans semasi; iki DB kontrati; atomik/idempotent gercek ETL; API golge okuma ve restore tatbikati | Alt tip ayrintilari bilerek `BEKLIYOR`; banka/kart ve kredi dilimleri kendi detay tablolarinda tamamlayacak | `BANKA_KART` dilimine gec |
 | `BANKA_KART` | `BEKLIYOR` | Legacy hesap/kart/ekstre verisi ve parser'lar var | Kart hesabi-kart ayrimi, ekstre ve taksit yansimasi migration'i | FINANSAL_URUN sonrasinda basla |
 | `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | FINANSAL_URUN sonrasinda basla |
 | `KAYNAK_ISLEM` | `BEKLIYOR` | Legacy kaynak ve canonical islem zinciri calisiyor | Cok ayakli islem modeli ve idempotent kaynak eslemesi | Urun/kredi dilimleri sonrasinda basla |
@@ -337,6 +337,27 @@ Sonraki adim:
   `KAYNAK_ISLEM` diliminde eklenecektir.
 - Cloud'a veri cikmadi ve uygulamanin yazma otoritesi degismedi; SQLite tek yazma
   kaynagidir. Sonraki bagimli domain `FINANSAL_URUN`dur.
+
+### 2026-08-18 - FINANSAL_URUN gecti
+
+- `FINANSAL_URUN`: `BEKLIYOR -> GECTI`; hedef yerel Docker PostgreSQL 17 pilotu ve
+  Alembic `2ad38a7b42e4` revision'idir.
+- Ortak urun, temporal sahiplik ve maskeli referans tablolari iki veritabaninda ayni
+  constraint, indeks ve UUID/append-only korumalarina sahiptir. Alt tur satiri varmis
+  gibi gosterilmez; 13 urun `detay_durumu = BEKLIYOR` durumunda, sonraki `BANKA_KART`
+  ve `KREDI` dilimleri icin olculebilir girdi olarak aktarildi.
+- Git disi esleme manifesti kisi UUID'sini ve her legacy hesap icin kanitli banka
+  UUID'sini tutar. Uc gecis hesabi urun olmadi. Tam IBAN, kart veya hesap numarasi
+  tasinmadi; yalniz dort haneli maskeli referans kaniti saklandi.
+- Dry-run kalici satir birakmadi; hata enjeksiyonu transaction'i tamamen geri aldi.
+  Ilk aktarim 13 urunu sahiplik ve referanslariyla olusturdu, ikinci kosu sifir yeni
+  satir uretti. Yetim FK ve tam referans sizintisi sifir; canonical hareket farki
+  sifirdir.
+- `/api/v1/analiz/finansal-urunler` ile PostgreSQL hedef katalog sorgusunun normalize
+  cevap, siralama, durum, tur ve para birimi bire bir aynidir.
+- Custom dump ayri PostgreSQL restore veritabanina acildi; ayni verify ve golge okuma
+  tekrar gecti, gecici hedef kaldirildi. Cloud'a veri cikmadi ve SQLite tek uygulama
+  yazma otoritesidir. Sonraki domain `BANKA_KART`tir.
 
 ## 10. Raporlama kurali
 

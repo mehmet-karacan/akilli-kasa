@@ -12,6 +12,7 @@ from akilli_kasa.analiz.service import (
     bordro_ozeti,
     dashboard_ozeti,
     finans_ozeti,
+    finansal_urun_katalogu,
     kategori_ozeti,
     son_hareketler,
 )
@@ -387,6 +388,11 @@ def analiz_hareketler(
 @router.get("/analiz/kisi-borclari")
 def analiz_kisi_borclari(db: Session = Depends(db_oturumu)):
     return kisi_borcu_ozetleri(db)
+
+
+@router.get("/analiz/finansal-urunler")
+def analiz_finansal_urunler(db: Session = Depends(db_oturumu)):
+    return finansal_urun_katalogu(db)
 
 
 @router.get("/analiz/bordrolar")
