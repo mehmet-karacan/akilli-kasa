@@ -663,6 +663,124 @@ def _finansal_urun_kisitlarini_dogrula(db_url: str) -> None:
         engine.dispose()
 
 
+def _banka_kart_kisitlarini_dogrula(db_url: str) -> None:
+    engine = engine_olustur(db_url)
+    try:
+        with engine.begin() as connection:
+            user_id = connection.execute(
+                text("SELECT id FROM kullanici WHERE kullanici_adi='system-bootstrap'")
+            ).scalar_one()
+            person_id = connection.execute(
+                text(
+                    "INSERT INTO kisi (ad, soyad, uuid, olusturan_kullanici_id) "
+                    "VALUES ('Banka', 'Kart', :uuid, :user_id) RETURNING id"
+                ),
+                {"uuid": str(uuid.uuid4()), "user_id": user_id},
+            ).scalar_one()
+            institution_id = connection.execute(
+                text(
+                    "INSERT INTO kurum (kurum_kodu, kurum_turu, durum, kisa_ad, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES "
+                    "('BANKA_KART_TEST', 'BANKA', 'AKTIF', 'Banka Kart Test', :uuid, "
+                    ":user_id, 1) RETURNING id"
+                ),
+                {"uuid": str(uuid.uuid4()), "user_id": user_id},
+            ).scalar_one()
+
+            def product(code: str, product_type: str) -> int:
+                return connection.execute(
+                    text(
+                        "INSERT INTO finansal_urun (kurum_id, urun_kodu, urun_turu, durum, "
+                        "detay_durumu, para_birimi, ad, uuid, olusturan_kullanici_id, "
+                        "versiyon_no) VALUES (:institution_id, :code, :type, 'AKTIF', "
+                        "'BEKLIYOR', 'TRY', :code, :uuid, :user_id, 1) RETURNING id"
+                    ),
+                    {
+                        "institution_id": institution_id,
+                        "code": code,
+                        "type": product_type,
+                        "uuid": str(uuid.uuid4()),
+                        "user_id": user_id,
+                    },
+                ).scalar_one()
+
+            bank_product_id = product("BANKA_KART_BANK", "BANKA_HESABI")
+            card_product_id = product("BANKA_KART_CARD", "KART_HESABI")
+            bank_id = connection.execute(
+                text(
+                    "INSERT INTO banka_hesabi (finansal_urun_id, hesap_turu, "
+                    "hesap_numarasi_sonu, uuid, olusturan_kullanici_id) VALUES "
+                    "(:product_id, 'VADESIZ', '1234', :uuid, :user_id) RETURNING id"
+                ),
+                {
+                    "product_id": bank_product_id,
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            ).scalar_one()
+            card_account_id = connection.execute(
+                text(
+                    "INSERT INTO kart_hesabi (finansal_urun_id, uuid, olusturan_kullanici_id) "
+                    "VALUES (:product_id, :uuid, :user_id) RETURNING id"
+                ),
+                {
+                    "product_id": card_product_id,
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            ).scalar_one()
+            connection.execute(
+                text(
+                    "INSERT INTO kart (kart_hesabi_id, kart_hamili_kisi_id, kart_sonu, "
+                    "kart_turu, kart_formu, hamil_turu, durum, ad, uuid, "
+                    "olusturan_kullanici_id) VALUES (:account_id, :person_id, '5678', "
+                    "'KREDI', 'FIZIKSEL', 'ASIL', 'AKTIF', 'Test Kart', :uuid, :user_id)"
+                ),
+                {
+                    "account_id": card_account_id,
+                    "person_id": person_id,
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            )
+            snapshot_uuid = str(uuid.uuid4())
+            connection.execute(
+                text(
+                    "INSERT INTO kart_durum_goruntusu (kart_hesabi_id, durum_zamani, "
+                    "kart_limiti, para_birimi, kaynak_sistemi, uuid, "
+                    "olusturan_kullanici_id) VALUES (:account_id, :zaman, 1000, 'TRY', "
+                    "'TEST', :uuid, :user_id)"
+                ),
+                {
+                    "account_id": card_account_id,
+                    "zaman": datetime(2026, 8, 1, tzinfo=UTC),
+                    "uuid": snapshot_uuid,
+                    "user_id": user_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO banka_hesabi (finansal_urun_id, hesap_turu, uuid, "
+                    "olusturan_kullanici_id) VALUES (:product_id, 'VADESIZ', :uuid, :user_id)"
+                ),
+                {
+                    "product_id": card_product_id,
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE kart_durum_goruntusu SET kart_limiti=2000 WHERE uuid=:uuid"),
+                {"uuid": snapshot_uuid},
+            )
+        assert bank_id > 0
+    finally:
+        engine.dispose()
+
+
 def test_migration_upgrade_downgrade(tmp_path, monkeypatch) -> None:
     db_url = f"sqlite:///{tmp_path / 'migration.db'}"
     monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
@@ -721,6 +839,21 @@ def test_sqlite_finansal_urun_migration_kisitlari(tmp_path, monkeypatch) -> None
         ayarlari_al.cache_clear()
 
 
+def test_sqlite_banka_kart_migration_kisitlari(tmp_path, monkeypatch) -> None:
+    db_url = f"sqlite:///{tmp_path / 'banka-kart-migration.db'}"
+    monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
+    from akilli_kasa.config import ayarlari_al
+
+    ayarlari_al.cache_clear()
+    config = Config("alembic.ini")
+    try:
+        command.upgrade(config, "head")
+        _banka_kart_kisitlarini_dogrula(db_url)
+    finally:
+        command.downgrade(config, "base")
+        ayarlari_al.cache_clear()
+
+
 def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     db_url = os.getenv("AKILLI_KASA_TEST_POSTGRES_URL")
     if not db_url:
@@ -741,6 +874,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
         _postgresql_kurum_kisitlarini_dogrula(db_url)
         _bordro_kanit_kisitlarini_dogrula(db_url)
         _finansal_urun_kisitlarini_dogrula(db_url)
+        _banka_kart_kisitlarini_dogrula(db_url)
     finally:
         command.downgrade(config, "base")
         ayarlari_al.cache_clear()

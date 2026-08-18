@@ -10,6 +10,14 @@ from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from akilli_kasa.banka_kart.models import (
+    BankaHesabi,
+    EkHesap,
+    EkHesapDurumGoruntusu,
+    Kart,
+    KartDurumGoruntusu,
+    KartHesabi,
+)
 from akilli_kasa.db import hedef_modeller  # noqa: F401
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
@@ -146,6 +154,111 @@ def test_finansal_urun_kolon_sirasi_sozlesmesi() -> None:
     ]
     assert FinansalUrunSahibi.__tablename__ == "finansal_urun_sahibi"
     assert FinansalUrunReferansi.__tablename__ == "finansal_urun_referansi"
+
+
+def test_banka_kart_kolon_sirasi_sozlesmesi() -> None:
+    beklenen = {
+        "banka_hesabi": [
+            "id",
+            "finansal_urun_id",
+            "hesap_turu",
+            "hesap_numarasi_sonu",
+            "iban_sonu",
+            "sube_kodu",
+            "acilis_amaci",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "ek_hesap": [
+            "id",
+            "finansal_urun_id",
+            "bagli_banka_hesabi_id",
+            "sozlesme_referansi",
+            "kullandirim_faiz_orani",
+            "baslangic_tarihi",
+            "bitis_tarihi",
+            "durum",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "ek_hesap_durum_goruntusu": [
+            "id",
+            "ek_hesap_id",
+            "durum_zamani",
+            "limit_tutari",
+            "kullanilan_borc",
+            "kalan_limit",
+            "para_birimi",
+            "kaynak_sistemi",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "kart_hesabi": [
+            "id",
+            "finansal_urun_id",
+            "bagli_odeme_banka_hesabi_id",
+            "kart_programi",
+            "kart_segmenti",
+            "hesap_kesim_gunu",
+            "son_odeme_gunu",
+            "otomatik_odeme_talimati_turu",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "kart": [
+            "id",
+            "kart_hesabi_id",
+            "bagli_banka_hesabi_id",
+            "kart_hamili_kisi_id",
+            "yeniledigi_kart_id",
+            "kart_sonu",
+            "kart_turu",
+            "kart_formu",
+            "hamil_turu",
+            "marka",
+            "durum",
+            "verilis_tarihi",
+            "son_kullanma_ayi",
+            "son_kullanma_yili",
+            "kapama_tarihi",
+            "kapama_nedeni",
+            "ad",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "kart_durum_goruntusu": [
+            "id",
+            "kart_hesabi_id",
+            "durum_zamani",
+            "kart_limiti",
+            "kullanilabilir_limit",
+            "guncel_borc",
+            "ekstre_borcu",
+            "asgari_odeme",
+            "gelecek_taksit_toplami",
+            "para_birimi",
+            "kaynak_sistemi",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+    }
+    for tablo, kolonlar in beklenen.items():
+        assert list(Base.metadata.tables[tablo].columns.keys()) == kolonlar
+
+    assert BankaHesabi.__tablename__ == "banka_hesabi"
+    assert EkHesap.__tablename__ == "ek_hesap"
+    assert EkHesapDurumGoruntusu.__tablename__ == "ek_hesap_durum_goruntusu"
+    assert KartHesabi.__tablename__ == "kart_hesabi"
+    assert Kart.__tablename__ == "kart"
+    assert KartDurumGoruntusu.__tablename__ == "kart_durum_goruntusu"
 
 
 def test_personel_cekirdek_kolon_sirasi_sozlesmesi() -> None:

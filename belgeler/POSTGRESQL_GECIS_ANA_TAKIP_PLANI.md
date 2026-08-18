@@ -112,9 +112,9 @@ ilerleme anahtari olarak asagidaki degismez kodlar kullanilir.
 | 3 | `KURUM` | Banka, isveren, saglayici ve kurum birimi ortak katalogu | KIMLIK |
 | 4 | `PERSONEL_BORDRO` | Personel, istihdam, ucret, bordro kalemi, yan hak | KIMLIK, KURUM |
 | 5 | `FINANSAL_URUN` | Finansal urun, sahiplik ve maskeli referans | KIMLIK, KURUM |
-| 6 | `BANKA_KART` | Banka hesabi, ek hesap, kart hesabi, kart, ekstre, taksit yansimasi | FINANSAL_URUN |
+| 6 | `BANKA_KART` | Banka hesabi, ek hesap, kart hesabi, kart ve urun durum goruntuleri | FINANSAL_URUN |
 | 7 | `KREDI` | Kredi, versiyonlu plan, taksit bileseni, odeme ve dagitim | FINANSAL_URUN |
-| 8 | `KAYNAK_ISLEM` | Kaynak dosya/isleme/kayit, islem, ayak, bilesen ve kaynak bagi | BANKA_KART, KREDI |
+| 8 | `KAYNAK_ISLEM` | Kaynak dosya/isleme/kayit, ekstre/satir, kart taksiti yansimasi, islem, ayak, bilesen ve kaynak bagi | BANKA_KART, KREDI |
 | 9 | `KATEGORI_MUTABAKAT` | Kategori, karsi taraf, alias, kural, aday ve karar | KAYNAK_ISLEM |
 | 10 | `RAPOR_SNAPSHOT` | Bakiye/borc snapshot, view, dashboard ve tum salt-okunur raporlar | Tum domainler |
 | 11 | `CLOUD_PROVA` | Bos cloud, roller, R2, tekrar ETL, golge okuma, restore | Tum yerel dilimler |
@@ -136,7 +136,7 @@ Son guncelleme: 2026-08-18
 | `KURUM` | `GECTI` | Sozluk, ORM, iki DB migration/constraint testi, atomic ve idempotent gercek ETL, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati | Kaynakta olmayan kurum birimi uretilmedi; sonraki kanit ayri idempotent genisletmedir | `PERSONEL_BORDRO` migration'ina gec |
 | `PERSONEL_BORDRO` | `GECTI` | Acik Git disi kisi/isveren eslemesi; personel/istihdam/ucret/yan hak ve normalize bordro kanit semasi; idempotent gercek ETL; UUID/FK/domain mutabakati; bordro API golge okuma ve restore tatbikati | `bordro_odeme_eslesmesi` hedef canonical `islem` kimligine bagimli oldugu icin `KAYNAK_ISLEM` kapsamindadir | `FINANSAL_URUN` sozlugunu ve alt tip butunlugunu kilitle |
 | `FINANSAL_URUN` | `GECTI` | Ortak urun, temporal sahiplik ve maskeli referans semasi; iki DB kontrati; atomik/idempotent gercek ETL; API golge okuma ve restore tatbikati | Alt tip ayrintilari bilerek `BEKLIYOR`; banka/kart ve kredi dilimleri kendi detay tablolarinda tamamlayacak | `BANKA_KART` dilimine gec |
-| `BANKA_KART` | `BEKLIYOR` | Legacy hesap/kart/ekstre verisi ve parser'lar var | Kart hesabi-kart ayrimi, ekstre ve taksit yansimasi migration'i | FINANSAL_URUN sonrasinda basla |
+| `BANKA_KART` | `GECTI` | Banka/ek hesap/kart hesabi/kart ayrimi, limit ve borc snapshot'lari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Ekstre, satir ve taksit yansimasi hedef kaynak kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KREDI` dilimine gec |
 | `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | FINANSAL_URUN sonrasinda basla |
 | `KAYNAK_ISLEM` | `BEKLIYOR` | Legacy kaynak ve canonical islem zinciri calisiyor | Cok ayakli islem modeli ve idempotent kaynak eslemesi | Urun/kredi dilimleri sonrasinda basla |
 | `KATEGORI_MUTABAKAT` | `BEKLIYOR` | Legacy kategori, kural ve mutabakat servisleri calisiyor | Hedef tablo kartlari ve alias/karsi taraf ayrimi | KAYNAK_ISLEM sonrasinda basla |
@@ -344,13 +344,13 @@ Sonraki adim:
   Alembic `2ad38a7b42e4` revision'idir.
 - Ortak urun, temporal sahiplik ve maskeli referans tablolari iki veritabaninda ayni
   constraint, indeks ve UUID/append-only korumalarina sahiptir. Alt tur satiri varmis
-  gibi gosterilmez; 13 urun `detay_durumu = BEKLIYOR` durumunda, sonraki `BANKA_KART`
+  gibi gosterilmez; 10 urun `detay_durumu = BEKLIYOR` durumunda, sonraki `BANKA_KART`
   ve `KREDI` dilimleri icin olculebilir girdi olarak aktarildi.
 - Git disi esleme manifesti kisi UUID'sini ve her legacy hesap icin kanitli banka
   UUID'sini tutar. Uc gecis hesabi urun olmadi. Tam IBAN, kart veya hesap numarasi
   tasinmadi; yalniz dort haneli maskeli referans kaniti saklandi.
 - Dry-run kalici satir birakmadi; hata enjeksiyonu transaction'i tamamen geri aldi.
-  Ilk aktarim 13 urunu sahiplik ve referanslariyla olusturdu, ikinci kosu sifir yeni
+  Ilk aktarim 10 urunu sahiplik ve referanslariyla olusturdu, ikinci kosu sifir yeni
   satir uretti. Yetim FK ve tam referans sizintisi sifir; canonical hareket farki
   sifirdir.
 - `/api/v1/analiz/finansal-urunler` ile PostgreSQL hedef katalog sorgusunun normalize
@@ -358,6 +358,28 @@ Sonraki adim:
 - Custom dump ayri PostgreSQL restore veritabanina acildi; ayni verify ve golge okuma
   tekrar gecti, gecici hedef kaldirildi. Cloud'a veri cikmadi ve SQLite tek uygulama
   yazma otoritesidir. Sonraki domain `BANKA_KART`tir.
+
+### 2026-08-18 - BANKA_KART cekirdegi gecti
+
+- `BANKA_KART`: `BEKLIYOR -> GECTI`; hedef yerel Docker PostgreSQL 17 pilotu ve
+  Alembic `c1a0b95abf10` revision'idir.
+- Banka hesabi, ek hesap, kart hesabi ve fiziksel kart farkli alt tip tablolarina
+  ayrildi. Kart limiti ve ek hesap borcu canonical hareket degil, kaynak zamanli ve
+  append-only durum goruntusudur. UUID degismezligi ve urun-alt tur uyumu iki DB'de
+  tetikleyiciyle korunur.
+- Gercek aktarimda uc banka hesabi, bes kart hesabi/kart ve bes kart limit goruntusu
+  ile bir ek hesap/borc goruntusu olustu. Uc eski yonlendirme/placeholder hesabi ortak
+  urun ve alt tip kapsamindan cikarildi; FINANSAL_URUN sayisi 13'ten dogru deger olan
+  10'a duzeltildi.
+- Dry-run kalici satir birakmadi. Hata enjeksiyonu transaction'i geri aldi, ikinci
+  gercek kosu sifir yeni satir uretti. Yetim FK ve canonical hareket farki sifir;
+  maskeli banka/kart katalogu golge okumada bire birdir.
+- Custom dump ayri PostgreSQL restore veritabanina acildi; ayni verify tekrar gecti ve
+  gecici hedef kaldirildi. Cloud'a veri cikmadi; SQLite tek uygulama yazma otoritesidir.
+- Ekstre, ekstre satiri ve kart taksiti yansimasi hedef `kaynak_dosya/kaynak_kayit`
+  UUID'lerine bagimlidir. Legacy sayisal ID'lere gecici FK uretilmedi; bu tablolar
+  kaynak kimligi ve cok ayakli hareketle ayni transaction sinirini kuracak
+  `KAYNAK_ISLEM` dilimine tasindi. Sonraki domain `KREDI`dir.
 
 ## 10. Raporlama kurali
 

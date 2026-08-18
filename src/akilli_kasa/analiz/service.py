@@ -61,7 +61,11 @@ def finansal_urun_katalogu(session: Session) -> list[dict[str, object]]:
                 "para_birimi": row.para_birimi,
                 "durum": "AKTIF" if row.aktif else "KAPALI",
             }
-            for row in session.scalars(select(Hesap).where(Hesap.tur.in_(tuple(turler))))
+            for row in session.scalars(
+                select(Hesap).where(
+                    Hesap.tur.in_(tuple(turler)), Hesap.ad.not_in(GORUNMEYEN_HESAPLAR)
+                )
+            )
         ],
         key=lambda item: (str(item["ad"]).casefold(), str(item["tur"])),
     )

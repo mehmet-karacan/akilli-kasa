@@ -123,12 +123,22 @@ hesap ozelliginde tutulur. Halkbank icin hesap, kredi ve kart veri toplama tamam
 ## Testler ve Sonuclari
 FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
 temporal sahiplik ve maskeli referans semasi SQLite ile PostgreSQL 17'de gecti. Gercek
-13 urun Git disi eslemeyle atomik ve idempotent aktarildi; gecis hesaplari disarida,
+10 urun Git disi eslemeyle atomik ve idempotent aktarildi; uc eski placeholder ile
+gecis hesaplari disarida,
 yetim FK ve tam referans sizintisi sifir, canonical hareket farki sifir ve API golge
 okumasi esittir. Custom dump ayri PostgreSQL veritabanina geri yuklenip ayni verify
 tekrar calistirildi. Alt tip ayrintilari uydurulmadi ve `BANKA_KART`/`KREDI` dilimleri
 icin acik `BEKLIYOR` durumunda birakildi. Cloud'a veri cikmadi; SQLite tek uygulama
 yazma otoritesidir.
+
+BANKA_KART cekirdek dilimi `c1a0b95abf10` migration'i ile tamamlandi. Uc gercek banka
+hesabi, bes kart hesabi ve fiziksel kart, bes tarihli kart limit goruntusu ile bir ek
+hesap ve kaynakli borc goruntusu PostgreSQL pilotuna atomik/idempotent aktarildi. Uc
+eski placeholder hesap kapsamin disinda kaldi. Yetim FK ve canonical hareket farki
+sifir, salt-okunur golge katalog bire bir, ikinci kosu sifir yeni satirdir. Custom dump
+ayri PostgreSQL veritabanina yuklenip verify tekrar gecti. Ekstre ve kart taksiti
+yansimasi hedef kaynak dosya/kayit UUID'lerine bagimli oldugundan `KAYNAK_ISLEM`
+diliminde birlikte kurulacak; gecici legacy ID bagi uretilmedi.
 
 P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
 satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.

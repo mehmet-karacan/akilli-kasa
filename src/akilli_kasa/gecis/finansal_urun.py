@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from akilli_kasa.analiz.service import finansal_urun_katalogu
+from akilli_kasa.analiz.service import GORUNMEYEN_HESAPLAR, finansal_urun_katalogu
 from akilli_kasa.domain.models import Hesap, Islem, IslemKaynagi, KaynakKayit, Kredi
 from akilli_kasa.finansal_urun.models import (
     FinansalUrun,
@@ -68,7 +68,13 @@ def _migration_user_id(target: Session) -> int:
 
 
 def _scope(source: Session, target: Session, mapping: FinansalUrunEslemesi):
-    accounts = list(source.scalars(select(Hesap).where(Hesap.tur != "gecis").order_by(Hesap.id)))
+    accounts = list(
+        source.scalars(
+            select(Hesap)
+            .where(Hesap.tur != "gecis", Hesap.ad.not_in(GORUNMEYEN_HESAPLAR))
+            .order_by(Hesap.id)
+        )
+    )
     account_ids = {row.id for row in accounts}
     if account_ids != set(mapping.hesap_kurum_uuidleri):
         raise FinansalUrunAktarimHatasi("Finansal urun esleme kapsami kaynakla uyusmuyor")
@@ -131,11 +137,15 @@ def legacy_financial_product_catalog(source: Session) -> list[dict[str, object]]
     return finansal_urun_katalogu(source)
 
 
-def target_financial_product_catalog(target: Session) -> list[dict[str, object]]:
+def target_financial_product_catalog(
+    target: Session, product_uuids: list[uuid_lib.UUID]
+) -> list[dict[str, object]]:
     return sorted(
         [
             {"ad": row.ad, "tur": row.urun_turu, "para_birimi": row.para_birimi, "durum": row.durum}
-            for row in target.scalars(select(FinansalUrun))
+            for row in target.scalars(
+                select(FinansalUrun).where(FinansalUrun.uuid.in_(product_uuids))
+            )
         ],
         key=lambda item: (str(item["ad"]).casefold(), str(item["tur"])),
     )
@@ -190,7 +200,9 @@ def verify_financial_products(
             text("SELECT count(*) FROM finansal_urun_referansi WHERE length(referans_sonu) <> 4")
         ).scalar_one()
     )
-    api_equal = legacy_financial_product_catalog(source) == target_financial_product_catalog(target)
+    api_equal = legacy_financial_product_catalog(source) == target_financial_product_catalog(
+        target, expected
+    )
     if orphan_count or full_reference_count or not api_equal:
         raise FinansalUrunAktarimHatasi("Finansal urun mutabakati basarisiz")
     return FinansalUrunAktarimSonucu(

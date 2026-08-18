@@ -26,7 +26,7 @@ from akilli_kasa.kimlik.models import Kisi
 from akilli_kasa.kurum.models import Kurum
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_HEAD = "2ad38a7b42e4"
+EXPECTED_HEAD = "c1a0b95abf10"
 
 
 def _read_env(path: Path) -> dict[str, str]:
