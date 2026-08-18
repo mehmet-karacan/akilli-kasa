@@ -109,15 +109,16 @@ ilerleme anahtari olarak asagidaki degismez kodlar kullanilir.
 | 0 | `TEMEL` | Karar, PII, RPO/RTO, iki DB profili, yedek ve test standardi | Yok |
 | 1 | `KIMLIK` | Kisi, kullanici, IdP, temporal rol/yetki, denetim | TEMEL |
 | 2 | `KISI_BORCU` | Deger birimi, kisi borcu, kullandirim, odeme, degerleme | KIMLIK |
-| 3 | `PERSONEL_BORDRO` | Personel, istihdam, ucret, bordro kalemi, yan hak | KIMLIK |
-| 4 | `KURUM_URUN` | Kurum, sube, finansal urun, sahiplik, maskeli referans | KIMLIK |
-| 5 | `BANKA_KART` | Banka hesabi, ek hesap, kart hesabi, kart, ekstre, taksit yansimasi | KURUM_URUN |
-| 6 | `KREDI` | Kredi, versiyonlu plan, taksit bileseni, odeme ve dagitim | KURUM_URUN |
-| 7 | `KAYNAK_ISLEM` | Kaynak dosya/isleme/kayit, islem, ayak, bilesen ve kaynak bagi | BANKA_KART, KREDI |
-| 8 | `KATEGORI_MUTABAKAT` | Kategori, karsi taraf, alias, kural, aday ve karar | KAYNAK_ISLEM |
-| 9 | `RAPOR_SNAPSHOT` | Bakiye/borc snapshot, view, dashboard ve tum salt-okunur raporlar | Tum domainler |
-| 10 | `CLOUD_PROVA` | Bos cloud, roller, R2, tekrar ETL, golge okuma, restore | Tum yerel dilimler |
-| 11 | `CUTOVER` | Freeze, final ETL, salt-okunur kabul, yazma gecisi ve izleme | CLOUD_PROVA |
+| 3 | `KURUM` | Banka, isveren, saglayici ve kurum birimi ortak katalogu | KIMLIK |
+| 4 | `PERSONEL_BORDRO` | Personel, istihdam, ucret, bordro kalemi, yan hak | KIMLIK, KURUM |
+| 5 | `FINANSAL_URUN` | Finansal urun, sahiplik ve maskeli referans | KIMLIK, KURUM |
+| 6 | `BANKA_KART` | Banka hesabi, ek hesap, kart hesabi, kart, ekstre, taksit yansimasi | FINANSAL_URUN |
+| 7 | `KREDI` | Kredi, versiyonlu plan, taksit bileseni, odeme ve dagitim | FINANSAL_URUN |
+| 8 | `KAYNAK_ISLEM` | Kaynak dosya/isleme/kayit, islem, ayak, bilesen ve kaynak bagi | BANKA_KART, KREDI |
+| 9 | `KATEGORI_MUTABAKAT` | Kategori, karsi taraf, alias, kural, aday ve karar | KAYNAK_ISLEM |
+| 10 | `RAPOR_SNAPSHOT` | Bakiye/borc snapshot, view, dashboard ve tum salt-okunur raporlar | Tum domainler |
+| 11 | `CLOUD_PROVA` | Bos cloud, roller, R2, tekrar ETL, golge okuma, restore | Tum yerel dilimler |
+| 12 | `CUTOVER` | Freeze, final ETL, salt-okunur kabul, yazma gecisi ve izleme | CLOUD_PROVA |
 
 `KISI_BORCU`, eski PG2 temel sema kaydindaki kisi borcu dilimi ve nihai tablo
 planindaki `D5B` kapsaminin tek takip adidir. `PERSONEL_BORDRO`, nihai plandaki `D2`
@@ -129,13 +130,14 @@ Son guncelleme: 2026-08-18
 
 | Kod | Durum | Tamamlanan | Acik kabul kosulu | Siradaki is |
 | --- | --- | --- | --- | --- |
-| `TEMEL` | `HAZIRLIK` | Neon/Frankfurt ve baglanti ADR'si; sema anayasasi; SQLite/PostgreSQL profil; Git disi secret ureten yerel Docker PostgreSQL 17 tanimi | PII matrisi, RPO, RTO, yedek saklama ve maliyet siniri karari | Yerel Docker'i kullanici oturumunda baslat ve operasyon karar kaydini tamamla |
-| `KIMLIK` | `DEVAM EDIYOR` | Hedef tablolar, iki asamali teknik kullanici bootstrap'i, UUID ve append-only korumalari; iki DB migration testi | Gercek veri pilotu icin bootstrap manifesti, endpoint yetki matrisi ve Access JWT kontrati | Pilot ETL manifestini hazirla |
-| `KISI_BORCU` | `DEVAM EDIYOR` | Bes hedef tablo, ozet service/API, SQLite ve gecici PostgreSQL sema testleri; yerel kaynak kaydi | Yerel PostgreSQL'e idempotent gercek veri pilotu, gecerli tarihli degerleme ve iki DB golge okuma | Ilk pilot aktarimi yap |
-| `PERSONEL_BORDRO` | `BEKLIYOR` | Mevcut parser ve legacy bordro ozeti var | Normalize tablo kartlari ve JSON-kalem eslemesi | Tablo sozlugunu yaz |
-| `KURUM_URUN` | `BEKLIYOR` | Hedef domain sozlugu taslagi var | Alt tip butunlugu, sahiplik temporal kurali ve indeks matrisi | Tablo sozlugunu kilitle |
-| `BANKA_KART` | `BEKLIYOR` | Legacy hesap/kart/ekstre verisi ve parser'lar var | Kart hesabi-kart ayrimi, ekstre ve taksit yansimasi migration'i | KURUM_URUN sonrasinda basla |
-| `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | KURUM_URUN sonrasinda basla |
+| `TEMEL` | `HAZIRLIK` | Neon/Frankfurt ve baglanti ADR'si; sema anayasasi; SQLite/PostgreSQL profil; calisan Git disi secret'li yerel Docker PostgreSQL 17 | PII matrisi, RPO, RTO, yedek saklama ve maliyet siniri karari | Operasyon karar kaydini tamamla |
+| `KIMLIK` | `DEVAM EDIYOR` | Hedef tablolar, iki asamali teknik kullanici bootstrap'i, UUID ve append-only korumalari; iki DB migration testi; pilotta audit kullanici UUID eslemesi | Endpoint yetki matrisi ve Access JWT kontrati | Guvenlik kabul kosullarini tamamla |
+| `KISI_BORCU` | `GECTI` | Bes hedef tablo, sifreli yedek/restore, atomic ve idempotent gercek veri ETL'si, UUID/FK/domain/API golge okuma ve PostgreSQL restore tatbikati | Gecersiz tarihli degerleme tahmin edilmedi; yeni kanit gelirse ayri append-only kayit olacak | `KURUM` sozlugune gec |
+| `KURUM` | `GECTI` | Sozluk, ORM, iki DB migration/constraint testi, atomic ve idempotent gercek ETL, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati | Kaynakta olmayan kurum birimi uretilmedi; sonraki kanit ayri idempotent genisletmedir | `PERSONEL_BORDRO` migration'ina gec |
+| `PERSONEL_BORDRO` | `DEVAM EDIYOR` | Legacy parser ve alan envanteri; normalize tablo kartlari, revizyon, kalem XOR, JSON esleme, yan hak ve mutabakat kurallari; KURUM kabul kapisi | Fiziksel migration, iki DB kontratlari ve gercek bordro ETL'si | Sentetik migration ve kontrat testlerini uygula |
+| `FINANSAL_URUN` | `BEKLIYOR` | Hedef domain sozlugu taslagi var | Alt tip butunlugu, sahiplik temporal kurali ve indeks matrisi | KURUM ve PERSONEL_BORDRO sonrasinda kilitle |
+| `BANKA_KART` | `BEKLIYOR` | Legacy hesap/kart/ekstre verisi ve parser'lar var | Kart hesabi-kart ayrimi, ekstre ve taksit yansimasi migration'i | FINANSAL_URUN sonrasinda basla |
+| `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | FINANSAL_URUN sonrasinda basla |
 | `KAYNAK_ISLEM` | `BEKLIYOR` | Legacy kaynak ve canonical islem zinciri calisiyor | Cok ayakli islem modeli ve idempotent kaynak eslemesi | Urun/kredi dilimleri sonrasinda basla |
 | `KATEGORI_MUTABAKAT` | `BEKLIYOR` | Legacy kategori, kural ve mutabakat servisleri calisiyor | Hedef tablo kartlari ve alias/karsi taraf ayrimi | KAYNAK_ISLEM sonrasinda basla |
 | `RAPOR_SNAPSHOT` | `BEKLIYOR` | Mevcut Dashboard/API SQLite'ta calisiyor | Tum domainlerden sifir farkli view ve API parity | Domain gecisleri sonrasinda basla |
@@ -153,31 +155,32 @@ Bu pilot cloud'a veri gondermez; yerel veya gecici PostgreSQL hedefinde calisir.
 - [x] Hedef kisi borcu tablolari Alembic migration zincirinde.
 - [x] Para/deger birimi ve Decimal semantigi tanimli.
 - [x] Salt-okunur ozet service ve API mevcut.
-- [ ] Mutasyon oncesi kullanilabilir sifreli yedek ve manifest alindi.
+- [x] Mutasyon oncesi kullanilabilir sifreli yedek ve manifest alindi.
 - [x] Pilot PostgreSQL veritabani yalniz test/pilot hedefi olarak dogrulandi.
 
 ### 7.2 Uygulama adimlari
 
-- [ ] Kaynak snapshot manifestini satir sayisi, schema revision ve dosya hash'leriyle
+- [x] Kaynak snapshot manifestini satir sayisi, schema revision ve dosya hash'leriyle
   gercek degerleri loglamadan olustur.
-- [ ] Teknik kullanici ve kisi kimliklerini deterministik UUID eslemesiyle aktar.
-- [ ] Deger birimi katalogunu idempotent seed et.
-- [ ] Borc iliskisi, kullandirim, onayli odeme ve varsa gecerli degerlemeyi aktar.
-- [ ] ETL'yi ikinci kez calistir; yeni satir olusmadigini kanitla.
-- [ ] Hata enjeksiyonundan sonra checkpoint'ten devam etmeyi test et.
-- [ ] PostgreSQL identity sequence'lerini hedef max `id` sonrasina ayarla.
+- [x] Teknik kullanici ve kisi kimliklerini UUID eslemesiyle aktar.
+- [x] Deger birimi katalogunu idempotent seed et ve kaynak UUID'leriyle dogrula.
+- [x] Borc iliskisi, kullandirim, onayli odeme ve varsa gecerli degerlemeyi aktar.
+- [x] ETL'yi ikinci kez calistir; yeni satir olusmadigini kanitla.
+- [x] Hata enjeksiyonundan sonra atomic rollback ve temiz tekrar calistirmayi test et.
+- [x] Sayisal legacy ID tasinmadigi, hedef identity kullandigi ve sequence ayari
+  gerekmedigi dogrulandi; tasinabilir kimlik UUID ile korundu.
 
 ### 7.3 Cikis kosullari
 
-- [ ] Her hedef tablo icin kaynak/hedef satir sayisi beklenen eslesmede.
-- [ ] Yetim foreign key ve natural-key tekrari sifir.
-- [ ] UUID set hash'i tekrar calistirmada ayni.
-- [ ] Kalan asil borc birimi ve miktari SQLite/PostgreSQL'de ayni.
-- [ ] Gecerli tarihli TL degerleme varsa iki veritabaninda ayni; yoksa ikisi de
+- [x] Her hedef tablo icin kaynak/hedef satir sayisi beklenen eslesmede.
+- [x] Yetim foreign key ve natural-key tekrari sifir.
+- [x] UUID set hash'i tekrar calistirmada ayni.
+- [x] Kalan asil borc birimi ve miktari SQLite/PostgreSQL'de ayni.
+- [x] Gecerli tarihli TL degerleme varsa iki veritabaninda ayni; yoksa ikisi de
   `degerleme_gerekli` donduruyor.
-- [ ] `/api/v1/analiz/kisi-borclari` normalize cevabi iki veritabaninda ayni.
-- [ ] Geri donus/yeniden kurulum tatbikati basarili.
-- [ ] Kanit satiri ilerleme gunlugune eklendi ve genel durum `GECTI` yapildi.
+- [x] `/api/v1/analiz/kisi-borclari` normalize cevabi iki veritabaninda ayni.
+- [x] Geri donus/yeniden kurulum tatbikati basarili.
+- [x] Kanit satiri ilerleme gunlugune eklendi ve genel durum `GECTI` yapildi.
 
 ## 8. Dilim kabul kaydi sablonu
 
@@ -218,6 +221,54 @@ Sonraki adim:
 - Diger domainler: `BEKLIYOR`. Legacy uygulamanin calismasi hedef PostgreSQL diliminin
   gectigi anlamina gelmez.
 - Cloud'a gercek finans verisi tasinmadi; SQLite halen tek yazma otoritesidir.
+
+### 2026-08-18 - KISI_BORCU gecti
+
+- Dilim: `KISI_BORCU`, `DEVAM EDIYOR -> GECTI`.
+- Hedef: Yerel Docker PostgreSQL 17 pilotu; Alembic `f19b2d4c6e80`.
+- Guvenlik: Mutasyon oncesi AES-256-CBC/PBKDF2 sifreli yerel yedek alindi, restore ve
+  manifest butunlugu ayri gecici dizinde dogrulandi. Secret ve manifestler Git disinda.
+- ETL: Dry-run kalici satir birakmadi. Hata enjeksiyonu tam transaction rollback'i
+  uretti. Ilk gercek aktarim tamamlandi; ikinci aktarim sifir yeni domain satiri uretti.
+- Yapisal kabul: Kaynak/hedef sayilari ve UUID set hash'leri ayni, yetim FK sifir.
+- Domain kabul: Asil birim bakiyesi ve `degerleme_gerekli` sonucu ayni. Gecersiz tarihli
+  degerleme tahmin edilmedi ve tasinmadi.
+- Golge okuma: Service sonucu ve `/api/v1/analiz/kisi-borclari` REST cevabi iki
+  veritabaninda ayni.
+- Geri donus: PostgreSQL custom dump ayri restore test veritabanina acildi; ilgili UUID
+  setleri ayni bulundu ve gecici restore hedefi kaldirildi.
+- Yazma otoritesi: Degismedi; SQLite ana uygulama icin tek yazma otoritesidir.
+- Sonraki adim: Personel diliminin ortak bagimliligi olan `KURUM` katalogunu gecir.
+
+### 2026-08-18 - KURUM gecti ve PERSONEL_BORDRO sozlugu kilitlendi
+
+- Bagimlilik sirasi duzeltildi: ortak `KURUM`, `PERSONEL_BORDRO` ve
+  `FINANSAL_URUN` dilimlerinden once gelir; eski `KURUM_URUN` birlesik adimi kaldirildi.
+- `POSTGRESQL_KURUM_SOZLUGU.md` kurum/birim kolon, constraint, indeks, yasam dongusu,
+  legacy esleme ve kabul kosullarini kilitledi.
+- `POSTGRESQL_PERSONEL_BORDRO_SOZLUGU.md` personel, istihdam, ucret sozlesmesi,
+  bildirim, revizyonlu bordro, tipli kalem, yan hak ve banka odeme mutabakatini
+  tanimladi. Legacy JSON ust seviye kopyalari ikinci finansal kalem uretmez.
+- `a8c2d91e4f70` migration'i kurum ve kurum birimi tablolarini yerel SQLite ve
+  PostgreSQL'e ekledi. Upgrade-downgrade-upgrade, UUID degismezligi ve farkli kuruma
+  ait ust birim reddi iki veritabaninda gecti.
+- Pilot PostgreSQL sema ve veri mutasyonlarindan once ayri local custom dump'lar
+  alindi. Sema genisletmesi mevcut kisi borcu satir sayilarini ve UUID set hash'lerini
+  degistirmedi.
+- Kurum ETL'si yalniz legacy yapisal isveren, banka ve yan hak saglayici alanlarini
+  okur; hesap adindan kurum tahmin etmez. Dry-run kalici satir birakmadi, hata
+  enjeksiyonu tum transaction'i geri aldi. Ilk temiz aktarim hedef katalogu doldurdu,
+  ikinci aktarim sifir yeni satir uretti; UUID, kod, tur ve yetim FK mutabakati gecti.
+- Ilk denemede buyuk/kucuk harf farkli esit gorunen adlarin deterministik secim kusuru
+  yakalandi. Baska kayda baglanmamis pilot satirlari kapsami dogrulanarak geri alindi;
+  tam siralama anahtariyla tekrar aktarildi. Geri alinan satirlar ETL oncesi custom
+  dump'tan kurtarilabilir.
+- ETL sonrasi PostgreSQL custom dump ayri restore test veritabanina acildi; kurum
+  satir sayisi ile UUID ve kod set hash'leri pilotla ayni bulundu. Gecici hedef
+  kaldirildi.
+- `KURUM`: `DEVAM EDIYOR -> GECTI`. Kaynakta kanitli birim olmadigi icin
+  `kurum_birimi` satiri uydurulmadi.
+- Yazma otoritesi degismedi; SQLite ana uygulamanin tek yazma kaynagidir.
 
 ## 10. Raporlama kurali
 

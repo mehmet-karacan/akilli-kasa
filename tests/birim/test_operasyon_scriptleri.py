@@ -97,3 +97,42 @@ def test_sifreli_yedek_temiz_dizine_restore_edilir(tmp_path) -> None:
 
     assert (restore / "veriler" / "akilli_kasa.db").is_file()
     assert (restore / "veriler" / "gelenler" / "ornek.txt").read_text() == "sentetik belge"
+
+
+def test_yedek_parolasi_git_disi_env_dosyasina_guvenli_uretilir(tmp_path) -> None:
+    data_root = tmp_path / "veriler"
+    data_root.mkdir()
+    db_path = data_root / "akilli_kasa.db"
+    sentetik_db(db_path)
+    backup = tmp_path / "backup.tar.enc"
+    restore = tmp_path / "restore"
+    env_file = tmp_path / ".env.backup.local"
+
+    calistir(
+        "backup_local.py",
+        "--db",
+        str(db_path),
+        "--data-root",
+        str(data_root),
+        "--output",
+        str(backup),
+        "--env-file",
+        str(env_file),
+        "--init-env",
+    )
+
+    content = env_file.read_text(encoding="utf-8")
+    assert content.startswith("AKILLI_KASA_BACKUP_PASSPHRASE=")
+    assert len(content.partition("=")[2].strip()) == 64
+    assert os.stat(env_file).st_mode & 0o777 == 0o600
+    assert backup.is_file()
+    calistir(
+        "restore_local.py",
+        "--backup",
+        str(backup),
+        "--destination",
+        str(restore),
+        "--env-file",
+        str(env_file),
+    )
+    assert (restore / "veriler" / "akilli_kasa.db").is_file()

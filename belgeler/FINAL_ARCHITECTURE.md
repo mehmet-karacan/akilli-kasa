@@ -20,6 +20,11 @@ Gecisin guncel dilim durumu, kabul kanitlari ve ilerleme gunlugu
 Banka, hesap, kart hesabi, fiziksel kart, ekstre, canonical hareket, karsi taraf,
 kredi, taksit, bakiye ve borc snapshot ayrimlarinin kolon sozlesmesi
 `belgeler/POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasindadir.
+Ortak banka/isveren/saglayici katalogu `belgeler/POSTGRESQL_KURUM_SOZLUGU.md`,
+personel-istihdam-ucret-bordro-kalem-yan hak ayrimi ise
+`belgeler/POSTGRESQL_PERSONEL_BORDRO_SOZLUGU.md` ile yonetilir. Personel ve finansal
+urunler gercek kurum foreign key'i kullanir; serbest isveren/banka metni hedef
+semanin kalici bagi olmaz.
 
 Veri zinciri `KaynakDosya -> KaynakKayit -> Islem`dir. Ham veri degistirilmez; bir Islem birden cok kaynaktan destek alabilir. Para `Decimal`/`Numeric`, para birimi ISO 4217 kodudur. GELIR, GIDER, gider azaltan IADE ve kaynak-hedef hesapli TRANSFER desteklenir. Isyeri alias'lari ayri satirlardir; kategori agactir.
 

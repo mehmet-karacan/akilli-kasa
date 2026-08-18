@@ -259,6 +259,8 @@ Yeni kural eklerken genel alt dize cakismalarina dikkat et. Ornegin `taksiti` ic
 | Kredi odeme plani | `src/akilli_kasa/kredi/isbankasi.py` |
 | Halkbank kredi ozeti | `src/akilli_kasa/kredi/halkbank.py` |
 | Kisi borcu ve degerleme | `src/akilli_kasa/kisi_borcu/models.py`, `src/akilli_kasa/kisi_borcu/service.py` |
+| Kisi borcu PostgreSQL pilot ETL | `src/akilli_kasa/gecis/kisi_borcu.py`, `scripts/kisi_borcu_postgres_pilot.py` |
+| Ortak kurum katalogu ve pilot ETL | `src/akilli_kasa/kurum/models.py`, `src/akilli_kasa/gecis/kurum.py`, `scripts/kurum_postgres_pilot.py` |
 | Bordro ve ucret bildirimi | `src/akilli_kasa/bordro/service.py` |
 | Atomik toplu onay | `src/akilli_kasa/onay/service.py` |
 | Mutabakat skoru/karari | `src/akilli_kasa/mutabakat/` |
@@ -278,6 +280,12 @@ Yeni kural eklerken genel alt dize cakismalarina dikkat et. Ornegin `taksiti` ic
 git diff --check
 git status --short
 ```
+
+Yerel PostgreSQL kisi borcu pilotu UUID koruyan, atomic ve idempotent ETL kullanir.
+Dry-run, apply, ikinci apply ve verify kanitlari yalniz Git disi
+`veriler/gecis-manifestleri/` altinda tutulur; manifest hassas deger yazmaz.
+Kurum pilotu yalniz yapisal isveren, banka ve yan hak saglayici alanlarini okur;
+hesap adindan kurum veya kaynakta olmayan kurum birimi tahmin etmez.
 
 Yerel saglik kontrolu: `http://127.0.0.1:8000/api/v1/saglik`
 

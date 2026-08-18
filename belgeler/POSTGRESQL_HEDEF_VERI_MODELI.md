@@ -207,10 +207,11 @@ finans farki ile dogrulanir.
 
 1. Otorite belgeleri, constraint/index ve yasam dongusu sozlukleri.
 2. Kimlik, teknik kullanici bootstrap, temporal RBAC ve denetim.
-3. Kisi, personel, istihdam ve bordro.
-4. Kurum, sahiplik ve finansal urun.
-5. Banka hesabi, ek hesap, kart ve ekstreler.
-6. Kredi planlari, odeme olaylari ve snapshot'lar.
-7. Kisiler arasi borc, degerleme ve odemeler.
-8. Kaynak zinciri, islem ayaklari ve bilesenleri.
-9. Raporlama, ETL, restore ve kontrollu cutover.
+3. Ortak kurum ve kurum birimi katalogu.
+4. Kisi, personel, istihdam ve bordro.
+5. Finansal urun, sahiplik ve maskeli referanslar.
+6. Banka hesabi, ek hesap, kart ve ekstreler.
+7. Kredi planlari, odeme olaylari ve snapshot'lar.
+8. Kisiler arasi borc, degerleme ve odemeler.
+9. Kaynak zinciri, islem ayaklari ve bilesenleri.
+10. Raporlama, ETL, restore ve kontrollu cutover.

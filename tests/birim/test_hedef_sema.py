@@ -20,6 +20,7 @@ from akilli_kasa.kisi_borcu.models import (
     KisiBorcIliskisi,
     KisiBorcKullandirimi,
 )
+from akilli_kasa.kurum.models import Kurum, KurumBirimi
 
 
 def test_d1_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
@@ -62,6 +63,102 @@ def test_d1_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
         "guncelleyen_kullanici_id",
         "versiyon_no",
     ]
+
+
+def test_kurum_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
+    assert list(Base.metadata.tables["kurum"].columns.keys()) == [
+        "id",
+        "kurum_kodu",
+        "kurum_turu",
+        "durum",
+        "hukuki_unvan",
+        "kisa_ad",
+        "ulke_kodu",
+        "swift_bic",
+        "aciklama",
+        "uuid",
+        "olusturulma_zamani",
+        "olusturan_kullanici_id",
+        "guncellenme_zamani",
+        "guncelleyen_kullanici_id",
+        "versiyon_no",
+    ]
+    assert list(Base.metadata.tables["kurum_birimi"].columns.keys()) == [
+        "id",
+        "kurum_id",
+        "ust_kurum_birimi_id",
+        "birim_kodu",
+        "birim_turu",
+        "durum",
+        "ad",
+        "sehir",
+        "ulke_kodu",
+        "aciklama",
+        "uuid",
+        "olusturulma_zamani",
+        "olusturan_kullanici_id",
+        "guncellenme_zamani",
+        "guncelleyen_kullanici_id",
+        "versiyon_no",
+    ]
+
+
+def test_kurum_katalogu_temel_kisitlari(tmp_path: Path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'kurum.db'}")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        sistem = Kullanici(
+            id=100,
+            kullanici_adi="test-system",
+            gorunen_ad="Test System",
+            kullanici_turu="SISTEM",
+            durum="AKTIF",
+            uuid=uuid.uuid4(),
+            olusturan_kullanici_id=100,
+        )
+        session.add(sistem)
+        session.flush()
+        kurum = Kurum(
+            kurum_kodu="ORNEK_BANKA",
+            kurum_turu="BANKA",
+            durum="AKTIF",
+            kisa_ad="Ornek Banka",
+            ulke_kodu="TR",
+            uuid=uuid.uuid4(),
+            olusturan_kullanici_id=sistem.id,
+        )
+        session.add(kurum)
+        session.flush()
+        session.add(
+            KurumBirimi(
+                kurum_id=kurum.id,
+                birim_kodu="001",
+                birim_turu="SUBE",
+                durum="AKTIF",
+                ad="Ornek Sube",
+                ulke_kodu="TR",
+                uuid=uuid.uuid4(),
+                olusturan_kullanici_id=sistem.id,
+            )
+        )
+        session.commit()
+
+        session.add(
+            Kurum(
+                kurum_kodu="kucuk-harf",
+                kurum_turu="BANKA",
+                durum="AKTIF",
+                kisa_ad="Gecersiz",
+                uuid=uuid.uuid4(),
+                olusturan_kullanici_id=sistem.id,
+            )
+        )
+        with pytest.raises(IntegrityError):
+            session.commit()
+        session.rollback()
+
+    engine.dispose()
 
 
 def test_insan_ve_teknik_kullanici_kisi_kurali(tmp_path: Path) -> None:
@@ -397,6 +494,70 @@ def test_d1_migration_bootstrap_uuid_ve_append_only(tmp_path: Path) -> None:
                 {
                     "borc_id": borc_id,
                     "birim": lira_id,
+                    "uuid": uuid.uuid4().hex,
+                    "kullanici_id": bootstrap_id,
+                },
+            )
+
+    with engine.begin() as connection:
+        bootstrap_id = connection.execute(
+            text("SELECT id FROM kullanici WHERE kullanici_adi = 'system-bootstrap'")
+        ).scalar_one()
+        kurum_idleri: list[int] = []
+        for sira in (1, 2):
+            kurum_idleri.append(
+                connection.execute(
+                    text(
+                        "INSERT INTO kurum "
+                        "(kurum_kodu, kurum_turu, durum, kisa_ad, ulke_kodu, uuid, "
+                        "olusturan_kullanici_id, versiyon_no) VALUES "
+                        "(:kod, 'BANKA', 'AKTIF', :ad, 'TR', :uuid, :kullanici_id, 1) "
+                        "RETURNING id"
+                    ),
+                    {
+                        "kod": f"ORNEK_{sira}",
+                        "ad": f"Ornek Kurum {sira}",
+                        "uuid": uuid.uuid4().hex,
+                        "kullanici_id": bootstrap_id,
+                    },
+                ).scalar_one()
+            )
+        birim_uuid = uuid.uuid4().hex
+        ust_birim_id = connection.execute(
+            text(
+                "INSERT INTO kurum_birimi "
+                "(kurum_id, birim_kodu, birim_turu, durum, ad, uuid, "
+                "olusturan_kullanici_id, versiyon_no) VALUES "
+                "(:kurum_id, '001', 'SUBE', 'AKTIF', 'Ornek Sube', :uuid, "
+                ":kullanici_id, 1) RETURNING id"
+            ),
+            {
+                "kurum_id": kurum_idleri[0],
+                "uuid": birim_uuid,
+                "kullanici_id": bootstrap_id,
+            },
+        ).scalar_one()
+
+    with engine.begin() as connection:
+        with pytest.raises(IntegrityError):
+            connection.execute(
+                text("UPDATE kurum_birimi SET uuid = :yeni WHERE uuid = :eski"),
+                {"yeni": uuid.uuid4().hex, "eski": birim_uuid},
+            )
+
+    with engine.begin() as connection:
+        with pytest.raises(IntegrityError):
+            connection.execute(
+                text(
+                    "INSERT INTO kurum_birimi "
+                    "(kurum_id, ust_kurum_birimi_id, birim_turu, durum, ad, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES "
+                    "(:kurum_id, :ust_birim_id, 'SUBE', 'AKTIF', 'Gecersiz Alt Birim', "
+                    ":uuid, :kullanici_id, 1)"
+                ),
+                {
+                    "kurum_id": kurum_idleri[1],
+                    "ust_birim_id": ust_birim_id,
                     "uuid": uuid.uuid4().hex,
                     "kullanici_id": bootstrap_id,
                 },

@@ -24,3 +24,5 @@ veriler/arsiv/*
 veriler/hatali/*
 !veriler/hatali/.gitkeep
 veriler/yedekler/*
+veriler/gecis-manifestleri/*
+!veriler/gecis-manifestleri/.gitkeep

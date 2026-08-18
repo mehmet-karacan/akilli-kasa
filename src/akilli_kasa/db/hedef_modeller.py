@@ -5,3 +5,4 @@ Bu modul yalniz model siniflarini SQLAlchemy metadata'sina kaydeder.
 
 from akilli_kasa.kimlik import models as kimlik_modelleri  # noqa: F401
 from akilli_kasa.kisi_borcu import models as kisi_borcu_modelleri  # noqa: F401
+from akilli_kasa.kurum import models as kurum_modelleri  # noqa: F401

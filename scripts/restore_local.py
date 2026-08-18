@@ -17,6 +17,19 @@ from pathlib import Path
 PAROLA_DEGISKENI = "AKILLI_KASA_BACKUP_PASSPHRASE"
 
 
+def parola_yukle(env_file: Path | None) -> str:
+    mevcut = os.environ.get(PAROLA_DEGISKENI)
+    if mevcut:
+        return mevcut
+    if env_file is None or not env_file.is_file():
+        raise SystemExit(f"{PAROLA_DEGISKENI} tanimli olmali")
+    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+        key, separator, value = raw_line.partition("=")
+        if separator and key == PAROLA_DEGISKENI and value:
+            return value
+    raise SystemExit(f"{PAROLA_DEGISKENI} yedek parola dosyasinda bulunamadi")
+
+
 def sha256(path: Path) -> str:
     ozet = hashlib.sha256()
     with path.open("rb") as stream:
@@ -40,10 +53,10 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--backup", type=Path, required=True)
     parser.add_argument("--destination", type=Path, required=True)
+    parser.add_argument("--env-file", type=Path)
     args = parser.parse_args()
 
-    if not os.environ.get(PAROLA_DEGISKENI):
-        raise SystemExit(f"{PAROLA_DEGISKENI} tanimli olmali")
+    passphrase = parola_yukle(args.env_file)
     if not args.backup.is_file():
         raise SystemExit("Yedek bulunamadi")
     if args.destination.exists():
@@ -57,6 +70,7 @@ def main() -> None:
     ) as temp_name:
         temp = Path(temp_name)
         tar_path = temp / "backup.tar"
+        process_env = os.environ | {PAROLA_DEGISKENI: passphrase}
         subprocess.run(
             [
                 "openssl",
@@ -74,6 +88,7 @@ def main() -> None:
                 f"env:{PAROLA_DEGISKENI}",
             ],
             check=True,
+            env=process_env,
         )
         acilan = temp / "acilan"
         acilan.mkdir()
