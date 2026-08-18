@@ -139,8 +139,8 @@ Son guncelleme: 2026-08-19
 | `BANKA_KART` | `GECTI` | Banka/ek hesap/kart hesabi/kart ayrimi, limit ve borc snapshot'lari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Ekstre, satir ve taksit yansimasi hedef kaynak kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KREDI` dilimine gec |
 | `KREDI` | `GECTI` | Kredi sozlesmesi, versiyonlu odeme plani, taksit bilesenleri ve append-only durum kanitlari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Odeme olayi ve taksit dagitimi hedef canonical hareket kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KAYNAK_ISLEM` dilimine gec |
 | `KAYNAK_ISLEM` | `GECTI` | Kaynak/isleme/ham kayit kimligi, cok ayakli hareket, banka-kart ekstresi, kanitli kart taksiti yansimasi ve kart odemesi; iki DB kontrati; atomik/idempotent gercek ETL; canonical katalog mutabakati ve restore tatbikati | Belirsiz kredi odeme adaylari kanitsiz tahsis edilmedi; mutabakat karari sonraki dilimdedir | `KATEGORI_MUTABAKAT` dilimine gec |
-| `KATEGORI_MUTABAKAT` | `DEVAM EDIYOR` | Legacy kategori, kural ve mutabakat servisleri calisiyor | Hedef tablo kartlari, alias/karsi taraf ayrimi ve belirsiz kredi odeme karar kuyrugu | Hedef sozlugu ve migration'i tamamla |
-| `RAPOR_SNAPSHOT` | `BEKLIYOR` | Mevcut Dashboard/API SQLite'ta calisiyor | Tum domainlerden sifir farkli view ve API parity | Domain gecisleri sonrasinda basla |
+| `KATEGORI_MUTABAKAT` | `GECTI` | Kategori/karsi taraf/kural/karar semasi; 1.335 gecerli atama; kanitli kredi odeme eslemeleri; iki DB kontrati, idempotent ETL ve restore tatbikati | Uc eski kredi taksiti icin kaynak hareket kaniti bekleniyor; kanitsiz odeme uretilmedi | `RAPOR_SNAPSHOT` dilimine gec |
+| `RAPOR_SNAPSHOT` | `DEVAM EDIYOR` | Mevcut Dashboard/API SQLite'ta calisiyor | Tum domainlerden sifir farkli view ve API parity | Rapor sozlugu ve migration'ini tamamla |
 | `CLOUD_PROVA` | `BEKLIYOR` | Saglayici ve hedef mimari secili | Yerel dilimler, gercek cloud kaynagi onayi, roller, restore tatbikati | Kullanici onayi sonrasinda basla |
 | `CUTOVER` | `BEKLIYOR` | Cutover sirasi belgeli | PG0-PG8/G0-G7 kapilari ve kullanici bakim penceresi onayi | En son uygulanir |
 
@@ -234,6 +234,21 @@ Sonraki adim:
   canonical katalog, iki-ayak denklemi ve yetim FK kontrolu tekrar gecti.
 - Yazma otoritesi degismedi; SQLite ana uygulamanin tek yazma kaynagidir. Cloud'a veri
   cikmadi.
+
+### 2026-08-19 - KATEGORI_MUTABAKAT gecti
+
+- `KATEGORI_MUTABAKAT`: `DEVAM EDIYOR -> GECTI`; `74aa0d36cdaa` migration'i ile
+  kategori, karsi taraf, alias, kural, atama, mutabakat karari ve kredi odeme esleme
+  kuyrugu kuruldu.
+- Gercek ETL 74 kategoriyi ve 1.335 hareket atamasini tasidi; 43 mevcut metin kurali
+  versiyonlu katalog oldu. Kaynakta bulunmayan isyeri/alias/mutabakat satiri
+  uydurulmadi.
+- Sekiz odenmis kredi taksidinden ayni banka+tarih+tutar kanitiyla tekillestirilen besi
+  odeme olayi/dagitimi oldu; uc kayit acik `KANIT_BEKLIYOR` gorevi olarak korundu.
+- Dry-run, hata enjeksiyonu, ikinci sifir-yazim, SQLite/PostgreSQL constraint testleri,
+  sifreli SQLite restore ve PostgreSQL dump/restore mutabakati basarili oldu.
+- `POSTGRESQL_KATEGORI_MUTABAKAT_SOZLUGU.md` dilim otoritesidir. Sonraki domain
+  `RAPOR_SNAPSHOT`tir.
 
 ### 2026-08-18 - Baslangic standardi
 

@@ -158,6 +158,15 @@ ikinci kosu sifir yeni satirdir. Custom dump/restore verify gecti. Kanitsiz gele
 taksit veya kredi odeme dagitimi uretilmedi. Siradaki aktif dilim
 `KATEGORI_MUTABAKAT`tir.
 
+KATEGORI_MUTABAKAT dilimi `74aa0d36cdaa` migration'i ile tamamlandi. Yetmis dort
+kategori ile 1.335 canonical hareketin tek gecerli atamasi PostgreSQL pilotuna
+atomik/idempotent tasindi; 43 mevcut metin kurali versiyonlu katalog oldu. Sekiz
+odenmis kredi taksidinden banka+tarih+tutar kanitiyla tekillestirilen besi odeme
+olayi/dagitimi olarak kuruldu; uc taksit kanitsiz tahsis edilmeden `KANIT_BEKLIYOR`
+kuyrugunda korundu. Iki DB kontrati, hata enjeksiyonu, sifir-yazimli ikinci kosu ve
+PostgreSQL dump/restore dogrulamasi basarili oldu. Siradaki aktif dilim
+`RAPOR_SNAPSHOT`tir.
+
 P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
 satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.
 SQLite integrity ve Alembic head/current dogrulamalari basarili oldu. Gercek satir

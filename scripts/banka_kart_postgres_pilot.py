@@ -25,7 +25,7 @@ from akilli_kasa.gecis.banka_kart import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_HEAD = "5c7eb54a7b7c"
+EXPECTED_HEAD = "74aa0d36cdaa"
 
 
 def _read_env(path: Path) -> dict[str, str]:

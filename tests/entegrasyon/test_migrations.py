@@ -975,6 +975,77 @@ def _kaynak_islem_kisitlarini_dogrula(db_url: str) -> None:
         engine.dispose()
 
 
+def _kategori_mutabakat_kisitlarini_dogrula(db_url: str) -> None:
+    engine = engine_olustur(db_url)
+    try:
+        with engine.begin() as connection:
+            user_id = connection.execute(
+                text("SELECT id FROM kullanici WHERE kullanici_adi='system-bootstrap'")
+            ).scalar_one()
+            category_uuid = str(uuid.uuid4())
+            category_id = connection.execute(
+                text(
+                    "INSERT INTO kategori_tanimi (kategori_kodu, tur, ad, sira_no, "
+                    "aktif_mi, uuid, olusturan_kullanici_id, versiyon_no) VALUES "
+                    "('TEST_GIDER', 'GIDER', 'Test gider', 1, true, :uuid, :user_id, 1) "
+                    "RETURNING id"
+                ),
+                {"uuid": category_uuid, "user_id": user_id},
+            ).scalar_one()
+            transaction_id = connection.execute(
+                text(
+                    "INSERT INTO islem (tur, durum, islem_zamani, tutar, para_birimi, "
+                    "aciklama, raporlama_disi, uuid, olusturulma_zamani, "
+                    "guncellenme_zamani, versiyon_no) VALUES ('GIDER', 'ONAYLANDI', "
+                    ":time, 10, 'TRY', 'sentetik', false, :uuid, :time, :time, 1) "
+                    "RETURNING id"
+                ),
+                {"time": datetime(2026, 1, 1, tzinfo=UTC), "uuid": str(uuid.uuid4())},
+            ).scalar_one()
+            assignment_uuid = str(uuid.uuid4())
+            connection.execute(
+                text(
+                    "INSERT INTO islem_kategori_atamasi (islem_id, kategori_tanimi_id, "
+                    "atama_turu, guven_skoru, gerekce, durum, uuid, "
+                    "olusturan_kullanici_id) VALUES (:transaction_id, :category_id, "
+                    "'KULLANICI', 100, 'test', 'GECERLI', :uuid, :user_id)"
+                ),
+                {
+                    "transaction_id": transaction_id,
+                    "category_id": category_id,
+                    "uuid": assignment_uuid,
+                    "user_id": user_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO kategori_tanimi (kategori_kodu, tur, ad, sira_no, "
+                    "aktif_mi, uuid, olusturan_kullanici_id, versiyon_no) VALUES "
+                    "('TEST_GIDER_2', 'GIDER', 'Test gider', 2, true, :uuid, :user_id, 1)"
+                ),
+                {"uuid": str(uuid.uuid4()), "user_id": user_id},
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE kategori_tanimi SET uuid=:new_uuid WHERE uuid=:uuid"),
+                {"new_uuid": str(uuid.uuid4()), "uuid": category_uuid},
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE islem_kategori_atamasi SET gerekce='degisti' WHERE uuid=:uuid"),
+                {"uuid": assignment_uuid},
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM islem_kategori_atamasi WHERE uuid=:uuid"),
+                {"uuid": assignment_uuid},
+            )
+    finally:
+        engine.dispose()
+
+
 def test_migration_upgrade_downgrade(tmp_path, monkeypatch) -> None:
     db_url = f"sqlite:///{tmp_path / 'migration.db'}"
     monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
@@ -1078,6 +1149,21 @@ def test_sqlite_kaynak_islem_migration_kisitlari(tmp_path, monkeypatch) -> None:
         ayarlari_al.cache_clear()
 
 
+def test_sqlite_kategori_mutabakat_migration_kisitlari(tmp_path, monkeypatch) -> None:
+    db_url = f"sqlite:///{tmp_path / 'kategori-mutabakat-migration.db'}"
+    monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
+    from akilli_kasa.config import ayarlari_al
+
+    ayarlari_al.cache_clear()
+    config = Config("alembic.ini")
+    try:
+        command.upgrade(config, "head")
+        _kategori_mutabakat_kisitlarini_dogrula(db_url)
+    finally:
+        command.downgrade(config, "base")
+        ayarlari_al.cache_clear()
+
+
 def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     db_url = os.getenv("AKILLI_KASA_TEST_POSTGRES_URL")
     if not db_url:
@@ -1101,6 +1187,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
         _banka_kart_kisitlarini_dogrula(db_url)
         _kredi_kisitlarini_dogrula(db_url)
         _kaynak_islem_kisitlarini_dogrula(db_url)
+        _kategori_mutabakat_kisitlarini_dogrula(db_url)
     finally:
         command.downgrade(config, "base")
         ayarlari_al.cache_clear()
