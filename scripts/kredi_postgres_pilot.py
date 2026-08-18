@@ -24,7 +24,7 @@ from akilli_kasa.gecis.kredi import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_HEAD = "74aa0d36cdaa"
+EXPECTED_HEAD = "b560477d4835"
 
 
 def _read_env(path: Path) -> dict[str, str]:

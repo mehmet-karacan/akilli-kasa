@@ -140,7 +140,7 @@ Son guncelleme: 2026-08-19
 | `KREDI` | `GECTI` | Kredi sozlesmesi, versiyonlu odeme plani, taksit bilesenleri ve append-only durum kanitlari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Odeme olayi ve taksit dagitimi hedef canonical hareket kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KAYNAK_ISLEM` dilimine gec |
 | `KAYNAK_ISLEM` | `GECTI` | Kaynak/isleme/ham kayit kimligi, cok ayakli hareket, banka-kart ekstresi, kanitli kart taksiti yansimasi ve kart odemesi; iki DB kontrati; atomik/idempotent gercek ETL; canonical katalog mutabakati ve restore tatbikati | Belirsiz kredi odeme adaylari kanitsiz tahsis edilmedi; mutabakat karari sonraki dilimdedir | `KATEGORI_MUTABAKAT` dilimine gec |
 | `KATEGORI_MUTABAKAT` | `GECTI` | Kategori/karsi taraf/kural/karar semasi; 1.335 gecerli atama; kanitli kredi odeme eslemeleri; iki DB kontrati, idempotent ETL ve restore tatbikati | Uc eski kredi taksiti icin kaynak hareket kaniti bekleniyor; kanitsiz odeme uretilmedi | `RAPOR_SNAPSHOT` dilimine gec |
-| `RAPOR_SNAPSHOT` | `DEVAM EDIYOR` | Mevcut Dashboard/API SQLite'ta calisiyor | Tum domainlerden sifir farkli view ve API parity | Rapor sozlugu ve migration'ini tamamla |
+| `RAPOR_SNAPSHOT` | `GECTI` | Bes salt-okunur view; append-only borc/bakiye snapshot semasi; dort kaynakli borc kalemi; finans/ay/kategori/borc golge okuma sifir fark; iki DB kontrati ve restore tatbikati | Kaynakta yapilandirilmis hesap bakiyesi olmadigi icin kanitsiz bakiye snapshot'i uretilmedi | Yerel guvenlik ve cloud prova on kosullarini kapat |
 | `CLOUD_PROVA` | `BEKLIYOR` | Saglayici ve hedef mimari secili | Yerel dilimler, gercek cloud kaynagi onayi, roller, restore tatbikati | Kullanici onayi sonrasinda basla |
 | `CUTOVER` | `BEKLIYOR` | Cutover sirasi belgeli | PG0-PG8/G0-G7 kapilari ve kullanici bakim penceresi onayi | En son uygulanir |
 
@@ -249,6 +249,22 @@ Sonraki adim:
   sifreli SQLite restore ve PostgreSQL dump/restore mutabakati basarili oldu.
 - `POSTGRESQL_KATEGORI_MUTABAKAT_SOZLUGU.md` dilim otoritesidir. Sonraki domain
   `RAPOR_SNAPSHOT`tir.
+
+### 2026-08-19 - RAPOR_SNAPSHOT gecti
+
+- `RAPOR_SNAPSHOT`: `DEVAM EDIYOR -> GECTI`; `b560477d4835` migration'i ile dort
+  append-only snapshot tablosu ve bes salt-okunur rapor view'i kuruldu.
+- Dord aktif kaynakli borc kalemi tek kesitte ve uc kaynak dosya bagiyla tasindi.
+  Header toplami kalem toplamina esit; kredi plani, gelecek taksit, kart harcamasi ve
+  odeme ikinci kez borca eklenmedi.
+- 2026 finans, aylik nakit, gider/gelir kategori dagilimi ve borc ozetleri
+  SQLite/PostgreSQL golge okumada bire bir aynidir. Kaynakta yapilandirilmis hesap
+  bakiyesi olmadigi icin bakiye satiri uydurulmadi.
+- Dry-run, hata enjeksiyonu, ikinci sifir-yazim, iki DB constraint testi, sifreli
+  SQLite restore ve PostgreSQL dump/restore mutabakati basarilidir.
+- `POSTGRESQL_RAPOR_SNAPSHOT_SOZLUGU.md` dilim otoritesidir. Tum yerel finans domain
+  dilimleri tamamlandi; sonraki is guvenlik/operasyon kabul kapilari ve cloud prova
+  on kosullaridir.
 
 ### 2026-08-18 - Baslangic standardi
 

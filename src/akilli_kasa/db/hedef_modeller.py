@@ -13,3 +13,4 @@ from akilli_kasa.kredi_hedef import models as kredi_hedef_modelleri  # noqa: F40
 from akilli_kasa.kurum import models as kurum_modelleri  # noqa: F401
 from akilli_kasa.mutabakat_hedef import models as mutabakat_hedef_modelleri  # noqa: F401
 from akilli_kasa.personel import models as personel_modelleri  # noqa: F401
+from akilli_kasa.rapor_hedef import models as rapor_hedef_modelleri  # noqa: F401

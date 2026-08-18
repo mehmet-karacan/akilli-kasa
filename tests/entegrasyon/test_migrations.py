@@ -1046,6 +1046,108 @@ def _kategori_mutabakat_kisitlarini_dogrula(db_url: str) -> None:
         engine.dispose()
 
 
+def _rapor_snapshot_kisitlarini_dogrula(db_url: str) -> None:
+    engine = engine_olustur(db_url)
+    try:
+        with engine.begin() as connection:
+            user_id = connection.execute(
+                text("SELECT id FROM kullanici WHERE kullanici_adi='system-bootstrap'")
+            ).scalar_one()
+            institution_id = connection.execute(
+                text(
+                    "INSERT INTO kurum (kurum_kodu, kurum_turu, durum, kisa_ad, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES ('RAPOR_TEST_BANKA', "
+                    "'BANKA', 'AKTIF', 'Rapor Test Banka', :uuid, :user_id, 1) "
+                    "RETURNING id"
+                ),
+                {"uuid": str(uuid.uuid4()), "user_id": user_id},
+            ).scalar_one()
+            source_file_id = connection.execute(
+                text(
+                    "INSERT INTO kaynak_dosya (sha256, orijinal_ad, saklanan_yol, "
+                    "kaynak_turu, boyut_bayt, durum, uuid, olusturulma_zamani) VALUES "
+                    "(:sha, 'rapor.pdf', 'rapor.pdf', 'TEST', 1, 'ISLENDI', :uuid, "
+                    ":time) RETURNING id"
+                ),
+                {
+                    "sha": "a1" * 32,
+                    "uuid": str(uuid.uuid4()),
+                    "time": datetime(2026, 1, 1, tzinfo=UTC),
+                },
+            ).scalar_one()
+            snapshot_uuid = str(uuid.uuid4())
+            snapshot_id = connection.execute(
+                text(
+                    "INSERT INTO borc_goruntusu (kesim_zamani, para_birimi, toplam_borc, "
+                    "kaynak_sistemi, durum, uuid, olusturan_kullanici_id) VALUES (:time, "
+                    "'TRY', 100, 'TEST', 'ONAYLANDI', :uuid, :user_id) RETURNING id"
+                ),
+                {
+                    "time": datetime(2026, 1, 1, tzinfo=UTC),
+                    "uuid": snapshot_uuid,
+                    "user_id": user_id,
+                },
+            ).scalar_one()
+            connection.execute(
+                text(
+                    "INSERT INTO borc_goruntusu_kalemi (borc_goruntusu_id, kurum_id, "
+                    "kalem_turu, tutar, para_birimi, uuid, olusturan_kullanici_id) "
+                    "VALUES (:snapshot_id, :institution_id, 'KREDI', 100, 'TRY', "
+                    ":uuid, :user_id)"
+                ),
+                {
+                    "snapshot_id": snapshot_id,
+                    "institution_id": institution_id,
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO borc_goruntusu_kaynagi (borc_goruntusu_id, "
+                    "kaynak_dosya_id, uuid, olusturan_kullanici_id) VALUES "
+                    "(:snapshot_id, :source_file_id, :uuid, :user_id)"
+                ),
+                {
+                    "snapshot_id": snapshot_id,
+                    "source_file_id": source_file_id,
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            )
+            assert (
+                connection.execute(
+                    text("SELECT toplam_borc FROM rapor_guncel_borc_ozeti_v")
+                ).scalar_one()
+                == 100
+            )
+            assert (
+                connection.execute(
+                    text(
+                        "SELECT count(*) FROM information_schema.views "
+                        "WHERE table_schema='public' AND table_name LIKE 'rapor_%'"
+                        if engine.dialect.name == "postgresql"
+                        else "SELECT count(*) FROM sqlite_master WHERE type='view' "
+                        "AND name LIKE 'rapor_%'"
+                    )
+                ).scalar_one()
+                == 5
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE borc_goruntusu SET toplam_borc=90 WHERE uuid=:uuid"),
+                {"uuid": snapshot_uuid},
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM borc_goruntusu WHERE uuid=:uuid"),
+                {"uuid": snapshot_uuid},
+            )
+    finally:
+        engine.dispose()
+
+
 def test_migration_upgrade_downgrade(tmp_path, monkeypatch) -> None:
     db_url = f"sqlite:///{tmp_path / 'migration.db'}"
     monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
@@ -1164,6 +1266,21 @@ def test_sqlite_kategori_mutabakat_migration_kisitlari(tmp_path, monkeypatch) ->
         ayarlari_al.cache_clear()
 
 
+def test_sqlite_rapor_snapshot_migration_kisitlari(tmp_path, monkeypatch) -> None:
+    db_url = f"sqlite:///{tmp_path / 'rapor-snapshot-migration.db'}"
+    monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
+    from akilli_kasa.config import ayarlari_al
+
+    ayarlari_al.cache_clear()
+    config = Config("alembic.ini")
+    try:
+        command.upgrade(config, "head")
+        _rapor_snapshot_kisitlarini_dogrula(db_url)
+    finally:
+        command.downgrade(config, "base")
+        ayarlari_al.cache_clear()
+
+
 def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     db_url = os.getenv("AKILLI_KASA_TEST_POSTGRES_URL")
     if not db_url:
@@ -1188,6 +1305,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
         _kredi_kisitlarini_dogrula(db_url)
         _kaynak_islem_kisitlarini_dogrula(db_url)
         _kategori_mutabakat_kisitlarini_dogrula(db_url)
+        _rapor_snapshot_kisitlarini_dogrula(db_url)
     finally:
         command.downgrade(config, "base")
         ayarlari_al.cache_clear()

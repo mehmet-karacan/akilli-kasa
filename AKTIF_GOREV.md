@@ -167,6 +167,15 @@ kuyrugunda korundu. Iki DB kontrati, hata enjeksiyonu, sifir-yazimli ikinci kosu
 PostgreSQL dump/restore dogrulamasi basarili oldu. Siradaki aktif dilim
 `RAPOR_SNAPSHOT`tir.
 
+RAPOR_SNAPSHOT dilimi `b560477d4835` migration'i ile tamamlandi. Canonical hareket,
+aylik nakit, kategori ve guncel borc icin bes salt-okunur view; append-only
+`hesap_bakiye_goruntusu` ve borc snapshot tablolari kuruldu. Dord aktif borc kalemi
+tek kesitte bir kez sayildi, uc kaynak dosyaya baglandi. Finans, ay, kategori ve borc
+raporlari SQLite/PostgreSQL golge okumada bire bir; ikinci aktarim sifir yeni satir,
+yetim FK sifirdir. Kaynakta yapilandirilmis hesap bakiyesi olmadigi icin kanitsiz
+bakiye satiri uretilmedi. Yerel domain dilimleri tamamlandi; aktif is yerel
+guvenlik/operasyon kabul kapilari ve `CLOUD_PROVA` on kosullaridir.
+
 P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
 satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.
 SQLite integrity ve Alembic head/current dogrulamalari basarili oldu. Gercek satir
