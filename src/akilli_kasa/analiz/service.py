@@ -126,7 +126,11 @@ def bordro_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> di
                 "yasal_kesintiler": x.yasal_kesintiler,
                 "ek_kesintiler": x.ek_kesintiler,
                 "toplam_odenen": x.toplam_odenen,
-                "kalemler": x.kalemler or {},
+                "kalemler": {
+                    key: value
+                    for key, value in (x.kalemler or {}).items()
+                    if isinstance(value, dict)
+                },
             }
             for x in bordrolar
         ],

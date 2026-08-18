@@ -134,7 +134,7 @@ Son guncelleme: 2026-08-18
 | `KIMLIK` | `DEVAM EDIYOR` | Hedef tablolar, iki asamali teknik kullanici bootstrap'i, UUID ve append-only korumalari; iki DB migration testi; pilotta audit kullanici UUID eslemesi | Endpoint yetki matrisi ve Access JWT kontrati | Guvenlik kabul kosullarini tamamla |
 | `KISI_BORCU` | `GECTI` | Bes hedef tablo, sifreli yedek/restore, atomic ve idempotent gercek veri ETL'si, UUID/FK/domain/API golge okuma ve PostgreSQL restore tatbikati | Gecersiz tarihli degerleme tahmin edilmedi; yeni kanit gelirse ayri append-only kayit olacak | `KURUM` sozlugune gec |
 | `KURUM` | `GECTI` | Sozluk, ORM, iki DB migration/constraint testi, atomic ve idempotent gercek ETL, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati | Kaynakta olmayan kurum birimi uretilmedi; sonraki kanit ayri idempotent genisletmedir | `PERSONEL_BORDRO` migration'ina gec |
-| `PERSONEL_BORDRO` | `DEVAM EDIYOR` | Legacy envanter; tablo kartlari; personel/istihdam/ucret/yan hak cekirdegi; normalize bordro kaydi, kalem, yan hak ve ucret bildirimi kanit/eslesme tablolari; iki DB constraint testleri | Acik kisi esleme karari, idempotent gercek ETL, golge API ve hedef islem sonrasi bordro-odeme eslesmesi | Yerel kisi esleme manifestini ve ETL dry-run'ini hazirla |
+| `PERSONEL_BORDRO` | `GECTI` | Acik Git disi kisi/isveren eslemesi; personel/istihdam/ucret/yan hak ve normalize bordro kanit semasi; idempotent gercek ETL; UUID/FK/domain mutabakati; bordro API golge okuma ve restore tatbikati | `bordro_odeme_eslesmesi` hedef canonical `islem` kimligine bagimli oldugu icin `KAYNAK_ISLEM` kapsamindadir | `FINANSAL_URUN` sozlugunu ve alt tip butunlugunu kilitle |
 | `FINANSAL_URUN` | `BEKLIYOR` | Hedef domain sozlugu taslagi var | Alt tip butunlugu, sahiplik temporal kurali ve indeks matrisi | KURUM ve PERSONEL_BORDRO sonrasinda kilitle |
 | `BANKA_KART` | `BEKLIYOR` | Legacy hesap/kart/ekstre verisi ve parser'lar var | Kart hesabi-kart ayrimi, ekstre ve taksit yansimasi migration'i | FINANSAL_URUN sonrasinda basla |
 | `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | FINANSAL_URUN sonrasinda basla |
@@ -281,8 +281,9 @@ Sonraki adim:
   dort yeni tablo bostur; mevcut kurum ve kisi borcu satir sayilari ile UUID set
   hash'leri degismedi.
 - Legacy `bordro` ve `ucret_bildirimi` adlari halen calisan SQLite modeline ait oldugu
-  icin erken yeniden adlandirma yapilmadi. Normalize kanit tablolari golge adlarla
-  kurulup atomik kesimde adlandirilacak.
+  icin erken yeniden adlandirma yapilmadi. Normalize hedef tablolar kalici
+  `bordro_kaydi` ve `ucret_bildirimi_kaniti` adlariyla yan yana kurulur; atomik kesimde
+  yeniden adlandirma gerekmez.
 - Gercek kaynakta birden cok kisi olmasina karsin bordronun sahibiyle acik kullanici
   bagi yoktur. Kisi sahipligi tahmin edilmedi; gercek ETL oncesinde yerel, Git disi
   acik esleme karari zorunludur.
@@ -303,6 +304,39 @@ Sonraki adim:
 - Gercek bordro ETL'si yapilmadi. Siradaki kabul kapisi, bordro sahibini acik ve Git
   disi kisi UUID eslemesiyle belirleyip dry-run yapmaktir.
 - SQLite ana uygulamanin tek yazma kaynagi olmaya devam eder.
+
+### 2026-08-18 - PERSONEL_BORDRO gecti
+
+- `PERSONEL_BORDRO`: `DEVAM EDIYOR -> GECTI`; hedef yerel Docker PostgreSQL 17
+  pilotu ve Alembic `d5e8f3b0c721` revision'idir.
+- Bordro sahibinin kisi UUID'si ile isveren kurum UUID'si kullanici onayi ve mevcut
+  kanitli kisi-borcu rolu uzerinden Git disi, `0600` izinli acik esleme manifestine
+  kaydedildi. Ad veya serbest metin ETL natural key'i yapilmadi.
+- Yedi aylik bordro ile iki ucret bildiriminin dokuz kaynak belgesi yerel kasada
+  SHA-256 ile eksiksiz bulundu. Kaynakta olmayan personel kodu, unvan, gercek ise giris
+  tarihi veya kurum birimi uydurulmadi; istihdam baslangici yalniz bilinen ilk bordro
+  donemi olarak aciklandi.
+- Eski parserin ust uyumluluk yemek alaninda mekanik sifir biraktigi donemler tespit
+  edildi. Grup icindeki kaynakli kalem korundu, sifir ikinci finansal deger sayilmadi;
+  sifirdan farkli celiski halen karantina nedenidir.
+- Dry-run kalici satir birakmadi. Hata enjeksiyonu personel/istihdam transaction'ini
+  tamamen geri aldi. Ilk aktarim tamamlandi; ikinci aktarim sifir yeni satir uretti ve
+  bagimsiz verify kosusu gecti.
+- Personel, istihdam, ucret sozlesmesi, yan hak tanimi, bordro kaydi, tipli kalem,
+  bordro yan hak tahakkuku ve ucret bildirimi kanit/eslesmelerinin beklenen satir
+  sayilari, UUID set hash'leri ve foreign key'leri dogrulandi. Bilinmeyen kalem ve yetim
+  FK sifirdir; bordro aktarimi canonical `islem` sayisini degistirmedi.
+- Legacy bordro servisi ile normalize PostgreSQL bordro liste/detay cevabi yil bazinda
+  bire bir aynidir. `/api/v1/analiz/bordrolar` ayri salt-okunur endpoint olarak eklendi;
+  Dashboard ayni ozet servisini kullanmaya devam eder.
+- Mutasyon oncesi ve sonrasi Git disi PostgreSQL custom dump alindi. Sonraki dump ayri
+  restore veritabanina acildi, ayni personel/bordro verify ve API mutabakati tekrar
+  gecti; gecici restore hedefi kaldirildi.
+- `bordro_odeme_eslesmesi` bu dilimin eksigi degildir: hedef cok ayakli canonical
+  `islem` kimligi kurulmadan legacy `islem.id` degerine gecici bag verilmeyecek ve
+  `KAYNAK_ISLEM` diliminde eklenecektir.
+- Cloud'a veri cikmadi ve uygulamanin yazma otoritesi degismedi; SQLite tek yazma
+  kaynagidir. Sonraki bagimli domain `FINANSAL_URUN`dur.
 
 ## 10. Raporlama kurali
 

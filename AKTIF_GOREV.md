@@ -400,12 +400,13 @@ standardi ile izlenecek. Ilk pilot `KISI_BORCU` dilimi kanitli olarak gecti. Ort
 one alindi. Kurum/birim sozlugu, ORM, iki DB migration kontrati, gercek legacy kurum
 ETL'si, ikinci kosu, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati tamamlandi;
 dilim `GECTI`.
-`PERSONEL_BORDRO` tablo sozlugu ve legacy JSON-kalem eslemesi tamamlandi. Personel,
-istihdam, ucret sozlesmesi ve yan hak cekirdegi `c4d7e2a9b610` migration'i ile iki
-veritabaninda kuruldu; temporal ve capraz FK kontratlari gecti. Normalize bordro kaydi,
-kalem, yan hak ve ucret bildirimi kanit/eslesme tablolari `d5e8f3b0c721` ile legacy
-tablolara dokunmadan eklendi. Gercek ETL icin bordro sahibi kisi acikca eslenmeden
-tahmin yapilmayacak.
+`PERSONEL_BORDRO` dilimi bastan sona tamamlandi ve `GECTI`. Git disi acik kisi/isveren
+UUID eslemesi olusturuldu; dokuz yerel kaynak kaniti hash ile bulundu. Dry-run, hata
+enjeksiyonlu atomic rollback, ilk gercek aktarim, sifir yeni satirli ikinci aktarim,
+UUID/FK/domain mutabakati, bordro liste/detay API golge okuma ve ayri PostgreSQL restore
+tatbikati gecti. Bilinmeyen kalem veya yetim bag yoktur; bordro aktarimi canonical gelir,
+gider ve islem sayisini degistirmedi. `bordro_odeme_eslesmesi` hedef canonical kimlige
+bagimli oldugundan planlandigi gibi `KAYNAK_ISLEM` diliminde kurulacak.
 Sonraki domainler panodaki bagimlilik sirasiyla ilerleyecek. RPO, RTO, yedek/PITR
 saklama suresi, PII kapsami ve cloud maliyet siniri kararlari tamamlanmadan gercek veri
 cloud cutover'i yapilmayacak.
@@ -441,14 +442,21 @@ icin acik, yerel esleme kabul kapisi olarak tutulur.
 Normalize bordro kanit migration'i oncesi ikinci Git disi PostgreSQL custom dump
 alindi ve okunabilirligi dogrulandi. `bordro_kaydi`, `bordro_kalemi`,
 `bordro_yan_hak`, `ucret_bildirimi_kaniti` ve `ucret_bildirimi_eslesmesi` tablolari
-pilot semada bostur; mevcut domain ozetleri degismemistir. Legacy bordro tablolari ve
-SQLite yazma yolu etkilenmemistir.
+pilot semada gercek kaynaklardan idempotent olarak dolduruldu. Yerel acik esleme ve ETL
+manifestleri Git disinda, `0600` izinlidir. Aktarim oncesi ve sonrasi custom dump'lar
+alinmis; son dump ayri veritabaninda restore edilip ayni mutabakatla dogrulanmistir.
+Legacy bordro tablolari ve SQLite yazma yolu etkilenmemistir.
+
+Personel/bordro ETL ve golge okuma degisiklikleriyle tam kalite kapisi 111 test,
+2 beklenen skip, Ruff, format, mypy ve %83,91 coverage ile gecti. Ayrica gercek
+PostgreSQL 17 sema/migration kontrat paketi ve pilot verify ayri calistirildi; ikisi de
+basarilidir. Git disi final manifestte yetim FK, bilinmeyen kalem ve yeni satir farki
+sifirdir.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.
 Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
-Personel cekirdegi ile normalize bordro kanit tablolari iki veritabaninda kuruldu;
-temporal, revizyon, XOR, append-only ve capraz FK kurallari kilitlendi. Gercek bordro
-ETL'si acik kisi eslemesi tamamlanana kadar baslatilmadi.
+Personel/bordro hedef semasi, acik esleme, gercek idempotent ETL, API golge okuma ve
+restore tatbikatiyla tamamlandi. Siradaki domain `FINANSAL_URUN`dur.

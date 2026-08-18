@@ -43,6 +43,7 @@ def test_crud_validation_ve_404(tmp_path) -> None:
     assert dashboard.json()["ozet"]["bekleyen_aday_sayisi"] >= 0
     assert dashboard.json()["kisi_borclari"] == []
     assert client.get("/api/v1/analiz/kisi-borclari").json() == []
+    assert client.get("/api/v1/analiz/bordrolar").json()["bordrolar"] == []
     assert client.get("/api/v1/analiz/dashboard", params={"yil": 2026, "ay": 8}).status_code == 200
     assert client.get("/api/v1/analiz/dashboard", params={"yil": 2026, "ay": 13}).status_code == 422
     hareketler = client.get(

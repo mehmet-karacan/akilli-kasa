@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from akilli_kasa.analiz.service import (
     aylik_ozet,
     banka_dosyalari,
+    bordro_ozeti,
     dashboard_ozeti,
     finans_ozeti,
     kategori_ozeti,
@@ -386,6 +387,15 @@ def analiz_hareketler(
 @router.get("/analiz/kisi-borclari")
 def analiz_kisi_borclari(db: Session = Depends(db_oturumu)):
     return kisi_borcu_ozetleri(db)
+
+
+@router.get("/analiz/bordrolar")
+def analiz_bordrolar(
+    yil: int = Query(2026, ge=2026),
+    ay: int | None = Query(default=None, ge=1, le=12),
+    db: Session = Depends(db_oturumu),
+):
+    return bordro_ozeti(db, yil, ay)
 
 
 @router.get("/analiz/banka-dosyalari")

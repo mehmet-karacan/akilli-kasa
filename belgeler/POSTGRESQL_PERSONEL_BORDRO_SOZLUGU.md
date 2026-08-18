@@ -433,7 +433,10 @@ bulunmayan donemde sifir satir uretilmez.
 
 Legacy ust seviye `ozel_odul_net` ve `yemek_yardimi_net`, grup icindeki ayni kalemlerin
 uyumluluk kopyasidir. Hedefte ikinci kalem uretilmez; yalniz ETL reconciliation
-kontrolunde grup degeriyle eslesmesi dogrulanir.
+kontrolunde grup degeriyle eslesmesi dogrulanir. Eski parser bu ust uyumluluk alanini
+eslesme bulamadiginda mekanik `0` ile doldurmustur. Grup icinde kaynakli kalem varken
+ustteki sifir finansal kanit sayilmaz ve grup degerini gecersiz kilmaz; sifirdan farkli
+iki deger celisirse kayit karantinaya gider.
 
 ## 6. Ozet mutabakat denklemleri
 
@@ -444,8 +447,8 @@ asagidaki kanit kontrolleri yapilir:
    ayni.
 2. Her JSON anahtari hedefte en fazla bir `bordro_kalemi` uretir.
 3. Tutarli hedef kalemlerin UUID/kod/degeri tekrar ETL'de degismez.
-4. Legacy ust seviye uyumluluk alanlari grup kalemiyle farkliysa dilim karantinaya
-   gider; iki tutar toplanmaz.
+4. Legacy ust seviye uyumluluk alani sifirdan farkli ve grup kalemiyle farkliysa dilim
+   karantinaya gider; eski parserin mekanik sifiri yok sayilir ve iki tutar toplanmaz.
 5. `bordro_yan_hak` toplami maas gelirine eklenmez.
 6. `bordro_odeme_eslesmesi` onayli olsa bile canonical maas islemi yeniden uretilmez.
 7. Bordro neti ile banka maas hareketi farkliysa fark gorunur kalir; kaynak olmadan
@@ -505,13 +508,13 @@ boyunca legacy tablolarla yan yana calisir; fiziksel tablo yeniden adlandirmasi 
 ## 10. Dilim kabul kapisi
 
 - [x] `KURUM` dilimi ve isveren UUID eslemesi gecti.
-- [ ] Tum tablo kartlari migration ve ORM ile bire bir uyumlu.
-- [ ] Temporal cakisma, revizyon, append-only ve deger XOR testleri iki DB'de gecti.
-- [ ] Legacy JSON anahtarlarinin tamami deterministik eslesti; bilinmeyen anahtar
+- [x] Tum tablo kartlari migration ve ORM ile bire bir uyumlu.
+- [x] Temporal cakisma, revizyon, append-only ve deger XOR testleri iki DB'de gecti.
+- [x] Legacy JSON anahtarlarinin tamami deterministik eslesti; bilinmeyen anahtar
   sessizce atlanmadi ve karantinaya alindi.
-- [ ] Ust seviye uyumluluk kopyalari ikinci finansal kalem uretmedi.
-- [ ] Bordro ve yan haklar canonical gelir/gideri degistirmedi.
-- [ ] Kaynak/hedef satir sayisi, UUID set hash'i ve yetim FK sonucu gecti.
-- [ ] Bordro liste/detay API golge okuma sonucu ayni.
-- [ ] PostgreSQL restore tatbikati ve geri donus noktasi dogrulandi.
-- [ ] Kabul kaniti ana takip planina yazildi.
+- [x] Ust seviye uyumluluk kopyalari ikinci finansal kalem uretmedi.
+- [x] Bordro ve yan haklar canonical gelir/gideri degistirmedi.
+- [x] Kaynak/hedef satir sayisi, UUID set hash'i ve yetim FK sonucu gecti.
+- [x] Bordro liste/detay API golge okuma sonucu ayni.
+- [x] PostgreSQL restore tatbikati ve geri donus noktasi dogrulandi.
+- [x] Kabul kaniti ana takip planina yazildi.
