@@ -18,9 +18,9 @@ kisi
 └── personel
     └── istihdam -> kurum / kurum_birimi
         ├── ucret_sozlesmesi
-        ├── ucret_bildirimi
+        ├── ucret_bildirimi_kaniti -> ucret_bildirimi_eslesmesi
         ├── yan_hak_tanimi
-        └── bordro (revizyon zinciri)
+        └── bordro_kaydi (revizyon zinciri)
             ├── bordro_kalemi
             ├── bordro_yan_hak
             └── bordro_odeme_eslesmesi -> islem
@@ -163,10 +163,10 @@ versiyon_no
 - Revizyon eski satiri guncellemez; yeni satir ve `yerine_gectigi...` bagi kurar.
 - Indeksler: `istihdam_id`, `kaynak_dosya_id`, gecerlilik araligi, `uuid`.
 
-### 4.4 `ucret_bildirimi`
+### 4.4 `ucret_bildirimi_kaniti` ve `ucret_bildirimi_eslesmesi`
 
-**Amac:** Ucret artisi veya prim/ozel odul belgesini kaybetmeden ilgili sozlesme ya da
-bordro kalemiyle mutabakatli tutmak.
+**Amac:** Ucret artisi veya prim/ozel odul belgesini degistirmeden saklamak ve ilgili
+sozlesme ya da bordro kalemiyle ayri karar kaydi uzerinden eslestirmek.
 
 **Kolon sirasi:**
 
@@ -174,8 +174,6 @@ bordro kalemiyle mutabakatli tutmak.
 id
 istihdam_id
 kaynak_dosya_id
-ucret_sozlesmesi_id
-bordro_kalemi_id
 bildirim_turu
 belge_tarihi
 gecerlilik_tarihi
@@ -190,15 +188,32 @@ olusturan_kullanici_id
 
 - Append-only kanit tablosudur; uygulama rolu UPDATE/DELETE edemez.
 - `kaynak_dosya_id NOT NULL`; `UNIQUE (kaynak_dosya_id, bildirim_turu)`.
-- Ucret artisi `ucret_sozlesmesi_id`, ozel odul `bordro_kalemi_id` ile sonradan
-  eslesebilir; eslesme yoksa kanit kaydi karantinaya atilmaz, `eslesme_bekliyor` raporu
-  verir.
-- `oran` bir yuzde degeri olarak `0 < oran <= 100`; oran uydurulmaz.
-- `net_tutari > 0`; tutar varsa para birimi zorunlu.
-- `bordro_kalemi_id` FK'si migration dongusunu onlemek icin tablo olusturma sonrasi
-  ayri Alembic adiminda eklenir; SQLite batch kontrati zorunludur.
+- En az `oran` veya `net_tutari` doludur. `oran` yuzde degeri olarak
+  `0 < oran <= 100`; oran uydurulmaz. Tutar varsa pozitif ve para birimi zorunludur.
+- Sonradan eslesme kanit satirini guncellemez. Append-only
+  `ucret_bildirimi_eslesmesi` satiri; bildirim, karar kullanicisi/zamani/nedeni ve XOR
+  olarak yalniz `ucret_sozlesmesi_id` veya `bordro_kalemi_id` tutar.
+- Ucret artisi yalniz ayni istihdamin ucret sozlesmesine, prim/ozel odul yalniz ayni
+  istihdamin bordro kalemine eslesir. `DIGER` iki hedef turunden birini kullanabilir.
+- Bildirim ve her hedef en fazla bir eslesmede kullanilir. Eslesme yoksa kanit
+  karantinaya atilmaz; `eslesme_bekliyor` raporu verir.
 
-### 4.5 `bordro`
+`ucret_bildirimi_eslesmesi` kolon sirasi:
+
+```text
+id
+ucret_bildirimi_kaniti_id
+ucret_sozlesmesi_id
+bordro_kalemi_id
+karar_kullanici_id
+karar_zamani
+eslesme_nedeni
+uuid
+olusturulma_zamani
+olusturan_kullanici_id
+```
+
+### 4.5 `bordro_kaydi`
 
 **Amac:** Bir istihdamin aylik bordro ust kaydini ve belge revizyonunu tutmak.
 
@@ -208,7 +223,7 @@ olusturan_kullanici_id
 id
 istihdam_id
 kaynak_dosya_id
-onceki_bordro_id
+onceki_bordro_kaydi_id
 donem_tarihi
 revizyon_no
 durum
@@ -230,15 +245,16 @@ versiyon_no
 
 - `donem_tarihi` ayin ilk gunu olmak zorundadir.
 - `UNIQUE (istihdam_id, donem_tarihi, revizyon_no)` ve `kaynak_dosya_id UNIQUE`.
-- `onceki_bordro_id` ayni istihdam/doneme ait daha dusuk revizyondur ve en fazla bir
+- `onceki_bordro_kaydi_id` ayni istihdam/doneme ait daha dusuk revizyondur ve en fazla bir
   yeni bordro tarafindan izlenir.
 - Tum parasal ozetler kaynakta varsa `>= 0`; eksik alan null kalir. Para birimi en az
   bir tutar varsa zorunludur.
-- Ayni istihdam/donemde yalniz bir `ONAYLANDI` etkin revizyon bulunur. PostgreSQL
-  partial unique; SQLite service ve kontrat testi uygular.
+- Ayni istihdam/donemde yalniz bir `ONAYLANDI` etkin revizyon bulunur. Iki veritabaninda
+  kosullu unique indeks ve kontrat testi uygulanir.
 - Durum gecisleri: `TASLAK -> ONAYLANDI`, `TASLAK/ONAYLANDI -> IPTAL`. Iptal edilen
   satir silinmez; yeni revizyon onceki satiri ezmez.
-- Indeksler: `(istihdam_id, donem_tarihi DESC)`, `kaynak_dosya_id`, `onceki_bordro_id`,
+- Indeksler: `(istihdam_id, donem_tarihi)`, `kaynak_dosya_id`,
+  `onceki_bordro_kaydi_id`,
   `durum`, `uuid`.
 - Bordro PII ve finansal kanittir; asgari bordro yetkisi disinda listelenmez.
 
@@ -251,7 +267,7 @@ sorgulanabilir tipli satirlara donusturmek.
 
 ```text
 id
-bordro_id
+bordro_kaydi_id
 kaynak_kayit_id
 kalem_kodu
 kalem_turu
@@ -270,7 +286,7 @@ olusturan_kullanici_id
 ```
 
 - Append-only bordro kanitidir; duzeltme yeni bordro revizyonunda yeni kalemlerdir.
-- `UNIQUE (bordro_id, kalem_kodu)` ve `UNIQUE (bordro_id, sira_no)`.
+- `UNIQUE (bordro_kaydi_id, kalem_kodu)` ve `UNIQUE (bordro_kaydi_id, sira_no)`.
 - `kalem_kodu` stabil ASCII katalog kodu, `ad` kullaniciya gosterilen addir.
 - Deger XOR kurali:
   - `TUTAR`: yalniz `tutar` dolu, `tutar >= 0`, para birimi zorunlu.
@@ -281,7 +297,7 @@ olusturan_kullanici_id
   Matrah/calisma/isveren primi gibi kalemler `BRUT_BILGI` veya `BILGI`dir.
 - `kaynak_kayit_id` hedef kaynak zinciri hazir olana kadar nullable olabilir; bordro
   ve kaynak dosya bagi yine zorunludur.
-- Indeksler: `bordro_id`, `kaynak_kayit_id`, `(kalem_kodu, kalem_turu)`, `uuid`.
+- Indeksler: `bordro_kaydi_id`, `kaynak_kayit_id`, `(kalem_kodu, kalem_turu)`, `uuid`.
 
 ### 4.7 `yan_hak_tanimi`
 
@@ -324,7 +340,7 @@ versiyon_no
 
 ```text
 id
-bordro_id
+bordro_kaydi_id
 yan_hak_tanimi_id
 bordro_kalemi_id
 tahakkuk_tutari
@@ -335,7 +351,7 @@ olusturulma_zamani
 olusturan_kullanici_id
 ```
 
-- Append-only; `UNIQUE (bordro_id, yan_hak_tanimi_id)`.
+- Append-only; `UNIQUE (bordro_kaydi_id, yan_hak_tanimi_id)`.
 - `bordro_kalemi_id` doluysa ayni bordroya ait ve `UNIQUE` olmalidir. Böylece ayni
   PDF kalemi iki kez yan hak tahakkuku sayilmaz.
 - `tahakkuk_tutari > 0`; para birimi zorunlu.
@@ -352,7 +368,7 @@ onayli bagi tutmak.
 
 ```text
 id
-bordro_id
+bordro_kaydi_id
 islem_id
 karar_kullanici_id
 mutabakat_durumu
@@ -369,14 +385,14 @@ guncelleyen_kullanici_id
 versiyon_no
 ```
 
-- `UNIQUE (bordro_id, islem_id)`.
+- `UNIQUE (bordro_kaydi_id, islem_id)`.
 - `eslesen_tutar > 0`, para birimi zorunlu; `0 <= guven_puani <= 1`.
 - `ONAYLANDI` veya `REDDEDILDI` icin karar kullanicisi ve zamani zorunludur.
 - Ayni canonical maas hareketinin birden cok etkin bordroya onayli baglanmasi yasaktir.
 - Eslesen tutar bordro netiyle farkli olabilir; fark otomatik sifirlanmaz, mutabakat
   raporunda aciklanir.
 - Bu tablo yeni `islem` uretmez ve rapor gelirini iki kez saymaz.
-- Indeksler: `bordro_id`, `islem_id`, `(mutabakat_durumu, karar_zamani)`, `uuid`.
+- Indeksler: `bordro_kaydi_id`, `islem_id`, `(mutabakat_durumu, karar_zamani)`, `uuid`.
 
 ## 5. Legacy JSON kalem eslemesi
 
@@ -424,7 +440,8 @@ kontrolunde grup degeriyle eslesmesi dogrulanir.
 Kaynak PDF semantigi kesinlesmeden genel muhasebe formulu varsayilmaz. Her bordroda
 asagidaki kanit kontrolleri yapilir:
 
-1. Legacy ust ozet tutarlari hedef `bordro` ozetleriyle Decimal olarak bire bir ayni.
+1. Legacy ust ozet tutarlari hedef `bordro_kaydi` ozetleriyle Decimal olarak bire bir
+   ayni.
 2. Her JSON anahtari hedefte en fazla bir `bordro_kalemi` uretir.
 3. Tutarli hedef kalemlerin UUID/kod/degeri tekrar ETL'de degismez.
 4. Legacy ust seviye uyumluluk alanlari grup kalemiyle farkliysa dilim karantinaya
@@ -438,12 +455,12 @@ asagidaki kanit kontrolleri yapilir:
 
 | Legacy | Hedef | Karar |
 | --- | --- | --- |
-| `bordro.donem` | `bordro.donem_tarihi` | `YYYY-AA` -> ayin ilk gunu; gecersizse karantina |
+| `bordro.donem` | `bordro_kaydi.donem_tarihi` | `YYYY-AA` -> ayin ilk gunu; gecersizse karantina |
 | `bordro.isveren` | `istihdam.isveren_kurum_id` | Onayli kurum UUID eslemesi zorunlu |
-| Bordro ust tutarlari | `bordro.*_tutari` | Decimal bire bir |
+| Bordro ust tutarlari | `bordro_kaydi.*_tutari` | Decimal bire bir |
 | `bordro.kalemler` | `bordro_kalemi`, `bordro_yan_hak` | Bu belgedeki deterministik kod sozlugu |
 | `bordro.kaynak_sha256` | `kaynak_dosya` | Hash ile mevcut kanit baglanir; hash tekrar tutulmaz |
-| `ucret_bildirimi` | hedef `ucret_bildirimi` | Kaynak dosya + istihdam bagi; sozlesme/kalem eslesmesi kanitla |
+| `ucret_bildirimi` | `ucret_bildirimi_kaniti` | Kaynak dosya + istihdam bagi; eslesme ayri karar satiridir |
 | `yan_hak_cuzdani` | sonraki yan hak cuzdan/urun dilimi | Bordro tanimi degildir; bakiyesi bordroya yazilmaz |
 | `yan_hak_hareketi` | sonraki kaynak/islem mutabakat dilimi | Bordro tahakkuku degildir; ayri kanit olarak korunur |
 
@@ -462,15 +479,16 @@ asagidaki kanit kontrolleri yapilir:
 
 Legacy veritabaninda `bordro` ve `ucret_bildirimi` adlari halen calisan uygulamaya
 aittir. Hedef normalize tablolar ayni adla dogrudan olusturulmaz veya erken yeniden
-adlandirilmaz. Ilk genisletici migration yalniz cakismayan `personel`, `istihdam`,
-`ucret_sozlesmesi` ve `yan_hak_tanimi` tablolarini kurar. Bordro kanit tablolari gecici
-golge adlarla kurulup ETL ve golge okuma kabulunden sonra atomik kesimde nihai adlarini
-alir; bu adlandirma karari ilgili migration'da ayrica kilitlenir.
+adlandirilmaz. Hedef ust kayit kalici olarak `bordro_kaydi`, bildirim kaniti
+`ucret_bildirimi_kaniti` adini kullanir. Bu adlar golge okuma ve kontrollu cutover
+boyunca legacy tablolarla yan yana calisir; fiziksel tablo yeniden adlandirmasi gerekmez.
 
 1. `KURUM` dilimi gercek isveren eslemesiyle `GECTI` olur.
-2. `personel`, `istihdam`, `ucret_sozlesmesi`, `bordro`, `bordro_kalemi`,
-   `yan_hak_tanimi`, `bordro_yan_hak`, `ucret_bildirimi` ve son olarak dongusel FK ile
-   `bordro_odeme_eslesmesi` kurulur.
+2. `personel`, `istihdam`, `ucret_sozlesmesi`, `yan_hak_tanimi`, `bordro_kaydi`,
+   `bordro_kalemi`, `bordro_yan_hak`, `ucret_bildirimi_kaniti` ve
+   `ucret_bildirimi_eslesmesi` kurulur. `bordro_odeme_eslesmesi`, hedef canonical
+   `islem` tablosunun kimligi kilitlenince `KAYNAK_ISLEM` diliminde kurulur; legacy
+   `islem.id` degerine gecici FK verilmez.
 3. Bos PostgreSQL, temiz SQLite ve mevcut SQLite kopyasinda
    upgrade-downgrade-upgrade denenir.
 4. Sentetik fixture tum enum, XOR, revizyon, temporal ve append-only kurallarini

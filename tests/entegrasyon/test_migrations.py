@@ -1,6 +1,6 @@
 import os
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 from alembic import command
@@ -303,6 +303,270 @@ def _personel_cekirdek_kisitlarini_dogrula(db_url: str) -> None:
         engine.dispose()
 
 
+def _bordro_kanit_kisitlarini_dogrula(db_url: str) -> None:
+    _personel_cekirdek_kisitlarini_dogrula(db_url)
+    engine = engine_olustur(db_url)
+    try:
+        with engine.begin() as connection:
+            bootstrap_id = connection.execute(
+                text("SELECT id FROM kullanici WHERE kullanici_adi = 'system-bootstrap'")
+            ).scalar_one()
+            istihdam_idleri = (
+                connection.execute(
+                    text(
+                        "SELECT i.id FROM istihdam i "
+                        "JOIN kurum k ON k.id = i.isveren_kurum_id "
+                        "WHERE k.kurum_kodu IN ('PERSONEL_TEST_1', 'PERSONEL_TEST_2') "
+                        "ORDER BY k.kurum_kodu"
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            yan_hak_id = connection.execute(
+                text(
+                    "SELECT id FROM yan_hak_tanimi "
+                    "WHERE istihdam_id = :istihdam_id AND yan_hak_kodu = 'YEMEK'"
+                ),
+                {"istihdam_id": istihdam_idleri[0]},
+            ).scalar_one()
+            kaynak_idleri: list[int] = []
+            for sira in range(1, 7):
+                kaynak_idleri.append(
+                    connection.execute(
+                        text(
+                            "INSERT INTO kaynak_dosya "
+                            "(sha256, orijinal_ad, saklanan_yol, kaynak_turu, "
+                            "boyut_bayt, durum, olusturulma_zamani) VALUES "
+                            "(:sha, :ad, :yol, 'TEST', 1, 'ISLENDI', :zaman) "
+                            "RETURNING id"
+                        ),
+                        {
+                            "sha": f"{sira:064x}",
+                            "ad": f"sentetik-{sira}.pdf",
+                            "yol": f"/sentetik/{sira}",
+                            "zaman": datetime(2026, 1, 1, tzinfo=UTC),
+                        },
+                    ).scalar_one()
+                )
+            bordro_uuid = str(uuid.uuid4())
+            bordro_id = connection.execute(
+                text(
+                    "INSERT INTO bordro_kaydi "
+                    "(istihdam_id, kaynak_dosya_id, donem_tarihi, revizyon_no, durum, "
+                    "aylik_net_ucret_tutari, para_birimi, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES "
+                    "(:istihdam_id, :kaynak_id, :donem, 1, 'ONAYLANDI', 100, 'TRY', "
+                    ":uuid, :kullanici_id, 1) RETURNING id"
+                ),
+                {
+                    "istihdam_id": istihdam_idleri[0],
+                    "kaynak_id": kaynak_idleri[0],
+                    "donem": date(2026, 1, 1),
+                    "uuid": bordro_uuid,
+                    "kullanici_id": bootstrap_id,
+                },
+            ).scalar_one()
+            kalem_id = connection.execute(
+                text(
+                    "INSERT INTO bordro_kalemi "
+                    "(bordro_kaydi_id, kalem_kodu, kalem_turu, deger_turu, "
+                    "bordro_etkisi, sira_no, tutar, para_birimi, ad, uuid, "
+                    "olusturan_kullanici_id) VALUES "
+                    "(:bordro_id, 'OZEL_ODUL_NET', 'KAZANC', 'TUTAR', "
+                    "'NET_ARTIRIR', 1, 10, 'TRY', 'Ozel Odul', :uuid, "
+                    ":kullanici_id) RETURNING id"
+                ),
+                {
+                    "bordro_id": bordro_id,
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            ).scalar_one()
+            ikinci_bordro_id = connection.execute(
+                text(
+                    "INSERT INTO bordro_kaydi "
+                    "(istihdam_id, kaynak_dosya_id, donem_tarihi, revizyon_no, durum, "
+                    "uuid, olusturan_kullanici_id, versiyon_no) VALUES "
+                    "(:istihdam_id, :kaynak_id, :donem, 1, 'TASLAK', :uuid, "
+                    ":kullanici_id, 1) RETURNING id"
+                ),
+                {
+                    "istihdam_id": istihdam_idleri[1],
+                    "kaynak_id": kaynak_idleri[2],
+                    "donem": date(2026, 1, 1),
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            ).scalar_one()
+            ikinci_sozlesme_id = connection.execute(
+                text(
+                    "INSERT INTO ucret_sozlesmesi "
+                    "(istihdam_id, revizyon_no, ucret_turu, durum, "
+                    "gecerlilik_baslangic_tarihi, brut_ucret_tutari, para_birimi, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES "
+                    "(:istihdam_id, 1, 'AYLIK', 'TASLAK', :tarih, 100, 'TRY', :uuid, "
+                    ":kullanici_id, 1) RETURNING id"
+                ),
+                {
+                    "istihdam_id": istihdam_idleri[1],
+                    "tarih": date(2026, 1, 1),
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            ).scalar_one()
+            bildirim_id = connection.execute(
+                text(
+                    "INSERT INTO ucret_bildirimi_kaniti "
+                    "(istihdam_id, kaynak_dosya_id, bildirim_turu, belge_tarihi, "
+                    "net_tutari, para_birimi, uuid, olusturan_kullanici_id) VALUES "
+                    "(:istihdam_id, :kaynak_id, 'PRIM_OZEL_ODUL', :tarih, 10, 'TRY', "
+                    ":uuid, :kullanici_id) RETURNING id"
+                ),
+                {
+                    "istihdam_id": istihdam_idleri[0],
+                    "kaynak_id": kaynak_idleri[1],
+                    "tarih": date(2026, 1, 15),
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            ).scalar_one()
+            connection.execute(
+                text(
+                    "INSERT INTO ucret_bildirimi_eslesmesi "
+                    "(ucret_bildirimi_kaniti_id, bordro_kalemi_id, karar_kullanici_id, "
+                    "karar_zamani, eslesme_nedeni, uuid, olusturan_kullanici_id) VALUES "
+                    "(:bildirim_id, :kalem_id, :kullanici_id, :zaman, 'Sentetik kanit', "
+                    ":uuid, :kullanici_id)"
+                ),
+                {
+                    "bildirim_id": bildirim_id,
+                    "kalem_id": kalem_id,
+                    "kullanici_id": bootstrap_id,
+                    "zaman": datetime(2026, 1, 16, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                },
+            )
+            artis_bildirimi_id = connection.execute(
+                text(
+                    "INSERT INTO ucret_bildirimi_kaniti "
+                    "(istihdam_id, kaynak_dosya_id, bildirim_turu, belge_tarihi, "
+                    "oran, uuid, olusturan_kullanici_id) VALUES "
+                    "(:istihdam_id, :kaynak_id, 'UCRET_ARTISI', :tarih, 10, :uuid, "
+                    ":kullanici_id) RETURNING id"
+                ),
+                {
+                    "istihdam_id": istihdam_idleri[0],
+                    "kaynak_id": kaynak_idleri[5],
+                    "tarih": date(2026, 1, 20),
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            ).scalar_one()
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO bordro_kaydi "
+                    "(istihdam_id, kaynak_dosya_id, donem_tarihi, revizyon_no, durum, "
+                    "uuid, olusturan_kullanici_id, versiyon_no) VALUES "
+                    "(:istihdam_id, :kaynak_id, :donem, 1, 'TASLAK', :uuid, "
+                    ":kullanici_id, 1)"
+                ),
+                {
+                    "istihdam_id": istihdam_idleri[0],
+                    "kaynak_id": kaynak_idleri[3],
+                    "donem": date(2026, 2, 2),
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO bordro_kaydi "
+                    "(istihdam_id, kaynak_dosya_id, donem_tarihi, revizyon_no, durum, "
+                    "uuid, olusturan_kullanici_id, versiyon_no) VALUES "
+                    "(:istihdam_id, :kaynak_id, :donem, 2, 'ONAYLANDI', :uuid, "
+                    ":kullanici_id, 1)"
+                ),
+                {
+                    "istihdam_id": istihdam_idleri[0],
+                    "kaynak_id": kaynak_idleri[4],
+                    "donem": date(2026, 1, 1),
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO bordro_kalemi "
+                    "(bordro_kaydi_id, kalem_kodu, kalem_turu, deger_turu, "
+                    "bordro_etkisi, sira_no, tutar, sayisal_deger, para_birimi, ad, "
+                    "uuid, olusturan_kullanici_id) VALUES "
+                    "(:bordro_id, 'XOR_HATA', 'BILGI', 'TUTAR', 'BILGI', 2, 1, 1, "
+                    "'TRY', 'XOR Hata', :uuid, :kullanici_id)"
+                ),
+                {
+                    "bordro_id": bordro_id,
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE bordro_kalemi SET ad = 'Degisti' WHERE id = :id"),
+                {"id": kalem_id},
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE bordro_kaydi SET uuid = :uuid WHERE id = :id"),
+                {"uuid": str(uuid.uuid4()), "id": bordro_id},
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO bordro_yan_hak "
+                    "(bordro_kaydi_id, yan_hak_tanimi_id, tahakkuk_tutari, "
+                    "para_birimi, uuid, olusturan_kullanici_id) VALUES "
+                    "(:bordro_id, :yan_hak_id, 10, 'TRY', :uuid, :kullanici_id)"
+                ),
+                {
+                    "bordro_id": ikinci_bordro_id,
+                    "yan_hak_id": yan_hak_id,
+                    "uuid": str(uuid.uuid4()),
+                    "kullanici_id": bootstrap_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO ucret_bildirimi_eslesmesi "
+                    "(ucret_bildirimi_kaniti_id, ucret_sozlesmesi_id, "
+                    "karar_kullanici_id, karar_zamani, eslesme_nedeni, uuid, "
+                    "olusturan_kullanici_id) VALUES "
+                    "(:bildirim_id, :sozlesme_id, :kullanici_id, :zaman, "
+                    "'Gecersiz istihdam', :uuid, :kullanici_id)"
+                ),
+                {
+                    "bildirim_id": artis_bildirimi_id,
+                    "sozlesme_id": ikinci_sozlesme_id,
+                    "kullanici_id": bootstrap_id,
+                    "zaman": datetime(2026, 1, 21, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                },
+            )
+    finally:
+        engine.dispose()
+
+
 def test_migration_upgrade_downgrade(tmp_path, monkeypatch) -> None:
     db_url = f"sqlite:///{tmp_path / 'migration.db'}"
     monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
@@ -331,6 +595,21 @@ def test_sqlite_personel_cekirdek_migration_kisitlari(tmp_path, monkeypatch) -> 
         ayarlari_al.cache_clear()
 
 
+def test_sqlite_bordro_kanit_migration_kisitlari(tmp_path, monkeypatch) -> None:
+    db_url = f"sqlite:///{tmp_path / 'bordro-kanit-migration.db'}"
+    monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
+    from akilli_kasa.config import ayarlari_al
+
+    ayarlari_al.cache_clear()
+    config = Config("alembic.ini")
+    try:
+        command.upgrade(config, "head")
+        _bordro_kanit_kisitlarini_dogrula(db_url)
+    finally:
+        command.downgrade(config, "base")
+        ayarlari_al.cache_clear()
+
+
 def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     db_url = os.getenv("AKILLI_KASA_TEST_POSTGRES_URL")
     if not db_url:
@@ -349,7 +628,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
         command.downgrade(config, "base")
         command.upgrade(config, "head")
         _postgresql_kurum_kisitlarini_dogrula(db_url)
-        _personel_cekirdek_kisitlarini_dogrula(db_url)
+        _bordro_kanit_kisitlarini_dogrula(db_url)
     finally:
         command.downgrade(config, "base")
         ayarlari_al.cache_clear()

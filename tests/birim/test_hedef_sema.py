@@ -21,7 +21,17 @@ from akilli_kasa.kisi_borcu.models import (
     KisiBorcKullandirimi,
 )
 from akilli_kasa.kurum.models import Kurum, KurumBirimi
-from akilli_kasa.personel.models import Istihdam, Personel, UcretSozlesmesi, YanHakTanimi
+from akilli_kasa.personel.models import (
+    BordroKalemi,
+    BordroKaydi,
+    BordroYanHak,
+    Istihdam,
+    Personel,
+    UcretBildirimiEslesmesi,
+    UcretBildirimiKaniti,
+    UcretSozlesmesi,
+    YanHakTanimi,
+)
 
 
 def test_d1_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
@@ -187,6 +197,100 @@ def test_personel_cekirdek_kolon_sirasi_sozlesmesi() -> None:
     assert Istihdam.__tablename__ == "istihdam"
     assert UcretSozlesmesi.__tablename__ == "ucret_sozlesmesi"
     assert YanHakTanimi.__tablename__ == "yan_hak_tanimi"
+
+
+def test_bordro_kanit_kolon_sirasi_sozlesmesi() -> None:
+    beklenen = {
+        "bordro_kaydi": [
+            "id",
+            "istihdam_id",
+            "kaynak_dosya_id",
+            "onceki_bordro_kaydi_id",
+            "donem_tarihi",
+            "revizyon_no",
+            "durum",
+            "aylik_net_ucret_tutari",
+            "aylik_brut_ucret_tutari",
+            "kazanc_toplam_tutari",
+            "yasal_kesinti_toplam_tutari",
+            "ek_kesinti_toplam_tutari",
+            "toplam_odenen_tutari",
+            "para_birimi",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+            "guncellenme_zamani",
+            "guncelleyen_kullanici_id",
+            "versiyon_no",
+        ],
+        "bordro_kalemi": [
+            "id",
+            "bordro_kaydi_id",
+            "kaynak_kayit_id",
+            "kalem_kodu",
+            "kalem_turu",
+            "deger_turu",
+            "bordro_etkisi",
+            "sira_no",
+            "tutar",
+            "sayisal_deger",
+            "metin_degeri",
+            "para_birimi",
+            "ad",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "bordro_yan_hak": [
+            "id",
+            "bordro_kaydi_id",
+            "yan_hak_tanimi_id",
+            "bordro_kalemi_id",
+            "tahakkuk_tutari",
+            "para_birimi",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "ucret_bildirimi_kaniti": [
+            "id",
+            "istihdam_id",
+            "kaynak_dosya_id",
+            "bildirim_turu",
+            "belge_tarihi",
+            "gecerlilik_tarihi",
+            "oran",
+            "net_tutari",
+            "para_birimi",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+        "ucret_bildirimi_eslesmesi": [
+            "id",
+            "ucret_bildirimi_kaniti_id",
+            "ucret_sozlesmesi_id",
+            "bordro_kalemi_id",
+            "karar_kullanici_id",
+            "karar_zamani",
+            "eslesme_nedeni",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+        ],
+    }
+    for tablo, kolonlar in beklenen.items():
+        assert list(Base.metadata.tables[tablo].columns.keys()) == kolonlar
+
+    assert BordroKaydi.__tablename__ == "bordro_kaydi"
+    assert BordroKalemi.__tablename__ == "bordro_kalemi"
+    assert BordroYanHak.__tablename__ == "bordro_yan_hak"
+    assert UcretBildirimiKaniti.__tablename__ == "ucret_bildirimi_kaniti"
+    assert UcretBildirimiEslesmesi.__tablename__ == "ucret_bildirimi_eslesmesi"
 
 
 def test_kurum_katalogu_temel_kisitlari(tmp_path: Path) -> None:

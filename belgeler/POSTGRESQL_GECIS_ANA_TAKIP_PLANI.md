@@ -134,7 +134,7 @@ Son guncelleme: 2026-08-18
 | `KIMLIK` | `DEVAM EDIYOR` | Hedef tablolar, iki asamali teknik kullanici bootstrap'i, UUID ve append-only korumalari; iki DB migration testi; pilotta audit kullanici UUID eslemesi | Endpoint yetki matrisi ve Access JWT kontrati | Guvenlik kabul kosullarini tamamla |
 | `KISI_BORCU` | `GECTI` | Bes hedef tablo, sifreli yedek/restore, atomic ve idempotent gercek veri ETL'si, UUID/FK/domain/API golge okuma ve PostgreSQL restore tatbikati | Gecersiz tarihli degerleme tahmin edilmedi; yeni kanit gelirse ayri append-only kayit olacak | `KURUM` sozlugune gec |
 | `KURUM` | `GECTI` | Sozluk, ORM, iki DB migration/constraint testi, atomic ve idempotent gercek ETL, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati | Kaynakta olmayan kurum birimi uretilmedi; sonraki kanit ayri idempotent genisletmedir | `PERSONEL_BORDRO` migration'ina gec |
-| `PERSONEL_BORDRO` | `DEVAM EDIYOR` | Legacy parser ve alan envanteri; normalize tablo kartlari; KURUM kabul kapisi; personel, istihdam, ucret sozlesmesi ve yan hak cekirdegi icin iki DB migration/constraint testleri | Golge bordro kanit tablolari, acik kisi esleme karari, idempotent gercek ETL ve golge API | Bordro kanit tablolarini cakismasiz golge adlarla kur |
+| `PERSONEL_BORDRO` | `DEVAM EDIYOR` | Legacy envanter; tablo kartlari; personel/istihdam/ucret/yan hak cekirdegi; normalize bordro kaydi, kalem, yan hak ve ucret bildirimi kanit/eslesme tablolari; iki DB constraint testleri | Acik kisi esleme karari, idempotent gercek ETL, golge API ve hedef islem sonrasi bordro-odeme eslesmesi | Yerel kisi esleme manifestini ve ETL dry-run'ini hazirla |
 | `FINANSAL_URUN` | `BEKLIYOR` | Hedef domain sozlugu taslagi var | Alt tip butunlugu, sahiplik temporal kurali ve indeks matrisi | KURUM ve PERSONEL_BORDRO sonrasinda kilitle |
 | `BANKA_KART` | `BEKLIYOR` | Legacy hesap/kart/ekstre verisi ve parser'lar var | Kart hesabi-kart ayrimi, ekstre ve taksit yansimasi migration'i | FINANSAL_URUN sonrasinda basla |
 | `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | FINANSAL_URUN sonrasinda basla |
@@ -287,6 +287,22 @@ Sonraki adim:
   bagi yoktur. Kisi sahipligi tahmin edilmedi; gercek ETL oncesinde yerel, Git disi
   acik esleme karari zorunludur.
 - Yazma otoritesi degismedi; SQLite ana uygulamanin tek yazma kaynagidir.
+
+### 2026-08-18 - PERSONEL_BORDRO normalize kanit semasi kuruldu
+
+- Legacy `bordro` ve `ucret_bildirimi` tablolarinin calismasi korunarak hedef tablolar
+  kalici `bordro_kaydi` ve `ucret_bildirimi_kaniti` adlariyla ayrildi.
+- `d5e8f3b0c721` migration'i bordro ust kaydi, tipli kalem, yan hak tahakkuku, ucret
+  bildirimi kaniti ve ayri karar/eslesme tablosunu SQLite ile PostgreSQL'e ekledi.
+- Donemin ay basi olmasi, tek onayli revizyon, kalem deger XOR'u, UUID degismezligi,
+  append-only kanit ve istihdamla uyumlu eslesme kurallari iki DB kontratinda gecti.
+- Canonical hedef `islem` kimligi henuz kurulmadigi icin `bordro_odeme_eslesmesi`
+  legacy `islem.id` degerine baglanmadi; `KAYNAK_ISLEM` dilimine ertelendi.
+- Pilot mutation oncesi Git disi, okunabilirligi dogrulanmis custom dump alindi. Bes
+  yeni tablo bos; mevcut kurum, kisi borcu ve personel satir/UUID ozetleri degismedi.
+- Gercek bordro ETL'si yapilmadi. Siradaki kabul kapisi, bordro sahibini acik ve Git
+  disi kisi UUID eslemesiyle belirleyip dry-run yapmaktir.
+- SQLite ana uygulamanin tek yazma kaynagi olmaya devam eder.
 
 ## 10. Raporlama kurali
 
