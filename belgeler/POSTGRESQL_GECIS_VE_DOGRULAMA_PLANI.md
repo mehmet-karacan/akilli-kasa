@@ -9,6 +9,10 @@ kurus fark olmadan, geri donulebilir bir bakim penceresinde tasimak.
 Bu plan hazirlik ve kabul kapilaridir. PostgreSQL hesabi acmak, cloud kaynagi yaratmak
 ve gercek veri yuklemek ayri ve acik uygulama adimlaridir.
 
+Guncel dilim durumu, `GECTI` kanitlari ve siradaki is yalniz
+`POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` dosyasinda tutulur. Bu belgedeki PG numaralari
+operasyon kapilaridir; domain ilerleme anahtari degildir.
+
 ## 2. Hedef profil
 
 - PostgreSQL: yonetilen Neon, AWS Frankfurt bolgesi.

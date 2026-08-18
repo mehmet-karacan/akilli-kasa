@@ -15,6 +15,8 @@ Hyperdrive ilk fazda kullanilmaz. Bu karar `ADR-0016` ile; tablo, kolon, audit v
 migration standartlari `belgeler/POSTGRESQL_SEMA_ANAYASASI.md` ile; hedef domain/tablo
 haritasi `belgeler/POSTGRESQL_HEDEF_VERI_MODELI.md` ile yonetilir. Gercek veri gecisi
 `belgeler/POSTGRESQL_GECIS_VE_DOGRULAMA_PLANI.md` kapilari tamamlanmadan baslamaz.
+Gecisin guncel dilim durumu, kabul kanitlari ve ilerleme gunlugu
+`belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` dosyasinda tek yerden izlenir.
 Banka, hesap, kart hesabi, fiziksel kart, ekstre, canonical hareket, karsi taraf,
 kredi, taksit, bakiye ve borc snapshot ayrimlarinin kolon sozlesmesi
 `belgeler/POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` dosyasindadir.

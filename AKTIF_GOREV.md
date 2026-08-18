@@ -368,6 +368,15 @@ Mobil detay ekraninda ortak 290 px liste yuksekliginin Hareketler kartini gereks
 kisalttigi giderildi. Detay listesi artik ekran yuksekligine gore 430-620 px arasinda
 uzar, kendi icinde kayar ve alt guvenli alan korunurken footer boslugu azalir. 390x844
 mobil kontrolde yatay tasma olmadan 523 px liste ve kaydirilabilir kart dogrulandi.
+Kisi borcu D2 modeli salt-okunur ozet servisi ve `/analiz/kisi-borclari` API'si ile
+uygulamaya baglandi. Asil birim bakiyesi kullandirimlardan onayli anapara odemeleri
+dusulerek hesaplanir; en son degerleme bakiyeyle uyusmuyorsa TL karsiligi guncel kabul
+edilmez. Kullanici kanitiyla bir acik iliski, bir kullandirim ve bir kismi odeme Git
+disindaki yerel kasaya kaydedildi. Kanittaki son degerleme tarihi takvimsel olarak
+gecersiz oldugu icin tahmin edilmedi ve kayit `degerleme_gerekli` durumunda birakildi.
+Keychain bu kisitli oturumda kullanilamadigindan mutasyon oncesi SQLite cevrimici yedegi
+yalniz sahibinin okuyabildigi Git disi yerel dosyada tutuldu; kalici sifreli yedek
+politikasi degistirilmedi.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
@@ -385,12 +394,20 @@ etkin config `.github/dependabot.yml.disabled` adiyla park edildi. Yerel pre-pus
 aktif kalir; workflow'lar kullanici istediginde yeniden acilacaktir.
 
 ## Sonraki Gorev
-D3 icin tablo sozluklerini kolon, constraint, indeks ve yasam dongusu seviyesinde
-tamamla. Oncelik sirasiyla `finansal_urun` alt tip butunlugu, cok ayakli canonical
-`islem`, versiyonlu kredi odeme plani, kart ekstresi/taksit yansimasi ve bordro
-normalizasyonu uygulanacak. Her dilim SQLite ile PostgreSQL 17 kontrat testinden
-gececek. RPO, RTO, yedek/PITR saklama suresi, PII kapsami ve cloud maliyet siniri
-kararlari tamamlanmadan gercek veri cutover'i yapilmayacak.
+PostgreSQL gecisi `belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` durum panosu ve kabul
+standardi ile izlenecek. Ilk pilot `KISI_BORCU` dilimidir: yerel/gecici PostgreSQL'e
+idempotent ETL, hata sonrasi devam, UUID/FK ve asil birim mutabakati, API golge okuma
+ve geri donus tatbikati tamamlanacak. SQLite bu pilot boyunca tek yazma otoritesidir.
+Sonraki domainler panodaki bagimlilik sirasiyla ilerleyecek. RPO, RTO, yedek/PITR
+saklama suresi, PII kapsami ve cloud maliyet siniri kararlari tamamlanmadan gercek veri
+cloud cutover'i yapilmayacak.
+Yerel PostgreSQL 17 icin Compose tanimi, kalici pilot ile ayri kontrat test veritabani,
+Git disi `.env.postgres.local` secret uretimi ve tek komutlu setup yardimcisi eklendi.
+Gercek env dosyasi `0600` izinli ve Git tarafindan yok sayiliyor. SSH tunelinin kullandigi
+varsayilan porta dokunulmadan pilot 55433 portuna alindi. Container saglikli, pilot
+veritabani `f19b2d4c6e80` Alembic head revision'inda ve PostgreSQL sema/migration kontrat
+testleri gecti. Gercek veri ETL'si henuz baslamadi; SQLite tek yazma otoritesi olarak
+devam ediyor.
 
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.

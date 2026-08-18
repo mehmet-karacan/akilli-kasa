@@ -36,6 +36,9 @@ Dosya -> KaynakDosya -> KaynakKayit -> IslemKaynagi -> Islem -> Analiz/Dashboard
 - `PlanKalemi`: henuz gerceklesmemis gelecek nakit akisi.
 - `Kredi` ve `KrediTaksiti`: borc ve odeme plani; gider tablosundan ayridir.
 - `BorcKalemi`: kaynak dosyaya bagli guncel kart, kredi veya ek hesap borc stoku.
+- `KisiBorcIliskisi`: iki kisi arasindaki borcun taraflari ve asil deger birimi.
+- `KisiBorcKullandirimi`, `KisiBorcOdemeOlayi` ve `KisiBorcDegerlemeGoruntusu`:
+  alinan borc, gercek odeme ve tarihli TL degerlemesini birbirinden ayirir.
 
 Para her yerde `Decimal` ve veritabaninda `Numeric` ile tutulur. `float` kullanilmaz.
 
@@ -93,6 +96,7 @@ alinana kadar bekleyen kalir.
 | Halkbank kredi XLSX | Kredi ozeti ve odenmemis taksit tablosu | `kredi/halkbank_excel.py` | Tam kalan plan ve finansman maliyeti |
 | Bakiye/limit ekran goruntusu | Mobil uygulama ozeti | Yerel arsiv | Islem degil, kaynak kanit |
 | Guncel borc ozeti | Kart, kredi veya ek hesap borc ekran goruntusu | `BorcKalemi` | Kaynakli borc stoku; gelir/gider hareketi degil |
+| Kisi borcu kaniti | Kisi, ana birim, kullandirim, odeme ve kur bilgisi | `kisi_borcu/` | Tarafli borc iliskisi, olaylar ve tarihli degerleme |
 | Aylik bordro | Ucret bordrosu ve donem alani | `bordro/service.py` | Bordro, kazanc ve kesinti ozeti |
 | Ucret/prim bildirimi | Ucret artisi veya ozel odul yazisi | `bordro/service.py` | Dogrulayici ucret bildirimi |
 | MetropolCard hareketleri | Isyeri, tarih, tutar, cuzdan ve hareket tablosu | `yan_hak/service.py` | Gider disi yan hak yukleme/kullanimlari |
@@ -184,6 +188,17 @@ indirim ve bilgi satirlari finansal aday degildir.
 - Toplam borc yalniz aktif `BorcKalemi` satirlarindan hesaplanir; yillik gider, kart
   harcama toplami ve kalan taksitler bu toplama yeniden eklenmez.
 
+### Kisiler arasi borc
+
+- Banka kredisi ile kisi borcu ayni tabloya yazilmaz.
+- Alacakli, borclu ve borcun asil birimi `KisiBorcIliskisi` ile tanimlanir.
+- Ilk veya ek borc alma `KisiBorcKullandirimi`, geri odeme `KisiBorcOdemeOlayi`dir.
+- TRY ile odenen USD veya altin borcunda, odenen TRY ile anaparadan dusulen asil birim
+  birlikte ve kaynakli kur/fiyatla saklanir.
+- Kur veya altin fiyatindaki degisim gelir ya da gider hareketi degildir.
+- TL karsiligi yalniz gecerli tarihli `KisiBorcDegerlemeGoruntusu` varsa gosterilir;
+  eksik veya gecersiz tarih tahmin edilmez.
+
 ### Bordro ve ucret bildirimleri
 
 - Bordro banka maas hareketinin kanitidir; ikinci bir `Islem` veya gelir olusturmaz.
@@ -243,6 +258,7 @@ Yeni kural eklerken genel alt dize cakismalarina dikkat et. Ornegin `taksiti` ic
 | Kredi karti parser'lari | `src/akilli_kasa/ice_aktarma/isbankasi_kart.py`, `src/akilli_kasa/ice_aktarma/isbankasi_donem_ici.py`, `src/akilli_kasa/ice_aktarma/halkbank_kart.py` |
 | Kredi odeme plani | `src/akilli_kasa/kredi/isbankasi.py` |
 | Halkbank kredi ozeti | `src/akilli_kasa/kredi/halkbank.py` |
+| Kisi borcu ve degerleme | `src/akilli_kasa/kisi_borcu/models.py`, `src/akilli_kasa/kisi_borcu/service.py` |
 | Bordro ve ucret bildirimi | `src/akilli_kasa/bordro/service.py` |
 | Atomik toplu onay | `src/akilli_kasa/onay/service.py` |
 | Mutabakat skoru/karari | `src/akilli_kasa/mutabakat/` |

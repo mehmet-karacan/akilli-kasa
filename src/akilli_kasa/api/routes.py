@@ -30,6 +30,7 @@ from akilli_kasa.domain.models import (
 )
 from akilli_kasa.gelenler.service import GelenBelgeHatasi, GelenKayitServisi
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
+from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
 from akilli_kasa.mutabakat.service import MutabakatServisi
 from akilli_kasa.planlama.service import plan_durumu
 
@@ -380,6 +381,11 @@ def analiz_hareketler(
     db: Session = Depends(db_oturumu),
 ):
     return son_hareketler(db, limit=limit, yil=yil, ay=ay, tur=tur, kategori=kategori)
+
+
+@router.get("/analiz/kisi-borclari")
+def analiz_kisi_borclari(db: Session = Depends(db_oturumu)):
+    return kisi_borcu_ozetleri(db)
 
 
 @router.get("/analiz/banka-dosyalari")

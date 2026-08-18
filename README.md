@@ -33,6 +33,37 @@ Saglik kontrolu: `GET http://127.0.0.1:8000/api/v1/saglik`.
 Yerel panel: `http://127.0.0.1:8000/`.
 Guvenli uzak panel: `https://hesap.mkaracan.com/` (Cloudflare Access girisi gerekir).
 
+## Yerel PostgreSQL pilotu
+
+SQLite varsayilan ve tek yazma otoritesi olarak kalirken PostgreSQL sema, migration ve
+kontrat testleri ayri Docker ortami uzerinde calistirilabilir. Gercek parola Git'e
+girmez; script tarafindan `.env.postgres.local` dosyasina `0600` izniyle yazilir.
+
+```bash
+.venv/bin/python scripts/postgres_local.py setup
+```
+
+Bu komut PostgreSQL 17 container'ini baslatir, kalici pilot ve gecici kontrat test
+veritabanlarini ayri tutar, pilot semasini Alembic head'e getirir ve PostgreSQL
+kontrat/migration testlerini calistirir. Diger komutlar:
+
+```bash
+.venv/bin/python scripts/postgres_local.py status
+.venv/bin/python scripts/postgres_local.py migrate
+.venv/bin/python scripts/postgres_local.py test
+.venv/bin/python scripts/postgres_local.py down
+```
+
+Varsayilan `55432` portu baska bir yerel servis veya SSH tuneli tarafindan
+kullaniliyorsa, mevcut servisi durdurmadan pilot portu degistirilebilir:
+
+```bash
+.venv/bin/python scripts/postgres_local.py --port 55433 set-port
+```
+
+`down` yalniz container'i durdurur; adlandirilmis Docker volume'unu silmez. Volume veya
+veritabani sifirlama icin otomatik/destructive komut bilerek saglanmamistir.
+
 ## Desteklenen kaynaklar
 
 `veriler/gelenler/` dizinine WhatsApp ZIP, `.txt`, `.md`, `.pdf`, `.docx`, `.png`,

@@ -16,6 +16,7 @@ from akilli_kasa.domain.models import (
     Kredi,
     KrediTaksiti,
 )
+from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
 from akilli_kasa.yan_hak.service import yan_hak_ozeti
 
 GORUNMEYEN_HESAPLAR = {
@@ -551,5 +552,6 @@ def dashboard_ozeti(
         "son_hareketler": son_hareketler(session, son_islem_limiti, yil, ay),
         "yan_haklar": yan_hak_ozeti(session, baslangic, bitis),
         "borclar": borc_ozeti(session),
+        "kisi_borclari": kisi_borcu_ozetleri(session),
         "bordrolar": bordro_ozeti(session, yil, ay),
     }
