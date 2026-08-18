@@ -130,8 +130,8 @@ Son guncelleme: 2026-08-19
 
 | Kod | Durum | Tamamlanan | Acik kabul kosulu | Siradaki is |
 | --- | --- | --- | --- | --- |
-| `TEMEL` | `HAZIRLIK` | Neon/Frankfurt ve baglanti ADR'si; sema anayasasi; SQLite/PostgreSQL profil; calisan Git disi secret'li yerel Docker PostgreSQL 17 | PII matrisi, RPO, RTO, yedek saklama ve maliyet siniri karari | Operasyon karar kaydini tamamla |
-| `KIMLIK` | `DEVAM EDIYOR` | Hedef tablolar, iki asamali teknik kullanici bootstrap'i, UUID ve append-only korumalari; iki DB migration testi; pilotta audit kullanici UUID eslemesi | Endpoint yetki matrisi ve Access JWT kontrati | Guvenlik kabul kosullarini tamamla |
+| `TEMEL` | `GECTI` | Neon/Frankfurt ADR'si; sema anayasasi; ayrik SQLite/PG pilot/cloud profilleri; PII matrisi; RPO 5 dk, RTO 60 dk, PITR 30 gun; sifir maliyet onay kapisi | Gercek cloud maliyet ust siniri kaynak olusturmadan once kullanici onayi ister | Cloud kaynagi onayini bekle |
+| `KIMLIK` | `GECTI` | Iki asamali bootstrap; teknik/insan ayrimi; temporal RBAC; append-only audit; Access JWT imza/issuer/audience/sure dogrulamasi; varsayilan deny endpoint matrisi; log/audit redaction | Gercek Access issuer/audience ve subject bagi yalniz staging kaynagi acilinca uygulanir | Cloud provada gercek kimligi bagla |
 | `KISI_BORCU` | `GECTI` | Bes hedef tablo, sifreli yedek/restore, atomic ve idempotent gercek veri ETL'si, UUID/FK/domain/API golge okuma ve PostgreSQL restore tatbikati | Gecersiz tarihli degerleme tahmin edilmedi; yeni kanit gelirse ayri append-only kayit olacak | `KURUM` sozlugune gec |
 | `KURUM` | `GECTI` | Sozluk, ORM, iki DB migration/constraint testi, atomic ve idempotent gercek ETL, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati | Kaynakta olmayan kurum birimi uretilmedi; sonraki kanit ayri idempotent genisletmedir | `PERSONEL_BORDRO` migration'ina gec |
 | `PERSONEL_BORDRO` | `GECTI` | Acik Git disi kisi/isveren eslemesi; personel/istihdam/ucret/yan hak ve normalize bordro kanit semasi; idempotent gercek ETL; UUID/FK/domain mutabakati; bordro API golge okuma ve restore tatbikati | `bordro_odeme_eslesmesi` hedef canonical `islem` kimligine bagimli oldugu icin `KAYNAK_ISLEM` kapsamindadir | `FINANSAL_URUN` sozlugunu ve alt tip butunlugunu kilitle |
@@ -141,7 +141,7 @@ Son guncelleme: 2026-08-19
 | `KAYNAK_ISLEM` | `GECTI` | Kaynak/isleme/ham kayit kimligi, cok ayakli hareket, banka-kart ekstresi, kanitli kart taksiti yansimasi ve kart odemesi; iki DB kontrati; atomik/idempotent gercek ETL; canonical katalog mutabakati ve restore tatbikati | Belirsiz kredi odeme adaylari kanitsiz tahsis edilmedi; mutabakat karari sonraki dilimdedir | `KATEGORI_MUTABAKAT` dilimine gec |
 | `KATEGORI_MUTABAKAT` | `GECTI` | Kategori/karsi taraf/kural/karar semasi; 1.335 gecerli atama; kanitli kredi odeme eslemeleri; iki DB kontrati, idempotent ETL ve restore tatbikati | Uc eski kredi taksiti icin kaynak hareket kaniti bekleniyor; kanitsiz odeme uretilmedi | `RAPOR_SNAPSHOT` dilimine gec |
 | `RAPOR_SNAPSHOT` | `GECTI` | Bes salt-okunur view; append-only borc/bakiye snapshot semasi; dort kaynakli borc kalemi; finans/ay/kategori/borc golge okuma sifir fark; iki DB kontrati ve restore tatbikati | Kaynakta yapilandirilmis hesap bakiyesi olmadigi icin kanitsiz bakiye snapshot'i uretilmedi | Yerel guvenlik ve cloud prova on kosullarini kapat |
-| `CLOUD_PROVA` | `BEKLIYOR` | Saglayici ve hedef mimari secili | Yerel dilimler, gercek cloud kaynagi onayi, roller, restore tatbikati | Kullanici onayi sonrasinda basla |
+| `CLOUD_PROVA` | `DIS ONAY BEKLIYOR` | Tum yerel domainler; cloud sozlesme/probe; migration/app/readonly rol provasi; PII ve cutover/restore runbook'u hazir | Gercek Neon/R2/Container kaynagi, maliyet ve veri yukleme onayi | Acik kullanici onayi sonrasinda staging olustur |
 | `CUTOVER` | `BEKLIYOR` | Cutover sirasi belgeli | PG0-PG8/G0-G7 kapilari ve kullanici bakim penceresi onayi | En son uygulanir |
 
 ## 7. Ilk pilot: KISI_BORCU
@@ -265,6 +265,31 @@ Sonraki adim:
 - `POSTGRESQL_RAPOR_SNAPSHOT_SOZLUGU.md` dilim otoritesidir. Tum yerel finans domain
   dilimleri tamamlandi; sonraki is guvenlik/operasyon kabul kapilari ve cloud prova
   on kosullaridir.
+
+### 2026-08-19 - Yerel guvenlik ve cloud on kosullari gecti
+
+- `TEMEL`: `HAZIRLIK -> GECTI`; PII/saklama matrisi, RPO 5 dakika, RTO 60 dakika,
+  PITR 30 gun, haftalik 12 sifreli geri donus noktasi ve gercek cloud maliyeti icin
+  sifir harcama/onay kapisi kesinlesti.
+- `KIMLIK`: `DEVAM EDIYOR -> GECTI`; `c6d9e2f4a781` ile IdP rebind tarihcesi, etkin
+  subject tekilligi, temporal aralik cakisma ve fiziksel silme korumalari;
+  `d8a4f6c2b913` ile rol-yetki katalogu ve sistem rolu degismezligi eklendi.
+  Access JWT imza/issuer/audience/sure dogrulamasi ve tum API endpoint'leri icin
+  varsayilan deny yetki matrisi testlidir.
+- Yerel PostgreSQL pilot profili gercek cloud profilinden ayrildi. Migration/app/
+  readonly rollerinin DDL/DML ve append-only grant kontrati PostgreSQL 17'de gecti.
+- Deterministik RBAC katalogunda sistem yoneticisi 15, finans yoneticisi 11,
+  goruntuleyici 4 yetkiye sahiptir. Cloud sahip kimligi araci ilk kosuda auditli bag,
+  ikinci kosuda sifir yeni satir uretir.
+- Secret/tam IBAN log redaction'i ve audit JSON alan/boyut allowlist'i testlidir.
+  Kaynak SQLite migration oncesi sifreli yedeklendi ve temiz hedefe restore edildi.
+- Dokuz PostgreSQL domain pilotunun tamami yeni head'de yeniden dogrulandi; yetim FK
+  sifir, golge okuma ve mutabakatlar aynidir.
+- Final custom dump ayri PostgreSQL restore veritabanina yuklendi ve dokuz domain
+  verify restore kopyasinda da gecti. 143 testten 141.i gecti, iki cloud-opsiyonel test
+  atlandi; coverage %81,51, dependency audit temizdir.
+- `CLOUD_PROVA`: gercek cloud mutasyonu disinda yerel olarak hazirdir. Neon/R2/
+  Container yaratma, maliyet ve gercek veri yukleme acik kullanici onayi bekler.
 
 ### 2026-08-18 - Baslangic standardi
 

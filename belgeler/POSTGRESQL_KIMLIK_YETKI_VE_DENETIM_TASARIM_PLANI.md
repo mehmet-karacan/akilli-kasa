@@ -225,11 +225,14 @@ versiyon_no                  INTEGER NOT NULL DEFAULT 1
 
 Kurallar:
 
-- `(issuer, subject)` benzersizdir; `audience` uygulama allowlist'iyle dogrulanir.
+- `(issuer, subject)` icin yalniz bir etkin bag bulunur; kapanmis baglar
+  `(issuer, subject, baglanma_zamani)` tarihcesi olarak korunur. `audience` uygulama
+  allowlist'iyle dogrulanir.
 - `baglantiyi_kesme_zamani` doluysa bag etkin degildir; ayrica `aktif_mi` tutulmaz.
 - Token, parola, OTP ve Access cookie degeri saklanmaz.
 - Teknik kullaniciya kimlik saglayici bagi kurulamaz ve interaktif login verilemez.
-- JWT imzasi ile `iss`, `aud`, `exp` ve `nbf` dogrulanmadan bu tabloya guvenilmez.
+- JWT imzasi ile `iss`, `aud`, `iat`, `exp`, `sub` ve varsa `nbf` dogrulanmadan bu
+  tabloya guvenilmez.
 
 ### 6.4 `rol`
 
@@ -294,8 +297,7 @@ uretilir.
 
 ```text
 id                           BIGINT PK
-yuruten_kullanici_id         BIGINT NOT NULL FK -> kullanici.id
-tetikleyen_kullanici_id      BIGINT NULL FK -> kullanici.id
+kullanici_id                 BIGINT NOT NULL FK -> kullanici.id
 rol_id                       BIGINT NOT NULL FK -> rol.id
 gecerlilik_baslangic_zamani  TIMESTAMPTZ NOT NULL
 gecerlilik_bitis_zamani      TIMESTAMPTZ NULL
@@ -318,9 +320,10 @@ Anlamli domain degisikliklerinin append-only kaydidir.
 
 ```text
 id                           BIGINT PK
-kullanici_id                 BIGINT NOT NULL FK -> kullanici.id
+yuruten_kullanici_id         BIGINT NOT NULL FK -> kullanici.id
+tetikleyen_kullanici_id      BIGINT NULL FK -> kullanici.id
 kaynak_dosya_id              BIGINT NULL FK -> kaynak_dosya.id
-hedef_tablo                  VARCHAR(80) NOT NULL
+hedef_turu                   VARCHAR(80) NOT NULL
 hedef_uuid                   UUID NOT NULL
 olay_turu                    VARCHAR(80) NOT NULL
 islem_kaynagi                VARCHAR(20) NOT NULL

@@ -16,6 +16,7 @@ from akilli_kasa.analiz.service import (
     kategori_ozeti,
     son_hareketler,
 )
+from akilli_kasa.api.guvenlik import erisim_zorunlu
 from akilli_kasa.config import ayarlari_al
 from akilli_kasa.db.session import db_oturumu
 from akilli_kasa.domain.canonical import kaynaktan_islem_olustur
@@ -36,7 +37,7 @@ from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
 from akilli_kasa.mutabakat.service import MutabakatServisi
 from akilli_kasa.planlama.service import plan_durumu
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(erisim_zorunlu)])
 
 
 class HesapGirdi(BaseModel):

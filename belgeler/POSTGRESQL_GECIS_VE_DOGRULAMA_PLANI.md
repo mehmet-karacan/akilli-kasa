@@ -34,6 +34,9 @@ Teslimatlar:
 - PII envanteri ve saklama kararlari.
 - RPO, RTO ve yedek retention karari.
 
+Kararlar `POSTGRESQL_GUVENLIK_VE_VERI_YONETISIMI.md` dosyasinda kilitlidir: cloud RPO
+5 dakika, RTO 60 dakika, PITR 30 gun ve tablo/alan bazli PII matrisi.
+
 Kabul:
 
 - Tablo/kolon standardi onayli.
@@ -266,15 +269,15 @@ Degerler olcumle kesinlestirilir; ilk staging varsayimi:
 - API transaction'i request boyunca degil, use-case boyunca kisa tutulur.
 - Hyperdrive ve provider pooler ayni anda bilincli karar olmadan ust uste konmaz.
 
-## 6. Bu hazirliktan sonra gerekli kullanici kararlari
+## 6. Cloud kaynagi oncesi karar durumu
 
-Uygulamaya gecmeden once su degerler kesinlestirilir:
-
-1. Hedef veri kaybi toleransi (onerilen RPO: en fazla 5 dakika).
-2. Hedef geri donus suresi (onerilen RTO: en fazla 60 dakika).
-3. PITR/yedek saklama suresi (onerilen minimum: 30 gun).
-4. Kisi/personel tablosunda saklanmasi istenen PII alanlari.
-5. Cloud hesabi/plan maliyet ust siniri.
+1. Hedef veri kaybi toleransi: RPO en fazla 5 dakika.
+2. Hedef geri donus suresi: RTO en fazla 60 dakika.
+3. PITR/yedek saklama: en az 30 gun; haftalik 12 sifreli mantiksal nokta.
+4. PII kapsami ve gereksiz alanlar: yonetisim matrisinde tanimli; dogum tarihi ve
+   telefon acik domain ihtiyaci yoksa varsayilan NULL.
+5. Cloud hesabi/plan maliyet ust siniri: gercek kaynak olusturmadan once kullanicinin
+   ayrica onaylayacagi tek kalan harcama kararidir; o zamana kadar limit sifirdir.
 
 ## 7. Sirali guvenlik ve gecis kapilari
 

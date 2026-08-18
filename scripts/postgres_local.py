@@ -23,6 +23,9 @@ REQUIRED_KEYS = {
     "AKILLI_KASA_POSTGRES_PORT",
     "AKILLI_KASA_DB_URL",
     "AKILLI_KASA_TEST_POSTGRES_URL",
+    "AKILLI_KASA_MIGRATION_DB_URL",
+    "AKILLI_KASA_APP_DB_URL",
+    "AKILLI_KASA_READONLY_DB_URL",
 }
 
 
@@ -50,6 +53,9 @@ def _init_env(path: Path) -> None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     password = secrets.token_hex(32)
+    migration_password = secrets.token_hex(32)
+    app_password = secrets.token_hex(32)
+    readonly_password = secrets.token_hex(32)
     user = "akilli_kasa"
     pilot_db = "akilli_kasa_pilot"
     test_db = "akilli_kasa_contract_test"
@@ -64,9 +70,18 @@ def _init_env(path: Path) -> None:
             f"POSTGRES_TEST_DB={test_db}",
             f"AKILLI_KASA_POSTGRES_PORT={port}",
             "",
-            "AKILLI_KASA_CALISMA_PROFILI=cloud",
+            "AKILLI_KASA_CALISMA_PROFILI=postgres_pilot",
             f"AKILLI_KASA_DB_URL={base_url}/{pilot_db}",
             f"AKILLI_KASA_TEST_POSTGRES_URL={base_url}/{test_db}",
+            "AKILLI_KASA_MIGRATION_DB_URL="
+            f"postgresql+psycopg://akilli_kasa_migration:{migration_password}"
+            f"@127.0.0.1:{port}/{pilot_db}",
+            "AKILLI_KASA_APP_DB_URL="
+            f"postgresql+psycopg://akilli_kasa_app:{app_password}"
+            f"@127.0.0.1:{port}/{pilot_db}",
+            "AKILLI_KASA_READONLY_DB_URL="
+            f"postgresql+psycopg://akilli_kasa_readonly:{readonly_password}"
+            f"@127.0.0.1:{port}/{pilot_db}",
             "",
         )
     )
@@ -74,6 +89,42 @@ def _init_env(path: Path) -> None:
     with os.fdopen(descriptor, "w", encoding="utf-8") as env_file:
         env_file.write(content)
     print(f"Git disi env olusturuldu: {path}")
+
+
+def _eksik_rol_url_mirasini_ekle(path: Path) -> None:
+    """Eski yerel env dosyasina uc ayri rol URL'sini secret sizdirmadan ekler."""
+
+    satirlar = path.read_text(encoding="utf-8").splitlines()
+    mevcut = dict(
+        satir.partition("=")[::2]
+        for satir in satirlar
+        if satir and not satir.startswith("#") and "=" in satir
+    )
+    rol_anahtarlari = (
+        "AKILLI_KASA_MIGRATION_DB_URL",
+        "AKILLI_KASA_APP_DB_URL",
+        "AKILLI_KASA_READONLY_DB_URL",
+    )
+    var_olan = [anahtar for anahtar in rol_anahtarlari if anahtar in mevcut]
+    if len(var_olan) == len(rol_anahtarlari):
+        return
+    if var_olan:
+        raise SystemExit("Yerel env rol URL'leri kismen tanimli; dosya elle denetlenmeli")
+    port = mevcut.get("AKILLI_KASA_POSTGRES_PORT")
+    db = mevcut.get("POSTGRES_DB")
+    if not port or not db:
+        raise SystemExit("Yerel env rol URL mirasi icin port veya veritabani eksik")
+    eklenecek: list[str] = []
+    for anahtar, rol in (
+        ("AKILLI_KASA_MIGRATION_DB_URL", "akilli_kasa_migration"),
+        ("AKILLI_KASA_APP_DB_URL", "akilli_kasa_app"),
+        ("AKILLI_KASA_READONLY_DB_URL", "akilli_kasa_readonly"),
+    ):
+        parola = secrets.token_hex(32)
+        eklenecek.append(f"{anahtar}=postgresql+psycopg://{rol}:{parola}@127.0.0.1:{port}/{db}")
+    with path.open("a", encoding="utf-8") as env_file:
+        env_file.write("\n" + "\n".join(eklenecek) + "\n")
+    print("Yerel env ayri PostgreSQL rol URL'leriyle guncellendi.")
 
 
 def _port_available(port: int) -> bool:
@@ -98,7 +149,15 @@ def _set_port(path: Path, values: dict[str, str], port: int) -> None:
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("AKILLI_KASA_POSTGRES_PORT="):
             line = f"AKILLI_KASA_POSTGRES_PORT={port}"
-        elif line.startswith(("AKILLI_KASA_DB_URL=", "AKILLI_KASA_TEST_POSTGRES_URL=")):
+        elif line.startswith(
+            (
+                "AKILLI_KASA_DB_URL=",
+                "AKILLI_KASA_TEST_POSTGRES_URL=",
+                "AKILLI_KASA_MIGRATION_DB_URL=",
+                "AKILLI_KASA_APP_DB_URL=",
+                "AKILLI_KASA_READONLY_DB_URL=",
+            )
+        ):
             if old_host not in line:
                 raise SystemExit("Env veritabani URL'si beklenen yerel host biciminde degil")
             line = line.replace(old_host, new_host, 1)
@@ -138,7 +197,7 @@ def _compose_command(env_path: Path, *args: str) -> None:
 
 def _process_env(values: dict[str, str], *, test_db: bool = False) -> dict[str, str]:
     env = os.environ.copy()
-    env["AKILLI_KASA_CALISMA_PROFILI"] = "cloud"
+    env["AKILLI_KASA_CALISMA_PROFILI"] = "postgres_pilot"
     env["AKILLI_KASA_DB_URL"] = (
         values["AKILLI_KASA_TEST_POSTGRES_URL"] if test_db else values["AKILLI_KASA_DB_URL"]
     )
@@ -170,6 +229,26 @@ def _contract_tests(values: dict[str, str]) -> None:
     )
 
 
+def _role_contract(values: dict[str, str]) -> None:
+    env = _process_env(values)
+    env.update(
+        {
+            key: values[key]
+            for key in (
+                "AKILLI_KASA_MIGRATION_DB_URL",
+                "AKILLI_KASA_APP_DB_URL",
+                "AKILLI_KASA_READONLY_DB_URL",
+            )
+        }
+    )
+    subprocess.run(
+        [sys.executable, "scripts/postgres_roles.py", "provision-and-verify"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV)
@@ -192,6 +271,7 @@ def main() -> int:
 
     if args.command in {"init-env", "setup"}:
         _init_env(env_path)
+    _eksik_rol_url_mirasini_ekle(env_path)
     values = _read_env(env_path)
 
     if args.command == "set-port":
@@ -210,9 +290,11 @@ def main() -> int:
         _migrate(values)
     elif args.command == "test":
         _contract_tests(values)
+        _role_contract(values)
     elif args.command == "setup":
         _migrate(values)
         _contract_tests(values)
+        _role_contract(values)
         print("Yerel PostgreSQL pilot ortami hazir ve kontrat testleri basarili.")
     return 0
 

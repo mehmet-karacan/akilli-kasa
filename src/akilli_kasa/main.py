@@ -13,6 +13,8 @@ def uygulama_olustur() -> FastAPI:
     """Bagimliliklari bir araya getirip FastAPI uygulamasini olustur."""
 
     ayarlar = ayarlari_al()
+    if ayarlar.calisma_profili == "cloud_migration":
+        raise RuntimeError("Cloud migration profili API sunucusu baslatamaz")
     logging_ayarla(ayarlar.log_seviyesi)
     uygulama = FastAPI(title=ayarlar.uygulama_adi, version=ayarlar.surum)
     uygulama.include_router(saglik_router, prefix="/api/v1")

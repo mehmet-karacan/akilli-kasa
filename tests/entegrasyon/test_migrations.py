@@ -8,8 +8,11 @@ from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
 from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.guvenlik.access import AccessKimligi
+from akilli_kasa.guvenlik.yetkilendirme import kullanici_baglamini_bul
 
 
 def _postgresql_kurum_kisitlarini_dogrula(db_url: str) -> None:
@@ -1148,6 +1151,171 @@ def _rapor_snapshot_kisitlarini_dogrula(db_url: str) -> None:
         engine.dispose()
 
 
+def _kimlik_guvenlik_kisitlarini_dogrula(db_url: str) -> None:
+    engine = engine_olustur(db_url)
+    try:
+        with engine.begin() as connection:
+            bootstrap_id = connection.execute(
+                text("SELECT id FROM kullanici WHERE kullanici_adi='system-bootstrap'")
+            ).scalar_one()
+            kisi_id = connection.execute(
+                text(
+                    "INSERT INTO kisi (ad, soyad, uuid, olusturan_kullanici_id, "
+                    "versiyon_no) VALUES ('Guvenlik', 'Test', :uuid, :creator, 1) "
+                    "RETURNING id"
+                ),
+                {"uuid": str(uuid.uuid4()), "creator": bootstrap_id},
+            ).scalar_one()
+            kullanici_id = connection.execute(
+                text(
+                    "INSERT INTO kullanici (kisi_id, kullanici_adi, gorunen_ad, "
+                    "kullanici_turu, durum, uuid, olusturan_kullanici_id, versiyon_no) "
+                    "VALUES (:kisi, 'guvenlik-test', 'Guvenlik Test', 'INSAN', 'AKTIF', "
+                    ":uuid, :creator, 1) RETURNING id"
+                ),
+                {
+                    "kisi": kisi_id,
+                    "uuid": str(uuid.uuid4()),
+                    "creator": bootstrap_id,
+                },
+            ).scalar_one()
+            connection.execute(
+                text(
+                    "INSERT INTO kullanici_kimlik_saglayici "
+                    "(kullanici_id, issuer, subject, audience, baglanma_zamani, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES (:user_id, :issuer, "
+                    ":subject, 'audience', :start, :uuid, :creator, 1)"
+                ),
+                {
+                    "user_id": kullanici_id,
+                    "issuer": "https://example.cloudflareaccess.com",
+                    "subject": "subject-1",
+                    "start": datetime(2026, 1, 1, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                    "creator": bootstrap_id,
+                },
+            )
+            rol_id = connection.execute(
+                text("SELECT id FROM rol WHERE kod='GORUNTULEYICI'")
+            ).scalar_one()
+            rol_bagi_id = connection.execute(
+                text(
+                    "INSERT INTO kullanici_rol (kullanici_id, rol_id, "
+                    "gecerlilik_baslangic_zamani, gecerlilik_bitis_zamani, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES (:user_id, :role_id, "
+                    ":start, :end, :uuid, :creator, 1) RETURNING id"
+                ),
+                {
+                    "user_id": kullanici_id,
+                    "role_id": rol_id,
+                    "start": datetime(2026, 1, 1, tzinfo=UTC),
+                    "end": datetime(2026, 2, 1, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                    "creator": bootstrap_id,
+                },
+            ).scalar_one()
+            yetki_id = connection.execute(
+                text("SELECT id FROM yetki WHERE kod='RAPOR_GORUNTULE'")
+            ).scalar_one()
+            rol_yetki_id = connection.execute(
+                text(
+                    "SELECT id FROM rol_yetki WHERE rol_id=:role_id "
+                    "AND yetki_id=:permission_id AND gecerlilik_bitis_zamani IS NULL"
+                ),
+                {
+                    "role_id": rol_id,
+                    "permission_id": yetki_id,
+                },
+            ).scalar_one()
+
+        with Session(engine) as session:
+            baglam = kullanici_baglamini_bul(
+                session,
+                AccessKimligi(
+                    issuer="https://example.cloudflareaccess.com",
+                    subject="subject-1",
+                    audience="audience",
+                    e_posta=None,
+                ),
+                simdi=datetime(2026, 1, 20, tzinfo=UTC),
+            )
+            assert baglam.kullanici_id == kullanici_id
+            assert baglam.yetkiler == {
+                "HAREKET_GORUNTULE",
+                "FINANSAL_URUN_GORUNTULE",
+                "BORDRO_GORUNTULE",
+                "RAPOR_GORUNTULE",
+            }
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO kullanici_kimlik_saglayici "
+                    "(kullanici_id, issuer, subject, audience, baglanma_zamani, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES (:user_id, :issuer, "
+                    ":subject, 'audience', :start, :uuid, :creator, 1)"
+                ),
+                {
+                    "user_id": kullanici_id,
+                    "issuer": "https://example.cloudflareaccess.com",
+                    "subject": "subject-1",
+                    "start": datetime(2026, 1, 2, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                    "creator": bootstrap_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO kullanici_rol (kullanici_id, rol_id, "
+                    "gecerlilik_baslangic_zamani, gecerlilik_bitis_zamani, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES (:user_id, :role_id, "
+                    ":start, :end, :uuid, :creator, 1)"
+                ),
+                {
+                    "user_id": kullanici_id,
+                    "role_id": rol_id,
+                    "start": datetime(2026, 1, 15, tzinfo=UTC),
+                    "end": datetime(2026, 3, 1, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                    "creator": bootstrap_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(text("DELETE FROM kullanici_rol WHERE id=:id"), {"id": rol_bagi_id})
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO rol_yetki (rol_id, yetki_id, "
+                    "gecerlilik_baslangic_zamani, uuid, olusturan_kullanici_id) "
+                    "VALUES (:role_id, :permission_id, :start, :uuid, :creator)"
+                ),
+                {
+                    "role_id": rol_id,
+                    "permission_id": yetki_id,
+                    "start": datetime(2026, 1, 15, tzinfo=UTC),
+                    "uuid": str(uuid.uuid4()),
+                    "creator": bootstrap_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(text("DELETE FROM rol_yetki WHERE id=:id"), {"id": rol_yetki_id})
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE yetki SET kod='DEGISTIRILDI' WHERE kod='RAPOR_GORUNTULE'")
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(text("UPDATE rol SET ad='Degisti' WHERE kod='GORUNTULEYICI'"))
+    finally:
+        engine.dispose()
+
+
 def test_migration_upgrade_downgrade(tmp_path, monkeypatch) -> None:
     db_url = f"sqlite:///{tmp_path / 'migration.db'}"
     monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
@@ -1281,6 +1449,21 @@ def test_sqlite_rapor_snapshot_migration_kisitlari(tmp_path, monkeypatch) -> Non
         ayarlari_al.cache_clear()
 
 
+def test_sqlite_kimlik_guvenlik_migration_kisitlari(tmp_path, monkeypatch) -> None:
+    db_url = f"sqlite:///{tmp_path / 'kimlik-guvenlik-migration.db'}"
+    monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
+    from akilli_kasa.config import ayarlari_al
+
+    ayarlari_al.cache_clear()
+    config = Config("alembic.ini")
+    try:
+        command.upgrade(config, "head")
+        _kimlik_guvenlik_kisitlarini_dogrula(db_url)
+    finally:
+        command.downgrade(config, "base")
+        ayarlari_al.cache_clear()
+
+
 def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     db_url = os.getenv("AKILLI_KASA_TEST_POSTGRES_URL")
     if not db_url:
@@ -1288,7 +1471,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     if not (make_url(db_url).database or "").endswith("_test"):
         pytest.fail("PostgreSQL migration testi yalniz _test son ekli DB'de calisir")
 
-    monkeypatch.setenv("AKILLI_KASA_CALISMA_PROFILI", "cloud")
+    monkeypatch.setenv("AKILLI_KASA_CALISMA_PROFILI", "postgres_pilot")
     monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
     from akilli_kasa.config import ayarlari_al
 
@@ -1306,6 +1489,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
         _kaynak_islem_kisitlarini_dogrula(db_url)
         _kategori_mutabakat_kisitlarini_dogrula(db_url)
         _rapor_snapshot_kisitlarini_dogrula(db_url)
+        _kimlik_guvenlik_kisitlarini_dogrula(db_url)
     finally:
         command.downgrade(config, "base")
         ayarlari_al.cache_clear()

@@ -176,6 +176,22 @@ yetim FK sifirdir. Kaynakta yapilandirilmis hesap bakiyesi olmadigi icin kanitsi
 bakiye satiri uretilmedi. Yerel domain dilimleri tamamlandi; aktif is yerel
 guvenlik/operasyon kabul kapilari ve `CLOUD_PROVA` on kosullaridir.
 
+Yerel guvenlik ve operasyon kapilari `d8a4f6c2b913` head'i ile tamamlandi. Cloudflare Access
+JWT imzasi, issuer, audience ve zaman claim'leriyle dogrulanir; e-posta yetki anahtari
+degildir. Tum API endpoint'leri varsayilan deny yetki matrisine baglidir. IdP rebind
+tarihcesi, etkin subject tekilligi, temporal rol/yetki cakisma ve fiziksel silme
+korumalari iki DB'de testlidir. Audit ozet allowlist'i, log redaction'i, PII/saklama
+matrisi, RPO/RTO/PITR ve cutover/forward-fix runbook'u tamamlandi. Yerel PostgreSQL
+pilotunda migration/app/readonly rol ayrimi dogrulandi; dokuz domain pilotu yeni head'de
+yeniden gecti. Kaynak SQLite sifreli yedeklenip temiz hedefe restore edildikten sonra
+head'e alindi. Gercek Neon/R2/Container kaynagi, yinelenen maliyet ve gercek veri
+yukleme henuz yapilmadi; bunlar acik harici onay kapisidir.
+Final PostgreSQL custom dump ayri restore veritabanina yuklendi; dokuz domain verify
+komutu restore kopyasinda da gecti. Cloud sahip kimligi baglama araci sentetik veride
+ilk kosuda kullanici/Access bagi/rol/audit, ikinci kosuda sifir yeni satir uretti.
+Nihai yerel kalite kapisinda 143 test toplandi; 141 gecti, iki cloud-opsiyonel test
+atlandi, coverage %81,51; Ruff, format, strict mypy ve dependency audit temizdir.
+
 P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
 satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.
 SQLite integrity ve Alembic head/current dogrulamalari basarili oldu. Gercek satir
@@ -462,9 +478,9 @@ UUID/FK/domain mutabakati, bordro liste/detay API golge okuma ve ayri PostgreSQL
 tatbikati gecti. Bilinmeyen kalem veya yetim bag yoktur; bordro aktarimi canonical gelir,
 gider ve islem sayisini degistirmedi. `bordro_odeme_eslesmesi` hedef canonical kimlige
 bagimli oldugundan planlandigi gibi `KAYNAK_ISLEM` diliminde kurulacak.
-Sonraki domainler panodaki bagimlilik sirasiyla ilerleyecek. RPO, RTO, yedek/PITR
-saklama suresi, PII kapsami ve cloud maliyet siniri kararlari tamamlanmadan gercek veri
-cloud cutover'i yapilmayacak.
+Tum yerel domain ve guvenlik kapilari tamamlandi. Sonraki adim yalniz acik kullanici
+onayiyla gercek Neon staging, private EU R2 ve Container kaynaklarini olusturmak;
+cloud prova/restore sonrasinda ayri bakim penceresi onayiyla cutover yapmaktir.
 Yerel PostgreSQL 17 icin Compose tanimi, kalici pilot ile ayri kontrat test veritabani,
 Git disi `.env.postgres.local` secret uretimi ve tek komutlu setup yardimcisi eklendi.
 Gercek env dosyasi `0600` izinli ve Git tarafindan yok sayiliyor. SSH tunelinin kullandigi

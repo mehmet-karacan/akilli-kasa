@@ -102,7 +102,12 @@ Index("uq_kullanici_kullanici_adi_lower", func.lower(Kullanici.kullanici_adi), u
 class KullaniciKimlikSaglayici(Base):
     __tablename__ = "kullanici_kimlik_saglayici"
     __table_args__ = (
-        UniqueConstraint("issuer", "subject"),
+        UniqueConstraint(
+            "issuer",
+            "subject",
+            "baglanma_zamani",
+            name="uq_kullanici_kimlik_saglayici_gecmisi",
+        ),
         CheckConstraint(
             "baglantiyi_kesme_zamani IS NULL OR baglantiyi_kesme_zamani >= baglanma_zamani",
             name="tarih_araligi_gecerli",
@@ -127,6 +132,16 @@ class KullaniciKimlikSaglayici(Base):
     guncellenme_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     guncelleyen_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
     versiyon_no: Mapped[int] = mapped_column(default=1)
+
+
+Index(
+    "uq_kullanici_kimlik_saglayici_etkin_subject",
+    KullaniciKimlikSaglayici.issuer,
+    KullaniciKimlikSaglayici.subject,
+    unique=True,
+    sqlite_where=KullaniciKimlikSaglayici.baglantiyi_kesme_zamani.is_(None),
+    postgresql_where=KullaniciKimlikSaglayici.baglantiyi_kesme_zamani.is_(None),
+)
 
 
 class Rol(Base):
