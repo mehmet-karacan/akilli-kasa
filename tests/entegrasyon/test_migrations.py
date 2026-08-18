@@ -781,6 +781,124 @@ def _banka_kart_kisitlarini_dogrula(db_url: str) -> None:
         engine.dispose()
 
 
+def _kredi_kisitlarini_dogrula(db_url: str) -> None:
+    engine = engine_olustur(db_url)
+    try:
+        with engine.begin() as connection:
+            user_id = connection.execute(
+                text("SELECT id FROM kullanici WHERE kullanici_adi='system-bootstrap'")
+            ).scalar_one()
+            institution_id = connection.execute(
+                text(
+                    "INSERT INTO kurum (kurum_kodu, kurum_turu, durum, kisa_ad, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES "
+                    "('KREDI_TEST', 'BANKA', 'AKTIF', 'Kredi Test', :uuid, :user_id, 1) "
+                    "RETURNING id"
+                ),
+                {"uuid": str(uuid.uuid4()), "user_id": user_id},
+            ).scalar_one()
+
+            def product(code: str, product_type: str) -> int:
+                return connection.execute(
+                    text(
+                        "INSERT INTO finansal_urun (kurum_id, urun_kodu, urun_turu, durum, "
+                        "detay_durumu, para_birimi, ad, uuid, olusturan_kullanici_id, "
+                        "versiyon_no) VALUES (:institution_id, :code, :type, 'AKTIF', "
+                        "'BEKLIYOR', 'TRY', :code, :uuid, :user_id, 1) RETURNING id"
+                    ),
+                    {
+                        "institution_id": institution_id,
+                        "code": code,
+                        "type": product_type,
+                        "uuid": str(uuid.uuid4()),
+                        "user_id": user_id,
+                    },
+                ).scalar_one()
+
+            credit_product_id = product("KREDI_TEST_1", "KREDI")
+            wrong_product_id = product("KREDI_TEST_2", "BANKA_HESABI")
+            source_file_id = connection.execute(
+                text(
+                    "INSERT INTO kaynak_dosya (sha256, orijinal_ad, saklanan_yol, "
+                    "kaynak_turu, boyut_bayt, durum, olusturulma_zamani) VALUES "
+                    "(:sha, 'plan.pdf', 'plan.pdf', 'KREDI_ODEME_PLANI', 1, "
+                    "'ISLENDI', :time) RETURNING id"
+                ),
+                {"sha": "e" * 64, "time": datetime(2026, 1, 1, tzinfo=UTC)},
+            ).scalar_one()
+            contract_id = connection.execute(
+                text(
+                    "INSERT INTO kredi_sozlesmesi (finansal_urun_id, kredi_turu, "
+                    "sozlesme_referansi, durum, kullandirim_tarihi, kredi_tutari, "
+                    "sozlesme_faiz_orani, toplam_taksit_sayisi, para_birimi, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES (:product_id, 'DIGER', "
+                    "'1234', 'AKTIF', :date, 100, 1, 1, 'TRY', :uuid, :user_id, 1) "
+                    "RETURNING id"
+                ),
+                {
+                    "product_id": credit_product_id,
+                    "date": date(2026, 1, 1),
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            ).scalar_one()
+            connection.execute(
+                text(
+                    "INSERT INTO kredi_odeme_plani (kredi_sozlesmesi_id, kaynak_dosya_id, "
+                    "revizyon_no, gecerlilik_baslangic_tarihi, plan_nedeni, durum, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES (:contract_id, "
+                    ":source_file_id, 1, :date, 'ILK_PLAN', 'GECERLI', :uuid, :user_id, 1)"
+                ),
+                {
+                    "contract_id": contract_id,
+                    "source_file_id": source_file_id,
+                    "date": date(2026, 1, 1),
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            )
+            snapshot_uuid = str(uuid.uuid4())
+            connection.execute(
+                text(
+                    "INSERT INTO kredi_durum_goruntusu (kredi_sozlesmesi_id, "
+                    "kaynak_dosya_id, durum_zamani, kalan_toplam_borc, para_birimi, "
+                    "kaynak_sistemi, uuid, olusturan_kullanici_id) VALUES (:contract_id, "
+                    ":source_file_id, :time, 100, 'TRY', 'TEST', :uuid, :user_id)"
+                ),
+                {
+                    "contract_id": contract_id,
+                    "source_file_id": source_file_id,
+                    "time": datetime(2026, 1, 1, tzinfo=UTC),
+                    "uuid": snapshot_uuid,
+                    "user_id": user_id,
+                },
+            )
+
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO kredi_sozlesmesi (finansal_urun_id, kredi_turu, "
+                    "sozlesme_referansi, durum, kullandirim_tarihi, kredi_tutari, "
+                    "sozlesme_faiz_orani, toplam_taksit_sayisi, para_birimi, uuid, "
+                    "olusturan_kullanici_id, versiyon_no) VALUES (:product_id, 'DIGER', "
+                    "'5678', 'AKTIF', :date, 100, 1, 1, 'TRY', :uuid, :user_id, 1)"
+                ),
+                {
+                    "product_id": wrong_product_id,
+                    "date": date(2026, 1, 1),
+                    "uuid": str(uuid.uuid4()),
+                    "user_id": user_id,
+                },
+            )
+        with pytest.raises(DBAPIError), engine.begin() as connection:
+            connection.execute(
+                text("UPDATE kredi_durum_goruntusu SET kalan_toplam_borc=90 WHERE uuid=:uuid"),
+                {"uuid": snapshot_uuid},
+            )
+    finally:
+        engine.dispose()
+
+
 def test_migration_upgrade_downgrade(tmp_path, monkeypatch) -> None:
     db_url = f"sqlite:///{tmp_path / 'migration.db'}"
     monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
@@ -854,6 +972,21 @@ def test_sqlite_banka_kart_migration_kisitlari(tmp_path, monkeypatch) -> None:
         ayarlari_al.cache_clear()
 
 
+def test_sqlite_kredi_migration_kisitlari(tmp_path, monkeypatch) -> None:
+    db_url = f"sqlite:///{tmp_path / 'kredi-migration.db'}"
+    monkeypatch.setenv("AKILLI_KASA_DB_URL", db_url)
+    from akilli_kasa.config import ayarlari_al
+
+    ayarlari_al.cache_clear()
+    config = Config("alembic.ini")
+    try:
+        command.upgrade(config, "head")
+        _kredi_kisitlarini_dogrula(db_url)
+    finally:
+        command.downgrade(config, "base")
+        ayarlari_al.cache_clear()
+
+
 def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
     db_url = os.getenv("AKILLI_KASA_TEST_POSTGRES_URL")
     if not db_url:
@@ -875,6 +1008,7 @@ def test_postgresql_migration_upgrade_downgrade(monkeypatch) -> None:
         _bordro_kanit_kisitlarini_dogrula(db_url)
         _finansal_urun_kisitlarini_dogrula(db_url)
         _banka_kart_kisitlarini_dogrula(db_url)
+        _kredi_kisitlarini_dogrula(db_url)
     finally:
         command.downgrade(config, "base")
         ayarlari_al.cache_clear()

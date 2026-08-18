@@ -126,7 +126,7 @@ kapsamidir. Eski numaralar yeni durum satirlarinda kullanilmaz.
 
 ## 6. Ana durum panosu
 
-Son guncelleme: 2026-08-18
+Son guncelleme: 2026-08-19
 
 | Kod | Durum | Tamamlanan | Acik kabul kosulu | Siradaki is |
 | --- | --- | --- | --- | --- |
@@ -137,7 +137,7 @@ Son guncelleme: 2026-08-18
 | `PERSONEL_BORDRO` | `GECTI` | Acik Git disi kisi/isveren eslemesi; personel/istihdam/ucret/yan hak ve normalize bordro kanit semasi; idempotent gercek ETL; UUID/FK/domain mutabakati; bordro API golge okuma ve restore tatbikati | `bordro_odeme_eslesmesi` hedef canonical `islem` kimligine bagimli oldugu icin `KAYNAK_ISLEM` kapsamindadir | `FINANSAL_URUN` sozlugunu ve alt tip butunlugunu kilitle |
 | `FINANSAL_URUN` | `GECTI` | Ortak urun, temporal sahiplik ve maskeli referans semasi; iki DB kontrati; atomik/idempotent gercek ETL; API golge okuma ve restore tatbikati | Alt tip ayrintilari bilerek `BEKLIYOR`; banka/kart ve kredi dilimleri kendi detay tablolarinda tamamlayacak | `BANKA_KART` dilimine gec |
 | `BANKA_KART` | `GECTI` | Banka/ek hesap/kart hesabi/kart ayrimi, limit ve borc snapshot'lari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Ekstre, satir ve taksit yansimasi hedef kaynak kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KREDI` dilimine gec |
-| `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | FINANSAL_URUN sonrasinda basla |
+| `KREDI` | `GECTI` | Kredi sozlesmesi, versiyonlu odeme plani, taksit bilesenleri ve append-only durum kanitlari; iki DB kontrati; atomik/idempotent gercek ETL; golge okuma ve restore tatbikati | Odeme olayi ve taksit dagitimi hedef canonical hareket kimligine bagimli olarak `KAYNAK_ISLEM` diliminde kurulacak | `KAYNAK_ISLEM` dilimine gec |
 | `KAYNAK_ISLEM` | `BEKLIYOR` | Legacy kaynak ve canonical islem zinciri calisiyor | Cok ayakli islem modeli ve idempotent kaynak eslemesi | Urun/kredi dilimleri sonrasinda basla |
 | `KATEGORI_MUTABAKAT` | `BEKLIYOR` | Legacy kategori, kural ve mutabakat servisleri calisiyor | Hedef tablo kartlari ve alias/karsi taraf ayrimi | KAYNAK_ISLEM sonrasinda basla |
 | `RAPOR_SNAPSHOT` | `BEKLIYOR` | Mevcut Dashboard/API SQLite'ta calisiyor | Tum domainlerden sifir farkli view ve API parity | Domain gecisleri sonrasinda basla |
@@ -380,6 +380,25 @@ Sonraki adim:
   UUID'lerine bagimlidir. Legacy sayisal ID'lere gecici FK uretilmedi; bu tablolar
   kaynak kimligi ve cok ayakli hareketle ayni transaction sinirini kuracak
   `KAYNAK_ISLEM` dilimine tasindi. Sonraki domain `KREDI`dir.
+
+### 2026-08-19 - KREDI cekirdegi gecti
+
+- `KREDI`: `BEKLIYOR -> GECTI`; hedef yerel Docker PostgreSQL 17 pilotu ve Alembic
+  `c1a3b9963d25` revision'idir.
+- Kredi sozlesmesi, kaynak kanitli ve revizyonlu odeme plani, plan taksiti, taksit
+  bileseni ile append-only durum goruntusu ayri tablolardir. Tek gecerli plan, UUID
+  degismezligi, urun-alt tur uyumu ve durum kanitinin degismezligi iki DB'de korunur.
+- Gercek iki kredi ve 35 plan taksiti tasindi. Kaynakta toplamdan cikarilan finansman
+  maliyeti acik `CIKAR` etkili bilesen olarak saklandi; tutarlar uydurulmadi veya
+  sessizce yeniden siniflandirilmadi. Dört kaynak zamanli durum kaniti olustu.
+- Dry-run kalici satir birakmadi. Hata enjeksiyonu transaction'i geri aldi, tekrar
+  kosusu sifir yeni satir uretti. Yetim FK ve canonical hareket farki sifir; kredi
+  katalogu golge okumada bire birdir.
+- Custom dump ayri PostgreSQL restore veritabanina acildi; ayni verify tekrar gecti ve
+  gecici hedef kaldirildi. Cloud'a veri cikmadi; SQLite tek uygulama yazma otoritesidir.
+- Legacy odeme tarihleri canonical hesap hareketi ve kaynak kaydi ile kanitli bag
+  kurulmadan taksitlere atanmayacak. Kredi odeme olayi/dagitimi `KAYNAK_ISLEM` diliminde
+  ayni transaction sinirinda kurulacaktir. Sonraki domain `KAYNAK_ISLEM`dir.
 
 ## 10. Raporlama kurali
 

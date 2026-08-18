@@ -140,6 +140,15 @@ ayri PostgreSQL veritabanina yuklenip verify tekrar gecti. Ekstre ve kart taksit
 yansimasi hedef kaynak dosya/kayit UUID'lerine bagimli oldugundan `KAYNAK_ISLEM`
 diliminde birlikte kurulacak; gecici legacy ID bagi uretilmedi.
 
+KREDI cekirdek dilimi `c1a3b9963d25` migration'i ile tamamlandi. Iki gercek kredi,
+iki kaynak kanitli ve versiyonlu plan, 35 taksit, kanitli toplama etkisine sahip 94
+taksit bileseni ve dort append-only durum goruntusu PostgreSQL pilotuna atomik ve
+idempotent aktarildi. Yetim FK ve canonical hareket farki sifir, golge katalog bire
+bir, tekrar kosusu sifir yeni satirdir. Custom dump ayri PostgreSQL veritabanina
+yuklenip verify tekrar gecti. Kredi odeme olaylari ve taksit dagitimlari hedef kaynak
+kaydi ile canonical hareket kimligine bagimli oldugundan `KAYNAK_ISLEM` diliminde
+kurulacak. Siradaki aktif dilim `KAYNAK_ISLEM`dir.
+
 P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
 satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.
 SQLite integrity ve Alembic head/current dogrulamalari basarili oldu. Gercek satir

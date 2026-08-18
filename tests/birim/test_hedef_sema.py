@@ -33,6 +33,13 @@ from akilli_kasa.kisi_borcu.models import (
     KisiBorcIliskisi,
     KisiBorcKullandirimi,
 )
+from akilli_kasa.kredi_hedef.models import (
+    KrediDurumGoruntusu,
+    KrediOdemePlani,
+    KrediPlanTaksiti,
+    KrediSozlesmesi,
+    KrediTaksitiBileseni,
+)
 from akilli_kasa.kurum.models import Kurum, KurumBirimi
 from akilli_kasa.personel.models import (
     BordroKalemi,
@@ -259,6 +266,44 @@ def test_banka_kart_kolon_sirasi_sozlesmesi() -> None:
     assert KartHesabi.__tablename__ == "kart_hesabi"
     assert Kart.__tablename__ == "kart"
     assert KartDurumGoruntusu.__tablename__ == "kart_durum_goruntusu"
+
+
+def test_kredi_kolon_sirasi_sozlesmesi() -> None:
+    modeller = (
+        KrediSozlesmesi,
+        KrediOdemePlani,
+        KrediPlanTaksiti,
+        KrediTaksitiBileseni,
+        KrediDurumGoruntusu,
+    )
+    for model in modeller:
+        kolonlar = list(Base.metadata.tables[model.__tablename__].columns.keys())
+        assert kolonlar[0] == "id"
+        assert kolonlar.index("uuid") < kolonlar.index("olusturulma_zamani")
+
+    assert list(Base.metadata.tables["kredi_sozlesmesi"].columns.keys()) == [
+        "id",
+        "finansal_urun_id",
+        "bagli_odeme_banka_hesabi_id",
+        "kredi_turu",
+        "sozlesme_referansi",
+        "durum",
+        "kullandirim_tarihi",
+        "planlanan_bitis_tarihi",
+        "gercek_kapanis_tarihi",
+        "kapanis_turu",
+        "kapanis_nedeni",
+        "kredi_tutari",
+        "sozlesme_faiz_orani",
+        "toplam_taksit_sayisi",
+        "para_birimi",
+        "uuid",
+        "olusturulma_zamani",
+        "olusturan_kullanici_id",
+        "guncellenme_zamani",
+        "guncelleyen_kullanici_id",
+        "versiyon_no",
+    ]
 
 
 def test_personel_cekirdek_kolon_sirasi_sozlesmesi() -> None:
