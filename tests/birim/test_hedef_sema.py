@@ -21,6 +21,7 @@ from akilli_kasa.kisi_borcu.models import (
     KisiBorcKullandirimi,
 )
 from akilli_kasa.kurum.models import Kurum, KurumBirimi
+from akilli_kasa.personel.models import Istihdam, Personel, UcretSozlesmesi, YanHakTanimi
 
 
 def test_d1_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
@@ -63,6 +64,24 @@ def test_d1_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
         "guncelleyen_kullanici_id",
         "versiyon_no",
     ]
+    assert list(Base.metadata.tables["kurum_birimi"].columns.keys()) == [
+        "id",
+        "kurum_id",
+        "ust_kurum_birimi_id",
+        "birim_kodu",
+        "birim_turu",
+        "durum",
+        "ad",
+        "sehir",
+        "ulke_kodu",
+        "aciklama",
+        "uuid",
+        "olusturulma_zamani",
+        "olusturan_kullanici_id",
+        "guncellenme_zamani",
+        "guncelleyen_kullanici_id",
+        "versiyon_no",
+    ]
 
 
 def test_kurum_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
@@ -83,24 +102,91 @@ def test_kurum_tablo_ve_kolon_sirasi_sozlesmesi() -> None:
         "guncelleyen_kullanici_id",
         "versiyon_no",
     ]
-    assert list(Base.metadata.tables["kurum_birimi"].columns.keys()) == [
-        "id",
-        "kurum_id",
-        "ust_kurum_birimi_id",
-        "birim_kodu",
-        "birim_turu",
-        "durum",
-        "ad",
-        "sehir",
-        "ulke_kodu",
-        "aciklama",
-        "uuid",
-        "olusturulma_zamani",
-        "olusturan_kullanici_id",
-        "guncellenme_zamani",
-        "guncelleyen_kullanici_id",
-        "versiyon_no",
-    ]
+
+
+def test_personel_cekirdek_kolon_sirasi_sozlesmesi() -> None:
+    beklenen = {
+        "personel": [
+            "id",
+            "kisi_id",
+            "personel_kodu",
+            "durum",
+            "ilk_ise_giris_tarihi",
+            "son_isten_ayrilis_tarihi",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+            "guncellenme_zamani",
+            "guncelleyen_kullanici_id",
+            "versiyon_no",
+        ],
+        "istihdam": [
+            "id",
+            "personel_id",
+            "isveren_kurum_id",
+            "kurum_birimi_id",
+            "istihdam_referansi",
+            "durum",
+            "baslangic_tarihi",
+            "bitis_tarihi",
+            "unvan",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+            "guncellenme_zamani",
+            "guncelleyen_kullanici_id",
+            "versiyon_no",
+        ],
+        "ucret_sozlesmesi": [
+            "id",
+            "istihdam_id",
+            "kaynak_dosya_id",
+            "yerine_gectigi_ucret_sozlesmesi_id",
+            "revizyon_no",
+            "ucret_turu",
+            "durum",
+            "gecerlilik_baslangic_tarihi",
+            "gecerlilik_bitis_tarihi",
+            "brut_ucret_tutari",
+            "net_ucret_tutari",
+            "para_birimi",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+            "guncellenme_zamani",
+            "guncelleyen_kullanici_id",
+            "versiyon_no",
+        ],
+        "yan_hak_tanimi": [
+            "id",
+            "istihdam_id",
+            "saglayici_kurum_id",
+            "yan_hak_kodu",
+            "yan_hak_turu",
+            "saglama_bicimi",
+            "durum",
+            "gecerlilik_baslangic_tarihi",
+            "gecerlilik_bitis_tarihi",
+            "ad",
+            "aciklama",
+            "uuid",
+            "olusturulma_zamani",
+            "olusturan_kullanici_id",
+            "guncellenme_zamani",
+            "guncelleyen_kullanici_id",
+            "versiyon_no",
+        ],
+    }
+    for tablo, kolonlar in beklenen.items():
+        assert list(Base.metadata.tables[tablo].columns.keys()) == kolonlar
+
+    assert Personel.__tablename__ == "personel"
+    assert Istihdam.__tablename__ == "istihdam"
+    assert UcretSozlesmesi.__tablename__ == "ucret_sozlesmesi"
+    assert YanHakTanimi.__tablename__ == "yan_hak_tanimi"
 
 
 def test_kurum_katalogu_temel_kisitlari(tmp_path: Path) -> None:

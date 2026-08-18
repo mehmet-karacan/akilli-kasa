@@ -117,8 +117,9 @@ versiyon_no
 
 - FK'ler `RESTRICT`; `kurum_birimi_id` varsa ayni isveren kurumuna ait olmalidir.
 - `bitis_tarihi >= baslangic_tarihi`; `SONLANDI` icin bitis tarihi zorunlu.
-- Ayni personel/isveren icin cakisan istihdam araliklari yasaktir. PostgreSQL exclusion
-  constraint, SQLite service dogrulamasi ve ortak kontrat testi kullanilir.
+- Ayni personel/isveren icin cakisan istihdam araliklari yasaktir. Iki veritabaninda
+  tetikleyici ve ortak kontrat testi kullanilir; servis dogrulamasi kullaniciya erken
+  hata vermek icin ayrica uygulanabilir.
 - `istihdam_referansi` kaynakta yoksa nullable; doluysa kurum icinde unique.
 - Indeksler: `personel_id`, `isveren_kurum_id`, `kurum_birimi_id`,
   `(personel_id, baslangic_tarihi, bitis_tarihi)`, `uuid`.
@@ -459,6 +460,13 @@ asagidaki kanit kontrolleri yapilir:
 
 ## 9. Migration ve ETL sirasi
 
+Legacy veritabaninda `bordro` ve `ucret_bildirimi` adlari halen calisan uygulamaya
+aittir. Hedef normalize tablolar ayni adla dogrudan olusturulmaz veya erken yeniden
+adlandirilmaz. Ilk genisletici migration yalniz cakismayan `personel`, `istihdam`,
+`ucret_sozlesmesi` ve `yan_hak_tanimi` tablolarini kurar. Bordro kanit tablolari gecici
+golge adlarla kurulup ETL ve golge okuma kabulunden sonra atomik kesimde nihai adlarini
+alir; bu adlandirma karari ilgili migration'da ayrica kilitlenir.
+
 1. `KURUM` dilimi gercek isveren eslemesiyle `GECTI` olur.
 2. `personel`, `istihdam`, `ucret_sozlesmesi`, `bordro`, `bordro_kalemi`,
    `yan_hak_tanimi`, `bordro_yan_hak`, `ucret_bildirimi` ve son olarak dongusel FK ile
@@ -478,7 +486,7 @@ asagidaki kanit kontrolleri yapilir:
 
 ## 10. Dilim kabul kapisi
 
-- [ ] `KURUM` dilimi ve isveren UUID eslemesi gecti.
+- [x] `KURUM` dilimi ve isveren UUID eslemesi gecti.
 - [ ] Tum tablo kartlari migration ve ORM ile bire bir uyumlu.
 - [ ] Temporal cakisma, revizyon, append-only ve deger XOR testleri iki DB'de gecti.
 - [ ] Legacy JSON anahtarlarinin tamami deterministik eslesti; bilinmeyen anahtar

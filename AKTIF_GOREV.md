@@ -400,8 +400,11 @@ standardi ile izlenecek. Ilk pilot `KISI_BORCU` dilimi kanitli olarak gecti. Ort
 one alindi. Kurum/birim sozlugu, ORM, iki DB migration kontrati, gercek legacy kurum
 ETL'si, ikinci kosu, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati tamamlandi;
 dilim `GECTI`.
-`PERSONEL_BORDRO` tablo sozlugu ve legacy JSON-kalem eslemesi tamamlandi; sentetik
-migration ve iki DB kontrat testleri siradaki fiziksel adimdir.
+`PERSONEL_BORDRO` tablo sozlugu ve legacy JSON-kalem eslemesi tamamlandi. Personel,
+istihdam, ucret sozlesmesi ve yan hak cekirdegi `c4d7e2a9b610` migration'i ile iki
+veritabaninda kuruldu; temporal ve capraz FK kontratlari gecti. Legacy ad cakismasi
+nedeniyle normalize bordro kanit tablolari golge adlarla kurulacak. Gercek ETL icin
+bordro sahibi kisi acikca eslenmeden tahmin yapilmayacak.
 Sonraki domainler panodaki bagimlilik sirasiyla ilerleyecek. RPO, RTO, yedek/PITR
 saklama suresi, PII kapsami ve cloud maliyet siniri kararlari tamamlanmadan gercek veri
 cloud cutover'i yapilmayacak.
@@ -409,7 +412,7 @@ Yerel PostgreSQL 17 icin Compose tanimi, kalici pilot ile ayri kontrat test veri
 Git disi `.env.postgres.local` secret uretimi ve tek komutlu setup yardimcisi eklendi.
 Gercek env dosyasi `0600` izinli ve Git tarafindan yok sayiliyor. SSH tunelinin kullandigi
 varsayilan porta dokunulmadan pilot 55433 portuna alindi. Container saglikli, pilot
-veritabani `a8c2d91e4f70` Alembic head revision'inda ve PostgreSQL sema/migration kontrat
+veritabani `c4d7e2a9b610` Alembic head revision'inda ve PostgreSQL sema/migration kontrat
 testleri gecti. SQLite tek yazma otoritesi olarak devam ediyor.
 Kisi borcu yerel PostgreSQL pilot ETL'si tamamlandi. Mutasyon oncesi sifreli tam yedek
 alinip restore edildi; dry-run kalici kayit birakmadi, hata enjeksiyonu transaction'i
@@ -428,11 +431,17 @@ uretti. UUID, kod, tur ve yetim FK mutabakati gecti. ETL sonrasi PostgreSQL cust
 ayri gecici veritabanina restore edilerek ayni UUID/kod kumeleri dogrulandi. Kaynakta
 olmayan kurum birimi tahmin edilmedi. SQLite uygulamanin tek yazma otoritesidir.
 
+Personel cekirdek migration'i oncesi Git disi PostgreSQL custom dump alindi.
+Migration'dan sonra dort yeni hedef tablo bos, mevcut kurum ve kisi borcu satir/UUID
+ozetleri degismemistir. SQLite ve PostgreSQL kontrat testleri gecmistir. Pilot gercek
+bordro aktarimi yapilmadi; mevcut iki kisi arasindan bordro sahibini kanitsiz secmemek
+icin acik, yerel esleme kabul kapisi olarak tutulur.
+
 Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
 okuyucular icin gorunmez canli bolgede korunur.
 Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
-Yerel PostgreSQL pilot altyapisi kuruldu. KISI_BORCU ve ortak KURUM dilimleri yedek,
-idempotent ETL, iki veritabani kontrati, mutabakat ve restore kanitlariyla gecti;
-SQLite uygulamanin tek yazma otoritesi olarak korundu.
+Personel, istihdam, ucret sozlesmesi ve yan hak cekirdegi iki veritabaninda kuruldu;
+kritik temporal ve capraz FK kurallari kontrat testleriyle kilitlendi. Gercek bordro
+ETL'si acik kisi eslemesi ve golge kanit tablolari tamamlanana kadar baslatilmadi.

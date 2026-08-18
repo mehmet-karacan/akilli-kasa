@@ -134,7 +134,7 @@ Son guncelleme: 2026-08-18
 | `KIMLIK` | `DEVAM EDIYOR` | Hedef tablolar, iki asamali teknik kullanici bootstrap'i, UUID ve append-only korumalari; iki DB migration testi; pilotta audit kullanici UUID eslemesi | Endpoint yetki matrisi ve Access JWT kontrati | Guvenlik kabul kosullarini tamamla |
 | `KISI_BORCU` | `GECTI` | Bes hedef tablo, sifreli yedek/restore, atomic ve idempotent gercek veri ETL'si, UUID/FK/domain/API golge okuma ve PostgreSQL restore tatbikati | Gecersiz tarihli degerleme tahmin edilmedi; yeni kanit gelirse ayri append-only kayit olacak | `KURUM` sozlugune gec |
 | `KURUM` | `GECTI` | Sozluk, ORM, iki DB migration/constraint testi, atomic ve idempotent gercek ETL, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati | Kaynakta olmayan kurum birimi uretilmedi; sonraki kanit ayri idempotent genisletmedir | `PERSONEL_BORDRO` migration'ina gec |
-| `PERSONEL_BORDRO` | `DEVAM EDIYOR` | Legacy parser ve alan envanteri; normalize tablo kartlari, revizyon, kalem XOR, JSON esleme, yan hak ve mutabakat kurallari; KURUM kabul kapisi | Fiziksel migration, iki DB kontratlari ve gercek bordro ETL'si | Sentetik migration ve kontrat testlerini uygula |
+| `PERSONEL_BORDRO` | `DEVAM EDIYOR` | Legacy parser ve alan envanteri; normalize tablo kartlari; KURUM kabul kapisi; personel, istihdam, ucret sozlesmesi ve yan hak cekirdegi icin iki DB migration/constraint testleri | Golge bordro kanit tablolari, acik kisi esleme karari, idempotent gercek ETL ve golge API | Bordro kanit tablolarini cakismasiz golge adlarla kur |
 | `FINANSAL_URUN` | `BEKLIYOR` | Hedef domain sozlugu taslagi var | Alt tip butunlugu, sahiplik temporal kurali ve indeks matrisi | KURUM ve PERSONEL_BORDRO sonrasinda kilitle |
 | `BANKA_KART` | `BEKLIYOR` | Legacy hesap/kart/ekstre verisi ve parser'lar var | Kart hesabi-kart ayrimi, ekstre ve taksit yansimasi migration'i | FINANSAL_URUN sonrasinda basla |
 | `KREDI` | `BEKLIYOR` | Legacy kredi/taksit modeli ve kaynaklar var | Versiyonlu plan, odeme olayi/dagitimi ve erken kapama kurallari | FINANSAL_URUN sonrasinda basla |
@@ -268,6 +268,24 @@ Sonraki adim:
   kaldirildi.
 - `KURUM`: `DEVAM EDIYOR -> GECTI`. Kaynakta kanitli birim olmadigi icin
   `kurum_birimi` satiri uydurulmadi.
+- Yazma otoritesi degismedi; SQLite ana uygulamanin tek yazma kaynagidir.
+
+### 2026-08-18 - PERSONEL_BORDRO cekirdek semasi kuruldu
+
+- `c4d7e2a9b610` migration'i `personel`, `istihdam`, `ucret_sozlesmesi` ve
+  `yan_hak_tanimi` tablolarini hedef kolon sirasiyla ekledi.
+- UUID degismezligi, isveren-birim butunlugu, istihdam ve gecerlilik araligi
+  cakismalari ile ucret revizyonunun ayni istihdama ait olmasi SQLite ve gecici
+  PostgreSQL 17 kontrat testlerinde dogrulandi.
+- Pilot mutasyonu oncesi Git disi PostgreSQL custom dump alindi. Migration sonrasi
+  dort yeni tablo bostur; mevcut kurum ve kisi borcu satir sayilari ile UUID set
+  hash'leri degismedi.
+- Legacy `bordro` ve `ucret_bildirimi` adlari halen calisan SQLite modeline ait oldugu
+  icin erken yeniden adlandirma yapilmadi. Normalize kanit tablolari golge adlarla
+  kurulup atomik kesimde adlandirilacak.
+- Gercek kaynakta birden cok kisi olmasina karsin bordronun sahibiyle acik kullanici
+  bagi yoktur. Kisi sahipligi tahmin edilmedi; gercek ETL oncesinde yerel, Git disi
+  acik esleme karari zorunludur.
 - Yazma otoritesi degismedi; SQLite ana uygulamanin tek yazma kaynagidir.
 
 ## 10. Raporlama kurali

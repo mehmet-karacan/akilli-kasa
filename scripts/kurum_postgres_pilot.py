@@ -22,7 +22,7 @@ from akilli_kasa.gecis.kurum import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_HEAD = "a8c2d91e4f70"
+EXPECTED_HEAD = "c4d7e2a9b610"
 
 
 def _read_env(path: Path) -> dict[str, str]:
