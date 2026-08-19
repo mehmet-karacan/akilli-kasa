@@ -161,6 +161,8 @@ def test_kredi_aktarimi_atomic_idempotent_ve_mutabik(tmp_path: Path) -> None:
             )
             source.commit()
             account_id = account.id
+            debt_file_digest = debt_file.sha256
+            debt_file_uuid = debt_file.uuid
 
         with Session(target_engine) as target:
             person, bank = _target_scope(target)
@@ -188,6 +190,10 @@ def test_kredi_aktarimi_atomic_idempotent_ve_mutabik(tmp_path: Path) -> None:
             assert first.durum_sayisi == 2
             assert first.api_mutabakati is True
             assert first.canonical_islem_degismedi is True
+            target_debt_file = target.scalar(
+                select(KaynakDosya).where(KaynakDosya.sha256 == debt_file_digest)
+            )
+            assert target_debt_file.uuid == debt_file_uuid
 
         with Session(source_engine) as source, Session(target_engine) as target:
             second = transfer_credits(source, target, scope)

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from akilli_kasa.db import hedef_modeller  # noqa: F401
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
-from akilli_kasa.domain.models import Bordro, UcretBildirimi
+from akilli_kasa.domain.models import Bordro, KaynakDosya, UcretBildirimi
 from akilli_kasa.gecis.personel_bordro import (
     PersonelBordroAktarimHatasi,
     PersonelBordroEslemesi,
@@ -92,6 +92,15 @@ def _source_data(session: Session, evidence_root: Path, *, unknown: bool = False
         lines["bilinmeyen"] = {"Yeni Kalem": "1.00"}
     session.add_all(
         [
+            KaynakDosya(
+                sha256=_hash(payroll_file),
+                orijinal_ad=payroll_file.name,
+                saklanan_yol=payroll_file.name,
+                kaynak_turu="BORDRO",
+                mime_turu="application/pdf",
+                boyut_bayt=payroll_file.stat().st_size,
+                durum="ISLENDI",
+            ),
             Bordro(
                 donem="2026-01",
                 isveren="Ornek Isveren",
@@ -166,6 +175,11 @@ def test_personel_bordro_aktarimi_atomic_idempotent_ve_mutabakatli(tmp_path: Pat
             assert first.api_mutabakati is True
             assert first.canonical_islem_degismedi is True
             assert first.yetim_fk_sayisi == 0
+            source_file = source.scalar(select(KaynakDosya))
+            target_file = target.scalar(
+                select(KaynakDosya).where(KaynakDosya.sha256 == source_file.sha256)
+            )
+            assert target_file.uuid == source_file.uuid
 
         with Session(source_engine) as source, Session(target_engine) as target:
             second = transfer_personnel_payroll(source, target, mapping, evidence_root)

@@ -243,6 +243,7 @@ def _source_file(
     path: Path,
     evidence_root: Path,
     source_type: str,
+    source_uuid: uuid_lib.UUID | None,
 ) -> KaynakDosya:
     existing = target.scalar(select(KaynakDosya).where(KaynakDosya.sha256 == digest))
     if existing is not None:
@@ -261,6 +262,7 @@ def _source_file(
         durum="ISLENDI",
         parser_adi="BordroServisi",
         parser_surumu="legacy-1",
+        uuid=source_uuid or uuid_lib.uuid4(),
     )
     target.add(row)
     target.flush()
@@ -397,6 +399,7 @@ def _ensure_payrolls(
     definitions: dict[str, YanHakTanimi],
     creator_id: int,
     result: PersonelBordroAktarimSonucu,
+    source_file_uuids: dict[str, uuid_lib.UUID],
 ) -> dict[str, BordroKalemi]:
     lines_by_code_and_period: dict[str, BordroKalemi] = {}
     for source_row in payrolls:
@@ -406,6 +409,7 @@ def _ensure_payrolls(
             path=files[source_row.kaynak_sha256],
             evidence_root=evidence_root,
             source_type="BORDRO",
+            source_uuid=source_file_uuids.get(source_row.kaynak_sha256),
         )
         payroll_uuid = _uuid5(BORDRO_UUID_NAMESPACE, source_row.kaynak_sha256)
         payroll = target.scalar(select(BordroKaydi).where(BordroKaydi.uuid == payroll_uuid))
@@ -520,6 +524,7 @@ def _ensure_notices(
     lines: dict[str, BordroKalemi],
     creator_id: int,
     result: PersonelBordroAktarimSonucu,
+    source_file_uuids: dict[str, uuid_lib.UUID],
 ) -> None:
     raise_notices = sorted(
         (row for row in notices if row.tur == "UCRET_ARTISI"),
@@ -537,6 +542,7 @@ def _ensure_notices(
             path=files[source_row.kaynak_sha256],
             evidence_root=evidence_root,
             source_type="UCRET_BILDIRIMI",
+            source_uuid=source_file_uuids.get(source_row.kaynak_sha256),
         )
         contract_uuid = _uuid5(UCRET_SOZLESMESI_UUID_NAMESPACE, source_row.kaynak_sha256)
         contract = target.scalar(
@@ -574,6 +580,7 @@ def _ensure_notices(
             path=files[source_row.kaynak_sha256],
             evidence_root=evidence_root,
             source_type="UCRET_BILDIRIMI",
+            source_uuid=source_file_uuids.get(source_row.kaynak_sha256),
         )
         evidence_uuid = _uuid5(UCRET_KANITI_UUID_NAMESPACE, source_row.kaynak_sha256)
         evidence = target.scalar(
@@ -799,6 +806,10 @@ def transfer_personnel_payroll(
     person, employer, payrolls, notices = _resolve_scope(source, target, mapping)
     hashes = {row.kaynak_sha256 for row in payrolls} | {row.kaynak_sha256 for row in notices}
     files = _find_evidence_files(evidence_root, hashes)
+    source_file_uuids = {
+        row.sha256: row.uuid
+        for row in source.scalars(select(KaynakDosya).where(KaynakDosya.sha256.in_(hashes)))
+    }
     result = PersonelBordroAktarimSonucu()
     creator_id = _migration_user_id(target)
     canonical_before = int(target.execute(text("SELECT count(*) FROM islem")).scalar_one())
@@ -822,6 +833,7 @@ def transfer_personnel_payroll(
         definitions,
         creator_id,
         result,
+        source_file_uuids,
     )
     _ensure_notices(
         target,
@@ -832,6 +844,7 @@ def transfer_personnel_payroll(
         lines,
         creator_id,
         result,
+        source_file_uuids,
     )
     canonical_after = int(target.execute(text("SELECT count(*) FROM islem")).scalar_one())
     result.canonical_islem_degismedi = canonical_before == canonical_after

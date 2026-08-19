@@ -79,6 +79,7 @@ def _source_file_map(source: Session, target: Session, source_id: int | None) ->
             olusturulma_zamani=source_file.olusturulma_zamani,
             islenme_zamani=source_file.islenme_zamani,
             hata_ozeti=source_file.hata_ozeti,
+            uuid=source_file.uuid,
         )
         target.add(target_file)
         target.flush()

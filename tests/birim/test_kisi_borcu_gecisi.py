@@ -162,6 +162,9 @@ def test_kisi_borcu_gecisi_atomic_idempotent_ve_mutabik(tmp_path: Path) -> None:
             first = transfer_person_debts(source, target)
             target.commit()
             assert sum(first.eklenen.values()) == 5
+            source_file = source.scalar(select(KaynakDosya))
+            target_file = target.scalar(select(KaynakDosya))
+            assert target_file.uuid == source_file.uuid
 
         with Session(source_engine) as source, Session(target_engine) as target:
             second = transfer_person_debts(source, target)

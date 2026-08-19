@@ -131,7 +131,12 @@ def _evidence_paths(root: Path, digests: set[str]) -> dict[str, Path]:
 
 
 def _source_file_from_path(
-    target: Session, digest: str, path: Path, root: Path, source_type: str
+    target: Session,
+    digest: str,
+    path: Path,
+    root: Path,
+    source_type: str,
+    source_uuid: uuid_lib.UUID | None,
 ) -> tuple[KaynakDosya, bool]:
     existing = target.scalar(select(KaynakDosya).where(KaynakDosya.sha256 == digest))
     if existing is not None:
@@ -147,6 +152,7 @@ def _source_file_from_path(
         durum="ISLENDI",
         parser_adi="legacy-kredi-gecisi",
         parser_surumu="1",
+        uuid=source_uuid or uuid_lib.uuid4(),
     )
     target.add(row)
     target.flush()
@@ -170,6 +176,7 @@ def _source_file_from_row(target: Session, source_row: KaynakDosya) -> tuple[Kay
         olusturulma_zamani=source_row.olusturulma_zamani,
         islenme_zamani=source_row.islenme_zamani,
         hata_ozeti=source_row.hata_ozeti,
+        uuid=source_row.uuid,
     )
     target.add(row)
     target.flush()
@@ -465,6 +472,14 @@ def transfer_credits(
     credits = _credits(source)
     debts = _debts(source, credits)
     evidence_paths = _evidence_paths(scope.kanit_koku, {row.kaynak_sha256 for row in credits})
+    source_file_uuids = {
+        row.sha256: row.uuid
+        for row in source.scalars(
+            select(KaynakDosya).where(
+                KaynakDosya.sha256.in_({credit.kaynak_sha256 for credit in credits})
+            )
+        )
+    }
     creator_id = _migration_user_id(target)
     canonical_before = int(source.scalar(select(func.count()).select_from(Islem)) or 0)
     inserted = {
@@ -496,6 +511,7 @@ def transfer_credits(
             evidence_paths[source_credit.kaynak_sha256],
             scope.kanit_koku,
             "KREDI_ODEME_PLANI",
+            source_file_uuids.get(source_credit.kaynak_sha256),
         )
         inserted["kaynak_dosya"] += int(added)
         checkpoint()
