@@ -230,10 +230,12 @@ Sonraki adim:
   calismasini sagladi.
 - Tam yerel kalite kapisi 145 test gecti, 3 opsiyonel test atlandi, coverage
   %81,49; Ruff format/check ve strict mypy temizdir.
-- SQLite/PostgreSQL canli API karsilastirmasinda finans ozeti, aylik nakit ve kisi
-  borcu ayni; kategori, hareket, finansal urun, bordro ve banka dosyasi ekranlari
-  normalize hedef tablolara henuz baglanmadigi icin farklidir. Bu farklar kapanmadan
-  kalici yerel runtime veya cloud cutover yapilmaz.
+- SQLite/PostgreSQL canli API karsilastirmasinda finans ozeti, aylik nakit, kisi
+  borcu ve kategori ozetleri aynidir. Hareket defteri normalize `rapor_islem_v`,
+  `islem_ayagi`, `finansal_urun` ve ekstre/kart odemesi kanitlarindan uretilir;
+  yil/tur/kategori filtrelerinde UUID tabanli finansal semantik esittir ve hesabi
+  belirsiz satir kalmamistir. Finansal urun, bordro ve banka dosyasi ekranlari ile
+  mutasyon yollari tamamlanmadan kalici yerel runtime veya cloud cutover yapilmaz.
 - Gercek cloud kaynagi olusturulmadi, cutover yapilmadi. `CLOUD_PROVA` durumu
   `DIS ONAY BEKLIYOR`, `CUTOVER` durumu `BEKLIYOR` olarak kalir.
 

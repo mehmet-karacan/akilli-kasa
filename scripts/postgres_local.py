@@ -336,6 +336,23 @@ def _app_rolu_duman_testi(values: dict[str, str]) -> None:
     )
 
 
+def _pilot_golge_okuma_testi(values: dict[str, str]) -> None:
+    env = _process_env(values)
+    env["AKILLI_KASA_APP_DB_URL"] = values["AKILLI_KASA_APP_DB_URL"]
+    env["AKILLI_KASA_SQLITE_SOURCE_URL"] = "sqlite:///veriler/akilli_kasa.db"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/entegrasyon/test_postgresql_pilot_golge_okuma.py",
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV)
@@ -389,6 +406,7 @@ def main() -> int:
         _role_contract(values)
         _role_contract_test_db(values)
         _app_rolu_duman_testi(values)
+        _pilot_golge_okuma_testi(values)
     elif args.command == "setup":
         _migrate(values)
         _contract_tests(values)
@@ -396,6 +414,7 @@ def main() -> int:
         _role_contract(values)
         _role_contract_test_db(values)
         _app_rolu_duman_testi(values)
+        _pilot_golge_okuma_testi(values)
         print("Yerel PostgreSQL pilot ortami hazir ve kontrat testleri basarili.")
     return 0
 

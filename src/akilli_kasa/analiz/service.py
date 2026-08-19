@@ -1,7 +1,8 @@
+from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import case, extract, func, select
+from sqlalchemy import bindparam, case, extract, func, select, text
 from sqlalchemy.orm import Session
 
 from akilli_kasa.domain.models import (
@@ -199,6 +200,11 @@ def kategori_ozeti(
 ) -> list[dict]:
     """Kategori atanmamis islemleri de gorunur tutarak buyukten kucuge ozetle."""
 
+    if session.get_bind().dialect.name == "postgresql":
+        from akilli_kasa.rapor_hedef.service import kategori_ozeti as rapor_kategori_ozeti
+
+        return rapor_kategori_ozeti(session, transaction_type=tur, year=yil, month=ay)
+
     baslangic, bitis = _yil_araligi(yil, ay)
     kategori = func.coalesce(Kategori.ad, "Kategorisiz")
     satirlar = session.execute(
@@ -324,6 +330,214 @@ def hesap_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> lis
     return sonuc
 
 
+def _pg_ayak_etiketi(
+    urun_adi: str | None,
+    ayak_turu: str,
+    aciklama: str,
+    kategori_adi: str | None,
+    kanitli_urun_adi: str | None = None,
+) -> str | None:
+    """Urun bagli ayakta urun adini, yoksa ekstre kanitini, yoksa HARICI tahminini kullanir."""
+
+    if urun_adi is not None:
+        return urun_adi
+    if kanitli_urun_adi is not None:
+        return kanitli_urun_adi
+    if ayak_turu != "HARICI":
+        return None
+    banka = _aciklamadaki_karsi_banka(aciklama)
+    if banka:
+        return banka
+    metin = f"{kategori_adi or ''} {aciklama}".casefold()
+    return "Kart ödeme hesabı" if "kart" in metin else "Dış transfer karşı hesabı"
+
+
+def _pg_transfer_yonu(sira_no: int) -> str:
+    """ETL ayak sirasi kaynak/hedef yonunun degismez sozlesmesidir."""
+
+    return "CIKIS" if sira_no == 1 else "GIRIS"
+
+
+def _pg_kanitli_urun_esleme(
+    aday_satirlari: Iterable[tuple[int, int, str]],
+) -> dict[tuple[int, int], str]:
+    """Ayni (islem_id, sira_no) icin cakisan farkli urun adaylarini sessizce eler."""
+
+    adaylar: dict[tuple[int, int], set[str]] = {}
+    for islem_id, sira_no, urun_adi in aday_satirlari:
+        adaylar.setdefault((islem_id, sira_no), set()).add(urun_adi)
+    return {
+        anahtar: next(iter(urun_adlari))
+        for anahtar, urun_adlari in adaylar.items()
+        if len(urun_adlari) == 1
+    }
+
+
+def _pg_kanitli_ayak_urunleri(
+    session: Session, islem_idler: list[int]
+) -> dict[tuple[int, int], str]:
+    """Urunsuz islem_ayagi satirlari icin ekstre/kart odemesi kanitindan urun adi cikarir."""
+
+    if not islem_idler:
+        return {}
+    satirlar = session.execute(
+        text(
+            "SELECT ik.islem_id AS islem_id, "
+            "CASE WHEN hes.yon='BORC' THEN 1 ELSE 2 END AS sira_no, "
+            "fu.ad AS urun_adi "
+            "FROM islem_kaynagi ik "
+            "JOIN hesap_ekstresi_satiri hes ON hes.kaynak_kayit_id=ik.kaynak_kayit_id "
+            "JOIN hesap_ekstresi he ON he.id=hes.hesap_ekstresi_id "
+            "JOIN banka_hesabi bh ON bh.id=he.banka_hesabi_id "
+            "JOIN finansal_urun fu ON fu.id=bh.finansal_urun_id "
+            "WHERE ik.islem_id IN :islem_idler "
+            "UNION ALL "
+            "SELECT ik.islem_id AS islem_id, "
+            "CASE WHEN kes.satir_turu IN ('IADE', 'IPTAL', 'ODEME') THEN 2 ELSE 1 END AS sira_no, "
+            "fu.ad AS urun_adi "
+            "FROM islem_kaynagi ik "
+            "JOIN kart_ekstresi_satiri kes ON kes.kaynak_kayit_id=ik.kaynak_kayit_id "
+            "JOIN kart_ekstresi ke ON ke.id=kes.kart_ekstresi_id "
+            "JOIN kart_hesabi kh ON kh.id=ke.kart_hesabi_id "
+            "JOIN finansal_urun fu ON fu.id=kh.finansal_urun_id "
+            "WHERE ik.islem_id IN :islem_idler "
+            "UNION ALL "
+            "SELECT kho.islem_id AS islem_id, 2 AS sira_no, fu.ad AS urun_adi "
+            "FROM kart_hesabi_odemesi kho "
+            "JOIN kart_hesabi kh ON kh.id=kho.kart_hesabi_id "
+            "JOIN finansal_urun fu ON fu.id=kh.finansal_urun_id "
+            "WHERE kho.islem_id IN :islem_idler"
+        ).bindparams(bindparam("islem_idler", expanding=True)),
+        {"islem_idler": islem_idler},
+    ).all()
+    return _pg_kanitli_urun_esleme((row.islem_id, row.sira_no, row.urun_adi) for row in satirlar)
+
+
+def _son_hareketler_postgresql(
+    session: Session,
+    limit: int,
+    yil: int,
+    ay: int | None,
+    tur: str | None,
+    kategori: str | None,
+) -> list[dict]:
+    """Normalize rapor_islem_v + islem_ayagi + finansal_urun uzerinden legacy sunumu uretir."""
+
+    baslangic, bitis = _yil_araligi(yil, ay)
+    kosullar = ["raporlama_disi=false", "islem_zamani>=:baslangic", "islem_zamani<:bitis"]
+    parametreler: dict[str, object] = {"baslangic": baslangic, "bitis": bitis, "limit": limit}
+    if tur == "GELIR":
+        kosullar.append("tur='GELIR'")
+    elif tur == "GIDER":
+        kosullar.append("tur IN ('GIDER', 'IADE')")
+    elif tur in {"IADE", "TRANSFER"}:
+        kosullar.append("tur=:tur")
+        parametreler["tur"] = tur
+    if kategori:
+        kosullar.append("kategori_adi=:kategori")
+        parametreler["kategori"] = kategori
+
+    islemler = session.execute(
+        text(
+            "SELECT islem_id, islem_zamani, tur, tutar, para_birimi, aciklama, kategori_adi "
+            "FROM rapor_islem_v WHERE " + " AND ".join(kosullar) + " "
+            "ORDER BY islem_zamani DESC, islem_id DESC LIMIT :limit"
+        ),
+        parametreler,
+    ).all()
+    if not islemler:
+        return []
+
+    ayak_satirlari = session.execute(
+        text(
+            "SELECT a.islem_id, a.sira_no, a.ayak_turu, a.yon, a.finansal_urun_id, "
+            "u.ad AS urun_adi FROM islem_ayagi a "
+            "LEFT JOIN finansal_urun u ON u.id=a.finansal_urun_id "
+            "WHERE a.islem_id IN :islem_idler ORDER BY a.islem_id, a.sira_no"
+        ).bindparams(bindparam("islem_idler", expanding=True)),
+        {"islem_idler": [islem.islem_id for islem in islemler]},
+    ).all()
+    ayaklar_by_islem: dict[int, list] = {}
+    for ayak in ayak_satirlari:
+        ayaklar_by_islem.setdefault(ayak.islem_id, []).append(ayak)
+
+    urunsuz_ayak_var = any(ayak.finansal_urun_id is None for ayak in ayak_satirlari)
+    kanitli_urunler = (
+        _pg_kanitli_ayak_urunleri(session, [islem.islem_id for islem in islemler])
+        if urunsuz_ayak_var
+        else {}
+    )
+
+    hareketler = []
+    for islem in islemler:
+        kategori_ad = islem.kategori_adi or (
+            "Transfer" if islem.tur == "TRANSFER" else "Kategorisiz"
+        )
+        ayaklar = ayaklar_by_islem.get(islem.islem_id, [])
+        temel = {
+            "islem_id": islem.islem_id,
+            "islem_zamani": islem.islem_zamani,
+            "islem_turu": islem.tur,
+            "tutar": islem.tutar,
+            "para_birimi": islem.para_birimi,
+            "aciklama": islem.aciklama,
+            "kategori": kategori_ad,
+        }
+        if islem.tur == "TRANSFER":
+            etiketler = {
+                ayak.sira_no: _pg_ayak_etiketi(
+                    ayak.urun_adi,
+                    ayak.ayak_turu,
+                    islem.aciklama,
+                    islem.kategori_adi,
+                    kanitli_urunler.get((islem.islem_id, ayak.sira_no)),
+                )
+                for ayak in ayaklar
+            }
+            for ayak in ayaklar:
+                karsi = next((v for k, v in etiketler.items() if k != ayak.sira_no), None)
+                hareketler.append(
+                    {
+                        **temel,
+                        # ETL sozlesmesinde 1. ayak kaynak, 2. ayak hedeftir. BORC
+                        # ayaginda kaynak/hedef yonu ARTIS/AZALIS'tan turetilemez.
+                        "yon": _pg_transfer_yonu(ayak.sira_no),
+                        "hesap": etiketler[ayak.sira_no] or "Hesap bilgisi yok",
+                        "karsi_hesap": karsi,
+                    }
+                )
+        else:
+            urunlu_ayak = next((a for a in ayaklar if a.finansal_urun_id is not None), None)
+            hesap_adi = (
+                urunlu_ayak.urun_adi
+                if urunlu_ayak
+                else next(
+                    (
+                        kanitli_urunler[(islem.islem_id, ayak.sira_no)]
+                        for ayak in ayaklar
+                        if (islem.islem_id, ayak.sira_no) in kanitli_urunler
+                    ),
+                    None,
+                )
+            )
+            if hesap_adi is None:
+                hesap_adi = _pg_ayak_etiketi(
+                    None,
+                    "HARICI",
+                    islem.aciklama,
+                    islem.kategori_adi,
+                )
+            hareketler.append(
+                {
+                    **temel,
+                    "yon": "CIKIS" if islem.tur == "GIDER" else "GIRIS",
+                    "hesap": hesap_adi or "Hesap bilgisi yok",
+                    "karsi_hesap": None,
+                }
+            )
+    return hareketler[:limit]
+
+
 def son_hareketler(
     session: Session,
     limit: int = 10,
@@ -333,6 +547,9 @@ def son_hareketler(
     kategori: str | None = None,
 ) -> list[dict]:
     """Canonical islemleri hesap bazli arti/eksi defter ayaklarina acar."""
+
+    if session.get_bind().dialect.name == "postgresql":
+        return _son_hareketler_postgresql(session, limit, yil, ay, tur, kategori)
 
     baslangic, bitis = _yil_araligi(yil, ay)
     hesaplar = {x.id: x for x in session.scalars(select(Hesap))}

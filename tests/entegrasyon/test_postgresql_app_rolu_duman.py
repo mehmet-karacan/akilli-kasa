@@ -20,6 +20,10 @@ import httpx
 import psycopg
 import pytest
 from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+
+from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.rapor_hedef.service import kategori_ozeti as rapor_hedef_kategori_ozeti
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -127,9 +131,34 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
     )
     try:
         _sunucuyu_bekle(process, port)
+        kategoriler_endpoint_yaniti = None
         for yol in ANALIZ_ENDPOINTLERI + KOLEKSIYON_ENDPOINTLERI:
             yanit = httpx.get(f"http://127.0.0.1:{port}{yol}", timeout=10)
             assert yanit.status_code == 200, f"{yol} 200 donmedi: {yanit.status_code}"
+            if yol == "/api/v1/analiz/kategoriler":
+                kategoriler_endpoint_yaniti = yanit
+
+        assert kategoriler_endpoint_yaniti is not None
+        rapor_hedef_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(rapor_hedef_engine) as rapor_hedef_session:
+                beklenen_kategoriler = rapor_hedef_kategori_ozeti(
+                    rapor_hedef_session, transaction_type="GIDER", year=2026
+                )
+        finally:
+            rapor_hedef_engine.dispose()
+        beklenen_kategoriler_json = [
+            {
+                "kategori": satir["kategori"],
+                "tutar": float(satir["tutar"]),
+                "islem_sayisi": satir["islem_sayisi"],
+            }
+            for satir in beklenen_kategoriler
+        ]
+        assert kategoriler_endpoint_yaniti.json() == beklenen_kategoriler_json, (
+            "/api/v1/analiz/kategoriler cevabi rapor_hedef.service.kategori_ozeti "
+            "normalize sonucundan farkli"
+        )
 
         sentetik_ad = f"duman-testi-kategori-{uuid.uuid4().hex}"
         yazma_yaniti = httpx.post(

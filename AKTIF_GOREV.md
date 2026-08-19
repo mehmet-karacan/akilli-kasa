@@ -466,6 +466,11 @@ politikasi degistirilmedi.
 
 Yerel PostgreSQL uygulama runtime prova kapisi icin tam kalite kapisi 145 test (3 opsiyonel
 test atlandi), coverage %81,49; Ruff format/check ve strict mypy ile temiz gecti.
+Kategori ve hareket salt-okunur adaptoru PostgreSQL'de normalize rapor view'i,
+islem ayaklari, finansal urunler ve ekstre/kart odemesi kanitlarini kullanir. Tum
+yil/tur/kategori filtrelerinde hareketlerin UUID, zaman, yon, tutar, aciklama ve
+kategori semantigi SQLite ile esittir; PostgreSQL hareketlerinde hesabi belirsiz
+sunum satiri kalmamistir.
 
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
