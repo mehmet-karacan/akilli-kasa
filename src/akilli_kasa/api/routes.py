@@ -40,6 +40,11 @@ from akilli_kasa.mutasyon.hesap import hesap_olustur, hesaplari_listele
 from akilli_kasa.mutasyon.islem import islem_olustur, islemleri_listele
 from akilli_kasa.mutasyon.karsi_taraf import isyeri_olustur, isyerlerini_listele
 from akilli_kasa.mutasyon.kategori import kategori_olustur, kategorileri_listele
+from akilli_kasa.mutasyon.mutabakat import (
+    mutabakat_adaylarini_listele,
+    mutabakat_onayla,
+    mutabakat_reddet,
+)
 from akilli_kasa.mutasyon.plan import plan_olustur
 from akilli_kasa.planlama.service import plan_durumu
 
@@ -385,11 +390,27 @@ def isyeri_ekle(g: AdGirdi, request: Request, db: Session = Depends(db_oturumu))
 
 @router.get("/mutabakat-adaylari")
 def adaylar(db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        return mutabakat_adaylarini_listele(db)
     return [_json(x) for x in _sayfa(db, MutabakatAdayi, 200, 0)]
 
 
 @router.post("/mutabakat-adaylari/{kimlik}/reddet")
-def aday_reddet(kimlik: int, db: Session = Depends(db_oturumu)):
+def aday_reddet(kimlik: int, request: Request, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        try:
+            return mutabakat_reddet(
+                db,
+                aday_id=kimlik,
+                kullanici_id=baglam.kullanici_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
     x = db.get(MutabakatAdayi, kimlik)
     if not x:
         raise HTTPException(404, "Aday bulunamadi")
@@ -398,7 +419,21 @@ def aday_reddet(kimlik: int, db: Session = Depends(db_oturumu)):
 
 
 @router.post("/mutabakat-adaylari/{kimlik}/onayla")
-def aday_onayla(kimlik: int, db: Session = Depends(db_oturumu)):
+def aday_onayla(kimlik: int, request: Request, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        try:
+            return mutabakat_onayla(
+                db,
+                aday_id=kimlik,
+                kullanici_id=baglam.kullanici_id,
+            )
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
     x = db.get(MutabakatAdayi, kimlik)
     if not x:
         raise HTTPException(404, "Aday bulunamadi")

@@ -16,6 +16,7 @@ import sys
 import time
 import uuid
 import zipfile
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -34,6 +35,8 @@ from akilli_kasa.mutabakat_hedef.models import (
     IslemKategoriAtamasi,
     KarsiTaraf,
     KategoriTanimi,
+    KayitMutabakatAdayi,
+    MutabakatKarari,
 )
 from akilli_kasa.rapor_hedef.service import kategori_ozeti as rapor_hedef_kategori_ozeti
 
@@ -430,6 +433,70 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
         )
         assert toplu_yaniti.status_code == 200
         assert toplu_yaniti.json() == {"gelir": 1, "gider": 1, "atlanan": 0}
+
+        mutabakat_belge_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/gelenler",
+            files={
+                "belge": (
+                    f"sentetik-mutabakat-{sentetik_uzanti}.txt",
+                    b"Sentetik mutabakat 99 TL",
+                    "text/plain",
+                )
+            },
+            timeout=10,
+        )
+        assert mutabakat_belge_yaniti.status_code == 201
+        mutabakat_kaynak_id = mutabakat_belge_yaniti.json()["kaynak_id"]
+        mutabakat_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(mutabakat_engine) as mutabakat_session:
+                yeni_kayit = mutabakat_session.scalar(
+                    select(KaynakKayit).where(KaynakKayit.kaynak_dosya_id == mutabakat_kaynak_id)
+                )
+                owner = mutabakat_session.scalar(
+                    select(Kullanici).where(Kullanici.kullanici_adi == "local-owner")
+                )
+                assert yeni_kayit is not None
+                assert owner is not None
+                sol_id, sag_id = sorted((kaynak_kayit_id, yeni_kayit.id))
+                candidate = KayitMutabakatAdayi(
+                    sol_kaynak_kayit_id=sol_id,
+                    sag_kaynak_kayit_id=sag_id,
+                    tutar_skoru=Decimal("100"),
+                    tarih_skoru=Decimal("100"),
+                    metin_skoru=Decimal("90"),
+                    baglam_skoru=Decimal("80"),
+                    toplam_skor=Decimal("95"),
+                    gerekceler={"test": True},
+                    durum="ADAY",
+                    olusturan_kullanici_id=owner.id,
+                )
+                mutabakat_session.add(candidate)
+                mutabakat_session.commit()
+                candidate_id = candidate.id
+                yeni_kayit_id = yeni_kayit.id
+        finally:
+            mutabakat_engine.dispose()
+
+        mutabakat_onay_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/mutabakat-adaylari/{candidate_id}/onayla",
+            timeout=10,
+        )
+        assert mutabakat_onay_yaniti.status_code == 200
+        assert mutabakat_onay_yaniti.json()["durum"] == "ONAYLANDI"
+        karar_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(karar_engine) as karar_session:
+                assert karar_session.scalar(
+                    select(MutabakatKarari.id).where(
+                        MutabakatKarari.kayit_mutabakat_adayi_id == candidate_id
+                    )
+                )
+                assert karar_session.scalar(
+                    select(IslemKaynagi.id).where(IslemKaynagi.kaynak_kayit_id == yeni_kayit_id)
+                )
+        finally:
+            karar_engine.dispose()
 
         hesaplar_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/hesaplar", timeout=10)
         assert hesaplar_yaniti.status_code == 200
