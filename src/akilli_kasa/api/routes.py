@@ -341,8 +341,12 @@ def aday_onayla(kimlik: int, db: Session = Depends(db_oturumu)):
 
 
 @router.post("/ice-aktarma/tara")
-def tara(db: Session = Depends(db_oturumu)):
-    return IceAktarmaServisi(db).dizin_tara(ayarlari_al().gelenler_dizini)
+def tara(request: Request, db: Session = Depends(db_oturumu)):
+    baglam = getattr(request.state, "kullanici", None)
+    return IceAktarmaServisi(
+        db,
+        olusturan_kullanici_id=baglam.kullanici_id if baglam else None,
+    ).dizin_tara(ayarlari_al().gelenler_dizini)
 
 
 @router.get("/gelenler")
@@ -396,6 +400,7 @@ def gelenler(
 
 @router.post("/gelenler", status_code=201)
 async def gelen_kaydet(
+    request: Request,
     belge: UploadFile | None = File(default=None),
     aciklama: str | None = Form(default=None, max_length=4000),
     db: Session = Depends(db_oturumu),
@@ -415,7 +420,11 @@ async def gelen_kaydet(
         if not yeni:
             return {"durum": "TEKRAR", "islendi": False}
         try:
-            kaynak, islendi = IceAktarmaServisi(db).ice_aktar(yol)
+            baglam = getattr(request.state, "kullanici", None)
+            kaynak, islendi = IceAktarmaServisi(
+                db,
+                olusturan_kullanici_id=baglam.kullanici_id if baglam else None,
+            ).ice_aktar(yol)
         except (ValueError, OSError):
             return {"durum": "KAYDEDILDI", "islendi": False}
         return {"durum": kaynak.durum, "islendi": islendi, "kaynak_id": kaynak.id}

@@ -24,6 +24,7 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.domain.models import KaynakDosya, KaynakIsleme, KaynakKayit
 from akilli_kasa.kimlik.models import Kisi, Kullanici
 from akilli_kasa.kurum.models import Kurum
 from akilli_kasa.mutabakat_hedef.models import KategoriTanimi
@@ -138,7 +139,9 @@ def _yerel_test_aktorunu_hazirla() -> int:
         engine.dispose()
 
 
-def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir() -> None:
+def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
+    tmp_path: Path,
+) -> None:
     assert APP_DB_URL is not None
     url = make_url(APP_DB_URL)
     assert url.username == "akilli_kasa_app"
@@ -165,6 +168,7 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
     env = os.environ.copy()
     env["AKILLI_KASA_CALISMA_PROFILI"] = "postgres_pilot"
     env["AKILLI_KASA_DB_URL"] = APP_DB_URL
+    env["AKILLI_KASA_GELENLER_DIZINI"] = str(tmp_path / "gelenler")
 
     process = subprocess.Popen(
         [
@@ -307,6 +311,36 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
             f"POST /api/v1/islemler 201 donmedi: {islem_yaniti.status_code}"
         )
         islem_id = islem_yaniti.json()["id"]
+
+        belge_icerigi = f"19.08.2026 10:00 Sentetik belge {sentetik_uzanti} 15 TL".encode()
+        belge_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/gelenler",
+            files={"belge": (f"sentetik-{sentetik_uzanti}.txt", belge_icerigi, "text/plain")},
+            timeout=10,
+        )
+        assert belge_yaniti.status_code == 201, (
+            f"POST /api/v1/gelenler 201 donmedi: {belge_yaniti.status_code}"
+        )
+        kaynak_id = belge_yaniti.json()["kaynak_id"]
+        kaynak_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(kaynak_engine) as kaynak_session:
+                kaynak = kaynak_session.get(KaynakDosya, kaynak_id)
+                assert kaynak is not None
+                isleme = kaynak_session.scalar(
+                    select(KaynakIsleme).where(KaynakIsleme.kaynak_dosya_id == kaynak_id)
+                )
+                assert isleme is not None
+                assert isleme.durum in {"TAMAMLANDI", "KARANTINA"}
+                assert isleme.olusturan_kullanici_id is not None
+                kaynak_kayitlari = list(
+                    kaynak_session.scalars(
+                        select(KaynakKayit).where(KaynakKayit.kaynak_dosya_id == kaynak_id)
+                    )
+                )
+                assert all(kayit.kaynak_isleme_id == isleme.id for kayit in kaynak_kayitlari)
+        finally:
+            kaynak_engine.dispose()
 
         hesaplar_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/hesaplar", timeout=10)
         assert hesaplar_yaniti.status_code == 200
