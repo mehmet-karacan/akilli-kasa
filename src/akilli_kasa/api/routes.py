@@ -37,6 +37,7 @@ from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
 from akilli_kasa.mutabakat.service import MutabakatServisi
 from akilli_kasa.mutasyon.karsi_taraf import isyeri_olustur, isyerlerini_listele
 from akilli_kasa.mutasyon.kategori import kategori_olustur, kategorileri_listele
+from akilli_kasa.mutasyon.plan import plan_olustur
 from akilli_kasa.planlama.service import plan_durumu
 
 router = APIRouter(dependencies=[Depends(erisim_zorunlu)])
@@ -451,7 +452,25 @@ def planlar(donem: str, db: Session = Depends(db_oturumu)):
 
 
 @router.post("/planlar", status_code=201)
-def plan_ekle(g: PlanGirdi, db: Session = Depends(db_oturumu)):
+def plan_ekle(g: PlanGirdi, request: Request, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        try:
+            return _json(
+                plan_olustur(
+                    db,
+                    ad=g.ad,
+                    donem=g.donem,
+                    hedef_tutar=g.hedef_tutar,
+                    para_birimi=g.para_birimi,
+                    kategori_tanimi_id=g.kategori_id,
+                    olusturan_kullanici_id=baglam.kullanici_id,
+                )
+            )
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
     x = PlanKalemi(**g.model_dump())
     db.add(x)
     db.flush()

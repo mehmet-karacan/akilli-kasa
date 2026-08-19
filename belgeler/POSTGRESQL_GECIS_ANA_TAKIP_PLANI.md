@@ -257,6 +257,21 @@ Sonraki adim:
   POST/GET duman testi gecer. Eski `plan_kalemi.kategori_id` baginin normalize kategori
   kimligiyle ayni olmadigi kanitlandi; plan diliminde yeni FK sozlesmesi kurulmadan bu
   kimlikler esdeger kabul edilmez.
+- Mutasyon dilimi 2: `plan_kalemi`, legacy `kategori_id` alani korunarak ayri
+  `kategori_tanimi_id`, UUID, olusturan/guncelleyen kullanici ve versiyon alanlariyla
+  genisletildi. PostgreSQL plan yazma ve okuma akisi normalize kategori kimligini
+  kullanir; ayni donem/kategori/ad tekrari servis ve kosullu unique indeksle reddedilir.
+  Migration temiz SQLite ile PostgreSQL upgrade-downgrade testlerinden ve gercek
+  `akilli_kasa_app` POST/GET duman testinden gecti.
+- Pilot PostgreSQL custom dump ve kaynak SQLite sifreli tam yedegi migration oncesinde
+  alindi; SQLite yedegi temiz dizine acilarak manifest ve butunluk kontrolu yapildi.
+  Iki veritabani `e2f4a6b8c901` head'ine alindiktan sonra kisi borcu, kurum, bordro,
+  finansal urun, banka/kart, kredi, kaynak/islem, kategori/mutabakat, rapor snapshot ve
+  yan hak pilot verify komutlari yeniden gecti. Yetim foreign key ve finans farki
+  sifirdir.
+- Ana yazma otoritesi degismedi: kalici yerel uygulama SQLite kullanir. Siradaki
+  mutasyon dilimi hesap/finansal urun ve canonical islem yazmalarinin normalize hedefe
+  alinmasidir.
 - Gercek cloud kaynagi olusturulmadi, cutover yapilmadi. `CLOUD_PROVA` durumu
   `DIS ONAY BEKLIYOR`, `CUTOVER` durumu `BEKLIYOR` olarak kalir.
 

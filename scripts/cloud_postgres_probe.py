@@ -11,7 +11,7 @@ from sqlalchemy.engine import URL
 
 from akilli_kasa.operasyon.cloud import CloudSozlesmesi, cloud_sozlesmesini_dogrula
 
-EXPECTED_HEAD = "d8a4f6c2b913"
+EXPECTED_HEAD = "e2f4a6b8c901"
 
 
 def _zorunlu(anahtar: str) -> str:

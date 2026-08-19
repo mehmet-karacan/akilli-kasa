@@ -153,8 +153,14 @@ kaydina bagli, IdP'siz ve yalniz yerelde kullanilan `local-owner` insan aktoru
 idempotent ve denetimli bicimde olusturuldu. Kategori ve isyeri kataloglarinin GET/POST
 akislari artik PostgreSQL'de `kategori_tanimi` ve `karsi_taraf` hedeflerine, UUID ve
 olusturan kullanici bilgisiyle yazar. Gercek app rolu duman testi gecmistir. Plan-kategori
-FK'sinin normalize kimlige tasinmasi ayri dilimde bekler; kimlikler gecici olarak
-birbirine karistirilmamistir.
+FK'si `e2f4a6b8c901` migration'i ile ayri `kategori_tanimi_id` alanina tasindi; legacy
+`kategori_id` ile normalize kimlik birbirine karistirilmadi. PostgreSQL plan GET/POST
+akisi normalize kategori, `local-owner`, UUID ve versiyon bilgisiyle calisir. Ayni
+donem/kategori/ad tekrari hem servis hem veritabani seviyesinde engellenir. SQLite ile
+PostgreSQL sifreli/custom yedeklerden sonra ayni head'e alinmis, on domain pilot verify
+kosusu sifir finans farki ve sifir yetim foreign key ile gecmistir. Kalici ana uygulama
+yazma otoritesi halen SQLite'tir; hesap ve canonical islem mutasyonlari siradaki
+dilimdir.
 
 ## Testler ve Sonuclari
 FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,

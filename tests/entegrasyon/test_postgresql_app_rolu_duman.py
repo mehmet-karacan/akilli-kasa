@@ -264,8 +264,7 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
                 "donem": sentetik_donem,
                 "hedef_tutar": "111.11",
                 "para_birimi": "TRY",
-                # Plan-kategori bagi ayri normalize mutasyon diliminde tasinacak.
-                "kategori_id": None,
+                "kategori_id": kategori_id,
             },
             timeout=10,
         )

@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Integer,
     Numeric,
     String,
@@ -247,8 +248,25 @@ class PlanKalemi(Base):
     hedef_tutar: Mapped[Decimal] = mapped_column(Numeric(18, 2))
     para_birimi: Mapped[str] = mapped_column(String(3), default="TRY")
     kategori_id: Mapped[int | None] = mapped_column(ForeignKey("kategori.id"))
+    kategori_tanimi_id: Mapped[int | None] = mapped_column(ForeignKey("kategori_tanimi.id"))
     aktif: Mapped[bool] = mapped_column(Boolean, default=True)
+    uuid: Mapped[uuid_lib.UUID] = mapped_column(Uuid, default=uuid_lib.uuid4, unique=True)
     olusturulma_zamani: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=simdi)
+    olusturan_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
+    guncellenme_zamani: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    guncelleyen_kullanici_id: Mapped[int | None] = mapped_column(ForeignKey("kullanici.id"))
+    versiyon_no: Mapped[int] = mapped_column(Integer, default=1)
+
+
+Index(
+    "uq_plan_kalemi_normalize_kategori",
+    PlanKalemi.donem,
+    PlanKalemi.kategori_tanimi_id,
+    PlanKalemi.ad,
+    unique=True,
+    sqlite_where=PlanKalemi.kategori_tanimi_id.is_not(None),
+    postgresql_where=PlanKalemi.kategori_tanimi_id.is_not(None),
+)
 
 
 class Kredi(Base):
