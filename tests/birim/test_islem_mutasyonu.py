@@ -1,0 +1,147 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from akilli_kasa.db.base import Base
+from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.finansal_urun.models import FinansalUrun
+from akilli_kasa.hareket_hedef.models import IslemAyagi
+from akilli_kasa.kimlik.models import Kullanici
+from akilli_kasa.kurum.models import Kurum
+from akilli_kasa.mutasyon.islem import islem_olustur, islemleri_listele
+
+
+def _urunleri_hazirla(session: Session) -> tuple[Kullanici, FinansalUrun, FinansalUrun]:
+    creator = Kullanici(
+        id=100,
+        kullanici_adi="migration",
+        gorunen_ad="Migration",
+        kullanici_turu="SISTEM",
+        durum="AKTIF",
+        olusturan_kullanici_id=100,
+    )
+    session.add(creator)
+    session.flush()
+    bank = Kurum(
+        kurum_kodu="TEST_BANKA",
+        kurum_turu="BANKA",
+        durum="AKTIF",
+        kisa_ad="Test",
+        olusturan_kullanici_id=creator.id,
+    )
+    session.add(bank)
+    session.flush()
+    products = [
+        FinansalUrun(
+            kurum_id=bank.id,
+            urun_kodu=f"TEST_{index}",
+            urun_turu="BANKA_HESABI",
+            durum="AKTIF",
+            detay_durumu="BEKLIYOR",
+            para_birimi="TRY",
+            ad=f"Hesap {index}",
+            olusturan_kullanici_id=creator.id,
+            versiyon_no=1,
+        )
+        for index in (1, 2)
+    ]
+    session.add_all(products)
+    session.flush()
+    return creator, products[0], products[1]
+
+
+def test_islem_mutasyonu_baslik_ve_cift_ayagi_atomik_yazar(tmp_path: Path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'islem-mutasyonu.db'}")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session:
+            creator, source, target = _urunleri_hazirla(session)
+            result = islem_olustur(
+                session,
+                tur="transfer",
+                islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                tutar=Decimal("100.00"),
+                para_birimi="try",
+                aciklama="  Hesaplar arasi aktarim  ",
+                kaynak_finansal_urun_id=source.id,
+                hedef_finansal_urun_id=target.id,
+                olusturan_kullanici_id=creator.id,
+            )
+            session.commit()
+
+            assert result["kaynak_hesap_id"] == source.id
+            assert result["hedef_hesap_id"] == target.id
+            legs = list(
+                session.scalars(
+                    select(IslemAyagi)
+                    .where(IslemAyagi.islem_id == result["id"])
+                    .order_by(IslemAyagi.sira_no)
+                )
+            )
+            assert [(leg.ayak_turu, leg.yon) for leg in legs] == [
+                ("VARLIK", "AZALIS"),
+                ("VARLIK", "ARTIS"),
+            ]
+            listed = islemleri_listele(session, limit=10, offset=0)
+            assert len(listed) == 1
+            assert listed[0]["id"] == result["id"]
+            assert listed[0]["kaynak_hesap_id"] == source.id
+            assert listed[0]["hedef_hesap_id"] == target.id
+    finally:
+        engine.dispose()
+
+
+def test_islem_mutasyonu_gider_etkisini_ayri_ayakta_tutar(tmp_path: Path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'gider-mutasyonu.db'}")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session:
+            creator, source, _ = _urunleri_hazirla(session)
+            result = islem_olustur(
+                session,
+                tur="GIDER",
+                islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                tutar=Decimal("25.00"),
+                para_birimi="TRY",
+                aciklama="Market",
+                kaynak_finansal_urun_id=source.id,
+                hedef_finansal_urun_id=None,
+                olusturan_kullanici_id=creator.id,
+            )
+            legs = list(
+                session.scalars(
+                    select(IslemAyagi)
+                    .where(IslemAyagi.islem_id == result["id"])
+                    .order_by(IslemAyagi.sira_no)
+                )
+            )
+            assert [(leg.finansal_urun_id, leg.ayak_turu, leg.yon) for leg in legs] == [
+                (source.id, "VARLIK", "AZALIS"),
+                (None, "GIDER_ETKISI", "ARTIS"),
+            ]
+    finally:
+        engine.dispose()
+
+
+def test_islem_mutasyonu_eksik_hesabi_reddeder(tmp_path: Path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'gecersiz-islem.db'}")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session, pytest.raises(ValueError, match="kaynak"):
+            islem_olustur(
+                session,
+                tur="GIDER",
+                islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                tutar=Decimal("1"),
+                para_birimi="TRY",
+                aciklama="Test",
+                kaynak_finansal_urun_id=None,
+                hedef_finansal_urun_id=None,
+                olusturan_kullanici_id=1,
+            )
+    finally:
+        engine.dispose()

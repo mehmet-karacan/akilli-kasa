@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.db.session import engine_olustur
 from akilli_kasa.kimlik.models import Kisi, Kullanici
+from akilli_kasa.kurum.models import Kurum
 from akilli_kasa.mutabakat_hedef.models import KategoriTanimi
 from akilli_kasa.rapor_hedef.service import kategori_ozeti as rapor_hedef_kategori_ozeti
 
@@ -88,27 +89,28 @@ KOLEKSIYON_ENDPOINTLERI = (
 )
 
 
-def _yerel_test_aktorunu_hazirla() -> None:
+def _yerel_test_aktorunu_hazirla() -> int:
     assert APP_DB_URL is not None
     engine = engine_olustur(APP_DB_URL)
     try:
         with Session(engine) as session:
-            if session.scalar(select(Kullanici.id).where(Kullanici.kullanici_adi == "local-owner")):
-                return
             migration = session.scalar(
                 select(Kullanici).where(Kullanici.kullanici_adi == "migration")
             )
             assert migration is not None
-            person = Kisi(
-                ad="Sentetik",
-                soyad="Yerel Aktor",
-                olusturan_kullanici_id=migration.id,
-                versiyon_no=1,
+            owner = session.scalar(
+                select(Kullanici).where(Kullanici.kullanici_adi == "local-owner")
             )
-            session.add(person)
-            session.flush()
-            session.add(
-                Kullanici(
+            if owner is None:
+                person = Kisi(
+                    ad="Sentetik",
+                    soyad="Yerel Aktor",
+                    olusturan_kullanici_id=migration.id,
+                    versiyon_no=1,
+                )
+                session.add(person)
+                session.flush()
+                owner = Kullanici(
                     kisi_id=person.id,
                     kullanici_adi="local-owner",
                     gorunen_ad="Sentetik Yerel Aktor",
@@ -117,8 +119,21 @@ def _yerel_test_aktorunu_hazirla() -> None:
                     olusturan_kullanici_id=migration.id,
                     versiyon_no=1,
                 )
-            )
+                session.add(owner)
+            bank = session.scalar(select(Kurum).where(Kurum.kurum_kodu == "DUMAN_TEST_BANKA"))
+            if bank is None:
+                bank = Kurum(
+                    kurum_kodu="DUMAN_TEST_BANKA",
+                    kurum_turu="BANKA",
+                    durum="AKTIF",
+                    kisa_ad="Duman Test Bankasi",
+                    olusturan_kullanici_id=migration.id,
+                    versiyon_no=1,
+                )
+                session.add(bank)
+                session.flush()
             session.commit()
+            return bank.id
     finally:
         engine.dispose()
 
@@ -127,7 +142,7 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
     assert APP_DB_URL is not None
     url = make_url(APP_DB_URL)
     assert url.username == "akilli_kasa_app"
-    _yerel_test_aktorunu_hazirla()
+    test_banka_id = _yerel_test_aktorunu_hazirla()
 
     sslmode = url.query.get("sslmode", "prefer")
     if isinstance(sslmode, tuple):
@@ -237,6 +252,8 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
                 "ad": f"duman-testi-hesap-{sentetik_uzanti}",
                 "tur": "banka",
                 "para_birimi": "TRY",
+                "kurum_id": test_banka_id,
+                "hesap_turu": "VADESIZ",
             },
             timeout=10,
         )

@@ -269,9 +269,22 @@ Sonraki adim:
   finansal urun, banka/kart, kredi, kaynak/islem, kategori/mutabakat, rapor snapshot ve
   yan hak pilot verify komutlari yeniden gecti. Yetim foreign key ve finans farki
   sifirdir.
-- Ana yazma otoritesi degismedi: kalici yerel uygulama SQLite kullanir. Siradaki
-  mutasyon dilimi hesap/finansal urun ve canonical islem yazmalarinin normalize hedefe
-  alinmasidir.
+- Bu noktada ana yazma otoritesi degismedi; hesap/finansal urun ve canonical islem
+  yazmalarinin normalize hedefe alinmasi siradaki dilim olarak acildi.
+- Mutasyon dilimi 3: PostgreSQL `/hesaplar` GET/POST akisi normalize ortak urun ve
+  `banka_hesabi` alt turunu kullanir. Yeni hesap icin etkin `BANKA` kurumu zorunludur;
+  hesap sahibi `local-owner` insan kullanicisinin kisi bagi ile acik
+  `finansal_urun_sahibi` satiridir. Kurumu belirsiz yapay banka hesabi uretilmez.
+- PostgreSQL `/islemler` GET/POST akisi legacy hesap foreign key'lerini kullanmaz.
+  Canonical islem basligi ve iki `islem_ayagi` ayni transaction'da yazilir. Banka
+  varligi, kart/kredi borcu, gelir/gider/iade etkisi ve transferin iki tarafi ayak turu
+  ile yonunde acikca ayrilir. API'deki gecis alan adlari geriye uyumluluk icin
+  `kaynak_hesap_id/hedef_hesap_id` kalsa da PostgreSQL profilinde degerler normalize
+  `finansal_urun.id` kimligidir.
+- Bu dilim bir sema degisikligi gerektirmedi. Birim testleri ve temiz contract
+  PostgreSQL'de migration/app/readonly rol kontrati ile gercek FastAPI hesap -> hareket
+  POST/GET duman testi gecti. Kalici SQLite yazma otoritesi degismedi; siradaki dilim
+  belge kabul, finansal aday ve onay mutasyonlaridir.
 - Gercek cloud kaynagi olusturulmadi, cutover yapilmadi. `CLOUD_PROVA` durumu
   `DIS ONAY BEKLIYOR`, `CUTOVER` durumu `BEKLIYOR` olarak kalir.
 

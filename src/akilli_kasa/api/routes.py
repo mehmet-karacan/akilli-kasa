@@ -35,6 +35,8 @@ from akilli_kasa.gelenler.service import GelenBelgeHatasi, GelenKayitServisi
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
 from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
 from akilli_kasa.mutabakat.service import MutabakatServisi
+from akilli_kasa.mutasyon.hesap import hesap_olustur, hesaplari_listele
+from akilli_kasa.mutasyon.islem import islem_olustur, islemleri_listele
 from akilli_kasa.mutasyon.karsi_taraf import isyeri_olustur, isyerlerini_listele
 from akilli_kasa.mutasyon.kategori import kategori_olustur, kategorileri_listele
 from akilli_kasa.mutasyon.plan import plan_olustur
@@ -47,6 +49,10 @@ class HesapGirdi(BaseModel):
     ad: str
     tur: str
     para_birimi: str = Field(default="TRY", min_length=3, max_length=3)
+    kurum_id: int | None = None
+    hesap_turu: str = "DIGER"
+    hesap_numarasi_sonu: str | None = Field(default=None, min_length=4, max_length=4)
+    iban_sonu: str | None = Field(default=None, min_length=4, max_length=4)
 
 
 class AdGirdi(BaseModel):
@@ -192,11 +198,31 @@ def finansal_adaylari_toplu_siniflandir(
 
 @router.get("/islemler")
 def islemler(limit: int = Query(50, le=200), offset: int = 0, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        return islemleri_listele(db, limit=limit, offset=offset)
     return [_json(x) for x in _sayfa(db, Islem, limit, offset)]
 
 
 @router.post("/islemler", status_code=201)
-def islem_ekle(g: IslemGirdi, db: Session = Depends(db_oturumu)):
+def islem_ekle(g: IslemGirdi, request: Request, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        try:
+            return islem_olustur(
+                db,
+                tur=g.tur,
+                islem_zamani=g.islem_zamani,
+                tutar=g.tutar,
+                para_birimi=g.para_birimi,
+                aciklama=g.aciklama,
+                kaynak_finansal_urun_id=g.kaynak_hesap_id,
+                hedef_finansal_urun_id=g.hedef_hesap_id,
+                olusturan_kullanici_id=baglam.kullanici_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
     x = Islem(**g.model_dump())
     db.add(x)
     db.flush()
@@ -205,12 +231,31 @@ def islem_ekle(g: IslemGirdi, db: Session = Depends(db_oturumu)):
 
 @router.get("/hesaplar")
 def hesaplar(db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        return hesaplari_listele(db)
     return [_json(x) for x in _sayfa(db, Hesap, 200, 0)]
 
 
 @router.post("/hesaplar", status_code=201)
-def hesap_ekle(g: HesapGirdi, db: Session = Depends(db_oturumu)):
-    x = Hesap(**g.model_dump())
+def hesap_ekle(g: HesapGirdi, request: Request, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        try:
+            return hesap_olustur(
+                db,
+                ad=g.ad,
+                para_birimi=g.para_birimi,
+                kurum_id=g.kurum_id,
+                hesap_turu=g.hesap_turu,
+                hesap_numarasi_sonu=g.hesap_numarasi_sonu,
+                iban_sonu=g.iban_sonu,
+                olusturan_kullanici_id=baglam.kullanici_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+    x = Hesap(**g.model_dump(include={"ad", "tur", "para_birimi"}))
     db.add(x)
     db.flush()
     return _json(x)

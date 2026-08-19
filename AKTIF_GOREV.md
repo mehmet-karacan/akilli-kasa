@@ -158,9 +158,15 @@ FK'si `e2f4a6b8c901` migration'i ile ayri `kategori_tanimi_id` alanina tasindi; 
 akisi normalize kategori, `local-owner`, UUID ve versiyon bilgisiyle calisir. Ayni
 donem/kategori/ad tekrari hem servis hem veritabani seviyesinde engellenir. SQLite ile
 PostgreSQL sifreli/custom yedeklerden sonra ayni head'e alinmis, on domain pilot verify
-kosusu sifir finans farki ve sifir yetim foreign key ile gecmistir. Kalici ana uygulama
-yazma otoritesi halen SQLite'tir; hesap ve canonical islem mutasyonlari siradaki
-dilimdir.
+kosusu sifir finans farki ve sifir yetim foreign key ile gecmistir. Hesap ve canonical
+islem mutasyon dilimi de uygulama katmaninda tamamlandi:
+PostgreSQL `/hesaplar` akisi banka kurumu, ortak finansal urun, banka hesabi alt turu
+ve insan sahipligini tek transaction'da yazar; `/islemler` akisi canonical baslik ile
+iki ayagi varlik, borc, gelir/gider etkisi veya harici taraf semantigiyle yazar. Legacy
+sayisal hesap kimligi normalize urun kimligiymis gibi kullanilmaz. Temiz PostgreSQL
+contract veritabaninda gercek `akilli_kasa_app` rolu ile hesap -> hareket POST/GET
+duman testi gecmistir. Belge kabul/onay mutasyonlari halen normalize hedefe alinmayi
+bekler.
 
 ## Testler ve Sonuclari
 FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
