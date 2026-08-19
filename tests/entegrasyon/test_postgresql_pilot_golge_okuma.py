@@ -2,14 +2,23 @@
 
 import os
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.analiz.service import kategori_ozeti, son_hareketler
+from akilli_kasa.analiz.service import (
+    banka_dosyalari,
+    borc_ozeti,
+    bordro_ozeti,
+    dashboard_ozeti,
+    finansal_urun_katalogu,
+    hesap_ozeti,
+    kategori_ozeti,
+    son_hareketler,
+)
 from akilli_kasa.db.session import engine_olustur
 from akilli_kasa.domain.models import Islem
 
@@ -25,6 +34,38 @@ def _utc_iso(value: datetime) -> str:
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
     return value.astimezone(UTC).isoformat()
+
+
+def _normallestirilmis_borc_ozeti(ozet: dict) -> dict:
+    return {
+        **ozet,
+        "kalemler": [
+            {**kalem, "durum_tarihi": _utc_iso(kalem["durum_tarihi"])} for kalem in ozet["kalemler"]
+        ],
+    }
+
+
+def _tasinabilir_hesap_ozeti(ozet: list[dict]) -> list[dict]:
+    return [
+        {anahtar: deger for anahtar, deger in satir.items() if anahtar != "id"} for satir in ozet
+    ]
+
+
+def _tasinabilir_payload(ozet: dict) -> dict:
+    def temizle(deger):
+        if isinstance(deger, dict):
+            return {
+                anahtar: temizle(alt_deger)
+                for anahtar, alt_deger in deger.items()
+                if anahtar != "id" and not anahtar.endswith("_id")
+            }
+        if isinstance(deger, list):
+            return [temizle(alt_deger) for alt_deger in deger]
+        if isinstance(deger, (datetime, date)):
+            return deger.date().isoformat() if isinstance(deger, datetime) else deger.isoformat()
+        return deger
+
+    return temizle(ozet)
 
 
 def _hareket_imzalari(session: Session, rows: list[dict]) -> Counter[tuple[object, ...]]:
@@ -51,6 +92,37 @@ def test_postgresql_pilot_kategori_ve_hareket_semantigi_sqlite_ile_esit() -> Non
     target_engine = engine_olustur(APP_DB_URL)
     try:
         with Session(source_engine) as source, Session(target_engine) as target:
+            assert finansal_urun_katalogu(target) == finansal_urun_katalogu(source)
+
+            hedef_borc = _normallestirilmis_borc_ozeti(borc_ozeti(target))
+            kaynak_borc = _normallestirilmis_borc_ozeti(borc_ozeti(source))
+            assert hedef_borc == kaynak_borc
+
+            assert bordro_ozeti(target, 2026) == bordro_ozeti(source, 2026)
+            for ay in range(1, 13):
+                if bordro_ozeti(source, 2026, ay)["bordrolar"]:
+                    assert bordro_ozeti(target, 2026, ay) == bordro_ozeti(source, 2026, ay)
+
+            assert _tasinabilir_hesap_ozeti(hesap_ozeti(target, 2026)) == (
+                _tasinabilir_hesap_ozeti(hesap_ozeti(source, 2026))
+            )
+            for ay in range(1, 13):
+                assert _tasinabilir_hesap_ozeti(hesap_ozeti(target, 2026, ay)) == (
+                    _tasinabilir_hesap_ozeti(hesap_ozeti(source, 2026, ay))
+                )
+
+            assert _tasinabilir_payload(banka_dosyalari(target, 2026)) == (
+                _tasinabilir_payload(banka_dosyalari(source, 2026))
+            )
+            for ay in range(1, 13):
+                assert _tasinabilir_payload(banka_dosyalari(target, 2026, ay)) == (
+                    _tasinabilir_payload(banka_dosyalari(source, 2026, ay))
+                )
+
+            assert _tasinabilir_payload(dashboard_ozeti(target, yil=2026)) == (
+                _tasinabilir_payload(dashboard_ozeti(source, yil=2026))
+            )
+
             for tur in ("GIDER", "GELIR"):
                 assert kategori_ozeti(target, tur, 2026) == kategori_ozeti(source, tur, 2026)
 

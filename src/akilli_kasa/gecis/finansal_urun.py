@@ -248,7 +248,7 @@ def transfer_financial_products(
                 kapanis_tarihi=None,
                 para_birimi=account.para_birimi,
                 ad=account.ad,
-                aciklama=None,
+                aciklama=account.aciklama,
                 uuid=product_uuid,
                 olusturan_kullanici_id=creator_id,
                 versiyon_no=1,
@@ -256,6 +256,8 @@ def transfer_financial_products(
             target.add(product)
             target.flush()
             inserted["finansal_urun"] += 1
+        elif product.aciklama != account.aciklama:
+            product.aciklama = account.aciklama
         owner_uuid = uuid_lib.uuid5(SAHIP_UUID_NAMESPACE, f"{product_uuid}:{person.uuid}:SAHIP")
         if (
             target.scalar(select(FinansalUrunSahibi).where(FinansalUrunSahibi.uuid == owner_uuid))

@@ -234,8 +234,22 @@ Sonraki adim:
   borcu ve kategori ozetleri aynidir. Hareket defteri normalize `rapor_islem_v`,
   `islem_ayagi`, `finansal_urun` ve ekstre/kart odemesi kanitlarindan uretilir;
   yil/tur/kategori filtrelerinde UUID tabanli finansal semantik esittir ve hesabi
-  belirsiz satir kalmamistir. Finansal urun, bordro ve banka dosyasi ekranlari ile
-  mutasyon yollari tamamlanmadan kalici yerel runtime veya cloud cutover yapilmaz.
+  belirsiz satir kalmamistir.
+- Finansal urun katalogu, hesap ozeti, bordro liste/detayi, guncel borc ve kurum
+  bazli banka/kart/kredi gorunumu normalize PostgreSQL tablolari ve durum
+  goruntulerinden uretilir. Urun aciklamalarinin ETL'de atlandigi fark edilip
+  idempotent aktarimla tamamlandi. Yillik ve on iki aylik hesap/banka gorunumleri
+  SQLite ile bire bir aynidir.
+- Ertelenmis yan hak cuzdan dilimi ayri idempotent ETL ile pilot hedefe alindi;
+  cuzdan hareketlerinin canonical islem baglari sayisal legacy ID yerine islem UUID'si
+  uzerinden kuruldu. Yan haklar gelir/gider toplamlarina katilmadi. Tum dashboard
+  cevabi tasinabilir kimlik ve zaman semantigiyle SQLite/PostgreSQL arasinda esittir.
+- Finansal urun, bordro, banka dosyasi ve dashboard salt-okunur ekran kapilari
+  tamamlandi. Kategori, hesap, isyeri, plan, islem, belge ve onay mutasyon yollari
+  normalize hedefe alinmadan kalici yerel runtime veya cloud cutover yapilmaz.
+- 19 Agustos 2026 kalite kapisi: `158 passed, 4 skipped`, toplam test kapsami
+  `%80,22`; Ruff bicim/lint, mypy, PostgreSQL migration upgrade/downgrade ve
+  migration/app/readonly rol kontrati basarili.
 - Gercek cloud kaynagi olusturulmadi, cutover yapilmadi. `CLOUD_PROVA` durumu
   `DIS ONAY BEKLIYOR`, `CUTOVER` durumu `BEKLIYOR` olarak kalir.
 

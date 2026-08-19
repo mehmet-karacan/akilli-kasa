@@ -135,6 +135,19 @@ normalize hedef tablolara gecmemis API okuma/yazma yollarinin semantik esitsizli
 kapanmadan kalici runtime yapilmaz. Ayrinti
 `belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` ilerleme gunlugundedir.
 
+PostgreSQL salt-okunur runtime dilimi genisletildi. Finansal urun katalogu, bordrolar,
+guncel borc, hesap ozeti ve banka/kart/kredi detaylari normalize hedef tablolardan
+okunur. Urun aciklamalari hedef ETL'ye dahil edildi. Yan hak cuzdan ve hareketleri
+idempotent pilot aktarimiyla canonical islem UUID'lerine baglandi. Yillik ve aylik
+hesap/banka gorunumleri ile tum dashboard payload'i SQLite/PostgreSQL golge okumada
+esittir. Kalici runtime halen SQLite'tir; siradaki kapi API mutasyonlarinin normalize
+hedef servislere alinmasi ve tam yazma mutabakatidir.
+
+Bu dilimin kalite kapisi 19 Agustos 2026 tarihinde 158 basarili, 4 kosullu atlanan
+test ve `%80,22` kapsam ile gecti. Ruff bicim/lint, mypy, PostgreSQL migration
+upgrade/downgrade, migration/app/readonly rol kontrati ve gercek pilot golge okuma
+provalari basarilidir.
+
 ## Testler ve Sonuclari
 FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
 temporal sahiplik ve maskeli referans semasi SQLite ile PostgreSQL 17'de gecti. Gercek

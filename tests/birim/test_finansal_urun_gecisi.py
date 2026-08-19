@@ -78,7 +78,12 @@ def test_finansal_urun_aktarimi_atomic_idempotent_ve_maskeli(tmp_path: Path) -> 
             source.add_all(
                 [
                     Hesap(ad="Vadesiz hesap 1234", tur="banka", para_birimi="TRY"),
-                    Hesap(ad="Kredi karti 5678", tur="kredi_karti", para_birimi="TRY"),
+                    Hesap(
+                        ad="Kredi karti 5678",
+                        tur="kredi_karti",
+                        para_birimi="TRY",
+                        aciklama="Kapanis sonrasi arsivlenecek.",
+                    ),
                     Hesap(ad="Gecis hesabi", tur="gecis", para_birimi="TRY"),
                 ]
             )
@@ -112,6 +117,9 @@ def test_finansal_urun_aktarimi_atomic_idempotent_ve_maskeli(tmp_path: Path) -> 
             assert target.scalar(select(func.count()).select_from(FinansalUrunSahibi)) == 2
             refs = list(target.scalars(select(FinansalUrunReferansi.referans_sonu)))
             assert refs == ["1234", "5678"]
+            kart = target.scalar(select(FinansalUrun).where(FinansalUrun.ad == "Kredi karti 5678"))
+            assert kart is not None
+            assert kart.aciklama == "Kapanis sonrasi arsivlenecek."
 
         with Session(source_engine) as source, Session(target_engine) as target:
             second = transfer_financial_products(source, target, mapping)

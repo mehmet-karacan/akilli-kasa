@@ -54,6 +54,25 @@ def finansal_urun_katalogu(session: Session) -> list[dict[str, object]]:
     """Gecis hesaplari haric salt-okunur ortak finansal urun katalogunu dondur."""
 
     turler = {"banka": "BANKA_HESABI", "kredi_karti": "KART_HESABI", "kredi": "KREDI"}
+
+    if session.get_bind().dialect.name == "postgresql":
+        from akilli_kasa.finansal_urun.models import FinansalUrun
+
+        return sorted(
+            [
+                {
+                    "ad": row.ad,
+                    "tur": row.urun_turu,
+                    "para_birimi": row.para_birimi,
+                    "durum": row.durum,
+                }
+                for row in session.scalars(
+                    select(FinansalUrun).where(FinansalUrun.urun_turu.in_(turler.values()))
+                )
+            ],
+            key=lambda item: (str(item["ad"]).casefold(), str(item["tur"])),
+        )
+
     return sorted(
         [
             {
@@ -94,6 +113,15 @@ def _aciklamadaki_karsi_banka(aciklama: str) -> str | None:
 def borc_ozeti(session: Session) -> dict:
     """Yalniz aktif ve kaynakli guncel borc stoklarini bir kez toplar."""
 
+    if session.get_bind().dialect.name == "postgresql":
+        from akilli_kasa.rapor_hedef.service import borc_ozeti as hedef_borc_ozeti
+
+        sonuc = hedef_borc_ozeti(session)
+        sonuc["kalemler"] = sorted(
+            sonuc["kalemler"], key=lambda item: (str(item["banka"]), str(item["tur"]))
+        )
+        return sonuc
+
     kalemler = list(
         session.scalars(
             select(BorcKalemi)
@@ -122,6 +150,11 @@ def borc_ozeti(session: Session) -> dict:
 
 def bordro_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> dict:
     """Secilen yilin bordrolarini belgeyi ikinci kez gelir yapmadan ozetler."""
+
+    if session.get_bind().dialect.name == "postgresql":
+        from akilli_kasa.gecis.personel_bordro import hedef_bordro_ozeti
+
+        return hedef_bordro_ozeti(session, yil, ay)
 
     bordrolar = list(
         session.scalars(
@@ -287,6 +320,68 @@ def hesap_ozeti(session: Session, yil: int = 2026, ay: int | None = None) -> lis
     """Banka ve kart hesaplarinin onayli hareket ozetini dondur."""
 
     baslangic, bitis = _yil_araligi(yil, ay)
+    if session.get_bind().dialect.name == "postgresql":
+        from akilli_kasa.banka_kart.models import (
+            KartDurumGoruntusu,
+            KartHesabi,
+        )
+        from akilli_kasa.finansal_urun.models import FinansalUrun
+        from akilli_kasa.hareket_hedef.models import IslemAyagi
+
+        urunler = list(
+            session.scalars(
+                select(FinansalUrun)
+                .where(FinansalUrun.urun_turu.in_(("BANKA_HESABI", "KART_HESABI")))
+                .order_by(FinansalUrun.urun_turu, FinansalUrun.durum, FinansalUrun.id)
+            )
+        )
+        hareketler = {
+            (urun_id, yon): Decimal(tutar)
+            for urun_id, yon, tutar in session.execute(
+                select(
+                    IslemAyagi.finansal_urun_id,
+                    IslemAyagi.yon,
+                    func.coalesce(func.sum(IslemAyagi.tutar), 0),
+                )
+                .join(Islem, Islem.id == IslemAyagi.islem_id)
+                .where(
+                    IslemAyagi.finansal_urun_id.is_not(None),
+                    Islem.islem_zamani >= baslangic,
+                    Islem.islem_zamani < bitis,
+                )
+                .group_by(IslemAyagi.finansal_urun_id, IslemAyagi.yon)
+            )
+        }
+        kart_hesabi_urunleri = dict(
+            session.execute(select(KartHesabi.finansal_urun_id, KartHesabi.id)).tuples().all()
+        )
+        kart_limitleri: dict[int, Decimal | None] = {}
+        for goruntu in session.scalars(
+            select(KartDurumGoruntusu).order_by(KartDurumGoruntusu.durum_zamani.desc())
+        ):
+            kart_limitleri.setdefault(goruntu.kart_hesabi_id, goruntu.kart_limiti)
+        turler = {"BANKA_HESABI": "banka", "KART_HESABI": "kredi_karti"}
+        sonuc = []
+        for urun in urunler:
+            artis = hareketler.get((urun.id, "ARTIS"), Decimal("0"))
+            azalis = hareketler.get((urun.id, "AZALIS"), Decimal("0"))
+            giris, cikis = (azalis, artis) if urun.urun_turu == "KART_HESABI" else (artis, azalis)
+            sonuc.append(
+                {
+                    "id": urun.id,
+                    "ad": urun.ad,
+                    "tur": turler[urun.urun_turu],
+                    "aktif": urun.durum == "AKTIF",
+                    "para_birimi": urun.para_birimi,
+                    "limit_tutari": kart_limitleri.get(kart_hesabi_urunleri.get(urun.id)),
+                    "aciklama": urun.aciklama,
+                    "giris": giris,
+                    "cikis": cikis,
+                    "net_hareket": giris - cikis,
+                }
+            )
+        return sonuc
+
     hesaplar = list(
         session.scalars(
             select(Hesap)
@@ -618,6 +713,9 @@ def banka_dosyalari(session: Session, yil: int = 2026, ay: int | None = None) ->
     """Secilen yildaki banka, hesap, kart ve kredi ozetlerini kurum bazinda toplar."""
 
     baslangic, bitis = _yil_araligi(yil, ay)
+    if session.get_bind().dialect.name == "postgresql":
+        return _banka_dosyalari_postgresql(session, yil, baslangic, bitis)
+
     hesaplar = list(
         session.scalars(
             select(Hesap)
@@ -742,6 +840,242 @@ def banka_dosyalari(session: Session, yil: int = 2026, ay: int | None = None) ->
                 kurum["giris"] += islem.tutar
             if islem.tur == "TRANSFER" and (kaynak_ic or hedef_ic):
                 kurum["transfer"] += islem.tutar
+
+    return {
+        "yil": yil,
+        "en_erken_tarih": RAPOR_BASLANGICI.date().isoformat(),
+        "kurumlar": list(kurumlar.values()),
+    }
+
+
+def _banka_dosyalari_postgresql(
+    session: Session, yil: int, baslangic: datetime, bitis: datetime
+) -> dict:
+    """Normalize urun, hareket ayagi ve durum goruntulerinden banka sunumunu kur."""
+
+    from akilli_kasa.banka_kart.models import KartDurumGoruntusu, KartHesabi
+    from akilli_kasa.finansal_urun.models import FinansalUrun
+    from akilli_kasa.hareket_hedef.models import IslemAyagi
+    from akilli_kasa.kredi_hedef.models import (
+        KrediDurumGoruntusu,
+        KrediOdemePlani,
+        KrediPlanTaksiti,
+        KrediSozlesmesi,
+        KrediTaksitiBileseni,
+    )
+    from akilli_kasa.kurum.models import Kurum
+
+    urunler = list(
+        session.execute(
+            select(FinansalUrun, Kurum.kisa_ad)
+            .join(Kurum, Kurum.id == FinansalUrun.kurum_id)
+            .where(FinansalUrun.urun_turu.in_(("BANKA_HESABI", "KART_HESABI", "KREDI")))
+            .order_by(FinansalUrun.urun_kodu)
+        )
+    )
+    kurum_by_urun_id = {urun.id: kurum for urun, kurum in urunler}
+    hareket_satirlari = list(
+        session.execute(
+            select(
+                Islem.id,
+                Islem.tur,
+                Islem.tutar,
+                Islem.aciklama,
+                IslemAyagi.finansal_urun_id,
+                IslemAyagi.sira_no,
+            )
+            .join(IslemAyagi, IslemAyagi.islem_id == Islem.id)
+            .where(
+                Islem.raporlama_disi.is_(False),
+                Islem.islem_zamani >= baslangic,
+                Islem.islem_zamani < bitis,
+            )
+            .order_by(Islem.id, IslemAyagi.sira_no)
+        )
+    )
+    hareketler_by_urun: dict[int, list] = {}
+    ayaklar_by_islem: dict[int, dict[int, int]] = {}
+    islemler: dict[int, tuple[str, Decimal]] = {}
+    for islem_id, tur, tutar, aciklama, urun_id, sira_no in hareket_satirlari:
+        islemler[islem_id] = (tur, Decimal(tutar))
+        if urun_id is None:
+            continue
+        hareketler_by_urun.setdefault(urun_id, []).append(
+            (islem_id, tur, Decimal(tutar), aciklama, sira_no)
+        )
+        ayaklar_by_islem.setdefault(islem_id, {})[sira_no] = urun_id
+    kategoriler = {
+        int(islem_id): kategori_adi
+        for islem_id, kategori_adi in session.execute(
+            text(
+                "SELECT islem_id, kategori_adi FROM rapor_islem_v "
+                "WHERE islem_zamani>=:baslangic AND islem_zamani<:bitis"
+            ),
+            {"baslangic": baslangic, "bitis": bitis},
+        )
+    }
+
+    kart_hesaplari = {row.finansal_urun_id: row for row in session.scalars(select(KartHesabi))}
+    kart_limitleri: dict[int, Decimal | None] = {}
+    for goruntu in session.scalars(
+        select(KartDurumGoruntusu).order_by(KartDurumGoruntusu.durum_zamani.desc())
+    ):
+        kart_limitleri.setdefault(goruntu.kart_hesabi_id, goruntu.kart_limiti)
+
+    kredi_sozlesmeleri = {
+        row.finansal_urun_id: row for row in session.scalars(select(KrediSozlesmesi))
+    }
+    kredi_goruntuleri: dict[int, list[KrediDurumGoruntusu]] = {}
+    for goruntu in session.scalars(
+        select(KrediDurumGoruntusu).order_by(KrediDurumGoruntusu.durum_zamani.desc())
+    ):
+        kredi_goruntuleri.setdefault(goruntu.kredi_sozlesmesi_id, []).append(goruntu)
+
+    def son_deger(goruntuler: list[KrediDurumGoruntusu], alan: str):
+        return next(
+            (deger for row in goruntuler if (deger := getattr(row, alan)) is not None),
+            None,
+        )
+
+    def kalan_finansman_maliyeti(sozlesme: KrediSozlesmesi, odenen_taksit: int | None) -> Decimal:
+        plan = session.scalar(
+            select(KrediOdemePlani).where(
+                KrediOdemePlani.kredi_sozlesmesi_id == sozlesme.id,
+                KrediOdemePlani.durum == "GECERLI",
+            )
+        )
+        if plan is None:
+            return Decimal("0")
+        taksit_idleri = list(
+            session.scalars(
+                select(KrediPlanTaksiti.id).where(
+                    KrediPlanTaksiti.kredi_odeme_plani_id == plan.id,
+                    KrediPlanTaksiti.sira_no > (odenen_taksit or 0),
+                )
+            )
+        )
+        if not taksit_idleri:
+            return Decimal("0")
+        return Decimal(
+            session.scalar(
+                select(func.coalesce(func.sum(KrediTaksitiBileseni.planlanan_tutar), 0)).where(
+                    KrediTaksitiBileseni.kredi_plan_taksiti_id.in_(taksit_idleri),
+                    KrediTaksitiBileseni.bilesen_turu == "AYRISMAYAN_FINANSMAN_MALIYETI",
+                )
+            )
+            or 0
+        )
+
+    kurumlar: dict[str, dict] = {}
+    for urun, banka in urunler:
+        kurum = kurumlar.setdefault(
+            banka,
+            {
+                "banka": banka,
+                "giris": Decimal("0"),
+                "cikis": Decimal("0"),
+                "transfer": Decimal("0"),
+                "hesaplar": [],
+                "kartlar": [],
+                "krediler": [],
+            },
+        )
+        ilgili = hareketler_by_urun.get(urun.id, [])
+        giris = sum(
+            (tutar for _id, _tur, tutar, _aciklama, sira in ilgili if sira == 2), Decimal("0")
+        )
+        cikis = sum(
+            (tutar for _id, _tur, tutar, _aciklama, sira in ilgili if sira == 1), Decimal("0")
+        )
+        ortak = {
+            "id": urun.id,
+            "ad": urun.ad,
+            "aktif": urun.durum == "AKTIF",
+            "aciklama": urun.aciklama,
+            "giris": giris,
+            "cikis": cikis,
+            "net_hareket": giris - cikis,
+            "islem_sayisi": len({row[0] for row in ilgili}),
+        }
+        if urun.urun_turu == "BANKA_HESABI":
+            kurum["hesaplar"].append(ortak)
+            continue
+        if urun.urun_turu == "KART_HESABI":
+            finansman = {"faiz": Decimal("0"), "vergi_komisyon": Decimal("0")}
+            harcama = Decimal("0")
+            for islem_id, tur, tutar, aciklama, sira_no in ilgili:
+                if tur != "GIDER" or sira_no != 1:
+                    continue
+                etiket = f"{kategoriler.get(islem_id, '')} {aciklama}".casefold()
+                if "faiz" in etiket:
+                    finansman["faiz"] += tutar
+                elif any(x in etiket for x in ("vergi", "kkdf", "bsmv", "komisyon")):
+                    finansman["vergi_komisyon"] += tutar
+                else:
+                    harcama += tutar
+            odeme = sum(
+                (
+                    tutar
+                    for _id, tur, tutar, _aciklama, sira in ilgili
+                    if tur == "TRANSFER" and sira == 2
+                ),
+                Decimal("0"),
+            )
+            iade = sum(
+                (
+                    tutar
+                    for _id, tur, tutar, _aciklama, sira in ilgili
+                    if tur == "IADE" and sira == 2
+                ),
+                Decimal("0"),
+            )
+            kart_hesabi = kart_hesaplari[urun.id]
+            kurum["kartlar"].append(
+                {
+                    **ortak,
+                    "limit_tutari": kart_limitleri.get(kart_hesabi.id),
+                    "harcama": harcama,
+                    "odeme": odeme,
+                    "iade": iade,
+                    **finansman,
+                    "donem_farki": odeme
+                    + iade
+                    - harcama
+                    - finansman["faiz"]
+                    - finansman["vergi_komisyon"],
+                }
+            )
+            continue
+        sozlesme = kredi_sozlesmeleri[urun.id]
+        goruntuler = kredi_goruntuleri.get(sozlesme.id, [])
+        odenen_taksit = son_deger(goruntuler, "odenen_taksit_sayisi")
+        kurum["krediler"].append(
+            {
+                **ortak,
+                "kredi_tutari": sozlesme.kredi_tutari,
+                "kalan_toplam_borc": son_deger(goruntuler, "kalan_toplam_borc"),
+                "faiz_orani": sozlesme.sozlesme_faiz_orani,
+                "taksit_tutari": son_deger(goruntuler, "sonraki_taksit_tutari"),
+                "odenen_taksit": odenen_taksit,
+                "toplam_taksit": sozlesme.toplam_taksit_sayisi,
+                "sonraki_taksit_tarihi": son_deger(goruntuler, "sonraki_taksit_tarihi"),
+                "kalan_finansman_maliyeti": kalan_finansman_maliyeti(sozlesme, odenen_taksit),
+            }
+        )
+
+    for banka, kurum in kurumlar.items():
+        for islem_id, (tur, tutar) in islemler.items():
+            ayaklar = ayaklar_by_islem.get(islem_id, {})
+            kaynak_banka = kurum_by_urun_id.get(ayaklar.get(1))
+            hedef_banka = kurum_by_urun_id.get(ayaklar.get(2))
+            kaynak_ic = kaynak_banka == banka
+            hedef_ic = hedef_banka == banka
+            if kaynak_ic and not hedef_ic:
+                kurum["cikis"] += tutar
+            if hedef_ic and not kaynak_ic:
+                kurum["giris"] += tutar
+            if tur == "TRANSFER" and (kaynak_ic or hedef_ic):
+                kurum["transfer"] += tutar
 
     return {
         "yil": yil,
