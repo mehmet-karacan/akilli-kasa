@@ -148,6 +148,14 @@ test ve `%80,22` kapsam ile gecti. Ruff bicim/lint, mypy, PostgreSQL migration
 upgrade/downgrade, migration/app/readonly rol kontrati ve gercek pilot golge okuma
 provalari basarilidir.
 
+PostgreSQL mutasyonlarinin ilk dilimi basladi. Pilot runtime icin bordro sahibinin kisi
+kaydina bagli, IdP'siz ve yalniz yerelde kullanilan `local-owner` insan aktoru
+idempotent ve denetimli bicimde olusturuldu. Kategori ve isyeri kataloglarinin GET/POST
+akislari artik PostgreSQL'de `kategori_tanimi` ve `karsi_taraf` hedeflerine, UUID ve
+olusturan kullanici bilgisiyle yazar. Gercek app rolu duman testi gecmistir. Plan-kategori
+FK'sinin normalize kimlige tasinmasi ayri dilimde bekler; kimlikler gecici olarak
+birbirine karistirilmamistir.
+
 ## Testler ve Sonuclari
 FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
 temporal sahiplik ve maskeli referans semasi SQLite ile PostgreSQL 17'de gecti. Gercek

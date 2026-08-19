@@ -25,6 +25,7 @@ class Ayarlar(BaseSettings):
     access_audience: str | None = None
     access_jwks_url: str | None = None
     access_jwt_header: str = "Cf-Access-Jwt-Assertion"
+    yerel_kullanici_adi: str = "local-owner"
     log_seviyesi: str = "INFO"
     gelenler_dizini: Path = Path("veriler/gelenler")
     gelen_belge_ust_siniri: int = 25 * 1024 * 1024

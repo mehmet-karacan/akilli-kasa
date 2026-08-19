@@ -15,6 +15,7 @@ from akilli_kasa.kimlik.models import (
     KullaniciRol,
     Rol,
 )
+from akilli_kasa.personel.models import Personel
 
 KULLANICI_NAMESPACE = uuid_lib.UUID("66f7ed8b-fabc-5b50-936d-332972999f83")
 
@@ -29,6 +30,62 @@ class SahipKimligiGirdisi:
     audience: str
     e_posta: str | None
     baglanma_zamani: datetime
+
+
+def yerel_sahip_kullanicisini_olustur(
+    session: Session,
+    *,
+    kullanici_adi: str,
+    gorunen_ad: str,
+    olay_zamani: datetime,
+) -> Kullanici:
+    """Tek personel sahibine IdP baglantisi olmayan yerel insan kullanici baglar."""
+
+    personel_kisi_idleri = list(session.scalars(select(Personel.kisi_id).distinct()))
+    if len(personel_kisi_idleri) != 1:
+        raise ValueError("Yerel sahip icin tam olarak bir personel kisi bagi bulunmalidir")
+    migration = session.scalar(select(Kullanici).where(Kullanici.kullanici_adi == "migration"))
+    if migration is None or migration.kullanici_turu != "SISTEM":
+        raise ValueError("Migration teknik kullanicisi bulunamadi")
+    kisi = session.get(Kisi, personel_kisi_idleri[0])
+    if kisi is None:
+        raise ValueError("Personel kisi bagi bulunamadi")
+
+    mevcut = session.scalar(select(Kullanici).where(Kullanici.kisi_id == kisi.id))
+    if mevcut is not None:
+        if mevcut.kullanici_turu != "INSAN" or mevcut.durum != "AKTIF":
+            raise ValueError("Yerel sahip kullanicisi etkin insan kullanici degil")
+        if mevcut.kullanici_adi != kullanici_adi:
+            raise ValueError("Yerel sahip kullanici adi mevcut kayitla uyusmuyor")
+        return mevcut
+
+    kullanici = Kullanici(
+        kisi_id=kisi.id,
+        kullanici_adi=kullanici_adi,
+        gorunen_ad=gorunen_ad,
+        kullanici_turu="INSAN",
+        durum="AKTIF",
+        uuid=uuid_lib.uuid5(KULLANICI_NAMESPACE, str(kisi.uuid)),
+        olusturan_kullanici_id=migration.id,
+        versiyon_no=1,
+    )
+    session.add(kullanici)
+    session.flush()
+    session.add(
+        DenetimOlayi(
+            yuruten_kullanici_id=migration.id,
+            tetikleyen_kullanici_id=kullanici.id,
+            hedef_turu="KULLANICI",
+            hedef_uuid=kullanici.uuid,
+            olay_turu="YEREL_KIMLIK_OLUSTURULDU",
+            islem_kaynagi="MIGRASYON",
+            olay_zamani=olay_zamani,
+            aciklama="Yerel PostgreSQL uygulama aktoru olusturuldu",
+            uuid=uuid_lib.uuid4(),
+        )
+    )
+    session.flush()
+    return kullanici
 
 
 def sahip_kimligini_bagla(session: Session, girdi: SahipKimligiGirdisi) -> dict[str, int]:

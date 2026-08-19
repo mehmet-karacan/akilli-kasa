@@ -80,3 +80,22 @@ def kullanici_baglamini_bul(
 def yetkiyi_dogrula(baglam: KullaniciBaglami, gerekli_yetki: str) -> None:
     if gerekli_yetki not in baglam.yetkiler:
         raise YetkilendirmeHatasi("Bu islem icin yetki bulunmuyor")
+
+
+def yerel_kullanici_baglamini_bul(session: Session, kullanici_adi: str) -> KullaniciBaglami:
+    """PostgreSQL pilotunda tek ve acikca ayarlanmis yerel insan aktoru dondur."""
+
+    kullanici = session.execute(
+        select(Kullanici.id, Kullanici.uuid).where(
+            Kullanici.kullanici_adi == kullanici_adi,
+            Kullanici.kullanici_turu == "INSAN",
+            Kullanici.durum == "AKTIF",
+        )
+    ).one_or_none()
+    if kullanici is None:
+        raise YetkilendirmeHatasi("Yerel PostgreSQL kullanicisi bulunamadi")
+    return KullaniciBaglami(
+        kullanici_id=kullanici.id,
+        kullanici_uuid=kullanici.uuid,
+        yetkiler=frozenset(),
+    )

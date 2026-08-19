@@ -10,6 +10,7 @@ from akilli_kasa.guvenlik.access import AccessDogrulamaHatasi, AccessTokenDogrul
 from akilli_kasa.guvenlik.yetkilendirme import (
     YetkilendirmeHatasi,
     kullanici_baglamini_bul,
+    yerel_kullanici_baglamini_bul,
     yetkiyi_dogrula,
 )
 
@@ -57,6 +58,12 @@ def erisim_zorunlu(request: Request, db: Session = Depends(db_oturumu)) -> None:
     """Cloud profilinde Access + RBAC uygular; bilinmeyen endpoint'i reddeder."""
 
     ayarlar = ayarlari_al()
+    if ayarlar.calisma_profili == "postgres_pilot":
+        try:
+            request.state.kullanici = yerel_kullanici_baglamini_bul(db, ayarlar.yerel_kullanici_adi)
+        except YetkilendirmeHatasi as exc:
+            raise HTTPException(503, str(exc)) from exc
+        return
     if ayarlar.calisma_profili != "cloud":
         return
 

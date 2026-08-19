@@ -250,6 +250,13 @@ Sonraki adim:
 - 19 Agustos 2026 kalite kapisi: `158 passed, 4 skipped`, toplam test kapsami
   `%80,22`; Ruff bicim/lint, mypy, PostgreSQL migration upgrade/downgrade ve
   migration/app/readonly rol kontrati basarili.
+- Mutasyon dilimi 1: PostgreSQL pilotunda tek personel sahibiyle bagli `local-owner`
+  insan aktoru kuruldu; teknik migration hesabinin interaktif kayit sahibi gibi
+  kullanilmasi engellendi. Kategori ve isyeri koleksiyonlari normalize
+  `kategori_tanimi`/`karsi_taraf` hedefinden okunup ayni hedefe yazilir. Izole app-rolu
+  POST/GET duman testi gecer. Eski `plan_kalemi.kategori_id` baginin normalize kategori
+  kimligiyle ayni olmadigi kanitlandi; plan diliminde yeni FK sozlesmesi kurulmadan bu
+  kimlikler esdeger kabul edilmez.
 - Gercek cloud kaynagi olusturulmadi, cutover yapilmadi. `CLOUD_PROVA` durumu
   `DIS ONAY BEKLIYOR`, `CUTOVER` durumu `BEKLIYOR` olarak kalir.
 

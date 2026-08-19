@@ -19,10 +19,13 @@ from pathlib import Path
 import httpx
 import psycopg
 import pytest
+from sqlalchemy import select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.kimlik.models import Kisi, Kullanici
+from akilli_kasa.mutabakat_hedef.models import KategoriTanimi
 from akilli_kasa.rapor_hedef.service import kategori_ozeti as rapor_hedef_kategori_ozeti
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,10 +88,46 @@ KOLEKSIYON_ENDPOINTLERI = (
 )
 
 
+def _yerel_test_aktorunu_hazirla() -> None:
+    assert APP_DB_URL is not None
+    engine = engine_olustur(APP_DB_URL)
+    try:
+        with Session(engine) as session:
+            if session.scalar(select(Kullanici.id).where(Kullanici.kullanici_adi == "local-owner")):
+                return
+            migration = session.scalar(
+                select(Kullanici).where(Kullanici.kullanici_adi == "migration")
+            )
+            assert migration is not None
+            person = Kisi(
+                ad="Sentetik",
+                soyad="Yerel Aktor",
+                olusturan_kullanici_id=migration.id,
+                versiyon_no=1,
+            )
+            session.add(person)
+            session.flush()
+            session.add(
+                Kullanici(
+                    kisi_id=person.id,
+                    kullanici_adi="local-owner",
+                    gorunen_ad="Sentetik Yerel Aktor",
+                    kullanici_turu="INSAN",
+                    durum="AKTIF",
+                    olusturan_kullanici_id=migration.id,
+                    versiyon_no=1,
+                )
+            )
+            session.commit()
+    finally:
+        engine.dispose()
+
+
 def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir() -> None:
     assert APP_DB_URL is not None
     url = make_url(APP_DB_URL)
     assert url.username == "akilli_kasa_app"
+    _yerel_test_aktorunu_hazirla()
 
     sslmode = url.query.get("sslmode", "prefer")
     if isinstance(sslmode, tuple):
@@ -179,6 +218,16 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
             for kategori in kategoriler_yaniti.json()
             if kategori["ad"] == sentetik_ad
         )
+        kategori_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(kategori_engine) as kategori_session:
+                normalize_kategori = kategori_session.scalar(
+                    select(KategoriTanimi).where(KategoriTanimi.id == kategori_id)
+                )
+                assert normalize_kategori is not None
+                assert normalize_kategori.olusturan_kullanici_id is not None
+        finally:
+            kategori_engine.dispose()
 
         sentetik_uzanti = uuid.uuid4().hex
 
@@ -215,7 +264,8 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir()
                 "donem": sentetik_donem,
                 "hedef_tutar": "111.11",
                 "para_birimi": "TRY",
-                "kategori_id": kategori_id,
+                # Plan-kategori bagi ayri normalize mutasyon diliminde tasinacak.
+                "kategori_id": None,
             },
             timeout=10,
         )

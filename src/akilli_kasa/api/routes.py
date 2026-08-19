@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import extract, select
 from sqlalchemy.orm import Session
@@ -35,6 +35,8 @@ from akilli_kasa.gelenler.service import GelenBelgeHatasi, GelenKayitServisi
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
 from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
 from akilli_kasa.mutabakat.service import MutabakatServisi
+from akilli_kasa.mutasyon.karsi_taraf import isyeri_olustur, isyerlerini_listele
+from akilli_kasa.mutasyon.kategori import kategori_olustur, kategorileri_listele
 from akilli_kasa.planlama.service import plan_durumu
 
 router = APIRouter(dependencies=[Depends(erisim_zorunlu)])
@@ -215,11 +217,26 @@ def hesap_ekle(g: HesapGirdi, db: Session = Depends(db_oturumu)):
 
 @router.get("/kategoriler")
 def kategoriler(db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        return kategorileri_listele(db)
     return [_json(x) for x in _sayfa(db, Kategori, 200, 0)]
 
 
 @router.post("/kategoriler", status_code=201)
-def kategori_ekle(g: AdGirdi, db: Session = Depends(db_oturumu)):
+def kategori_ekle(g: AdGirdi, request: Request, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        try:
+            return kategori_olustur(
+                db,
+                ad=g.ad,
+                tur=g.tur,
+                olusturan_kullanici_id=baglam.kullanici_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
     x = Kategori(**g.model_dump())
     db.add(x)
     db.flush()
@@ -228,11 +245,25 @@ def kategori_ekle(g: AdGirdi, db: Session = Depends(db_oturumu)):
 
 @router.get("/isyerleri")
 def isyerleri(db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        return isyerlerini_listele(db)
     return [_json(x) for x in _sayfa(db, Isyeri, 200, 0)]
 
 
 @router.post("/isyerleri", status_code=201)
-def isyeri_ekle(g: AdGirdi, db: Session = Depends(db_oturumu)):
+def isyeri_ekle(g: AdGirdi, request: Request, db: Session = Depends(db_oturumu)):
+    if db.get_bind().dialect.name == "postgresql":
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        try:
+            return isyeri_olustur(
+                db,
+                ad=g.ad,
+                olusturan_kullanici_id=baglam.kullanici_id,
+            )
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
     from akilli_kasa.normalizasyon import metin_normalize
 
     x = Isyeri(ad=g.ad, normalize_ad=metin_normalize(g.ad))
