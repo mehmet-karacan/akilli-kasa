@@ -124,11 +124,13 @@ Yerel PostgreSQL uygulama runtime prova kapisi tamamlandi. `scripts/postgres_loc
 --app-port` gercek FastAPI uygulamasini `postgres_pilot` profilinde yalniz
 `AKILLI_KASA_APP_DB_URL` uygulama rolu baglantisiyla baslatir; migration/admin URL
 runtime surecine hic verilmez. Izole contract-test PostgreSQL veritabaninda
-`akilli_kasa_app` current_user dogrulandi, gercek uvicorn sureci uzerinden 19 kritik
-GET endpoint'i 200 dondu ve sentetik veriyle bes yazma akisi (kategori, hesap, isyeri,
-plan, islem) basarili oldu. Canli yerel `127.0.0.1:8000` sunucusunda saglik ve dashboard
-200 dondu; `pg_stat_activity` uygulama baglantisinin `akilli_kasa_app` rolunu kullandigini
-dogruladi. `aylik_ozet` ve `plan_durumu` servisleri SQLite'a ozel `strftime` yerine
+`akilli_kasa_app` current_user dogrulandi. Gercek uvicorn sureci uzerinden uygulamanin
+20 okuma ve 11 yazma route'u sentetik verilerle basariyla calisti; saglik kontrolu de
+ayrica 200 dondu. Yazma kapsami katalog, hesap, plan, canonical islem, belge kabul ve
+dizin tarama, tekil/toplu aday onayi ile mutabakat onay/red akisini icerir. Canli yerel
+`127.0.0.1:8000` sunucusunda saglik ve dashboard 200 dondu; `pg_stat_activity` uygulama
+baglantisinin `akilli_kasa_app` rolunu kullandigini dogruladi. `aylik_ozet` ve
+`plan_durumu` servisleri SQLite'a ozel `strftime` yerine
 motor-bagimsiz `extract(year/month, ...)` kullanacak sekilde guncellendi. SQLite geri
 donus kaynagi olarak korunur. Normalize hedef okuma/yazma, belge kanit zinciri, aday
 onayi, mutabakat karari ve plan aktarim kapilari kapatildiktan sonra kalici yerel

@@ -588,10 +588,12 @@ Sonraki adim:
 - Plan ETL'si kaynak UUID'sini ve legacy kategori -> normalize kategori bagini korur.
   Tum 36 plan tasindi; Agustos 2026 API'sindeki uc plan SQLite/PostgreSQL golge okumada
   bire birdir.
-- Ayri contract veritabaninda PostgreSQL 17 migration upgrade/downgrade, migration/app/
-  readonly rol kontrati, 19 kritik GET ile kategori, hesap, plan, canonical islem,
-  belge kabul/onay ve mutabakat yazma akislari gecti. Tam kalite kapisi 191 basarili,
-  dort kosullu atlanan test ve `%80,90` kapsamdir.
+- Ayri contract veritabaninda PostgreSQL 17 migration upgrade/downgrade ve migration/
+  app/readonly rol kontrati gecti. Gercek uvicorn surecinde 20 okuma ve 11 yazma
+  route'unun tamami `akilli_kasa_app` rolu ile calisti. Yazma kaniti katalog, hesap,
+  plan, canonical islem, belge kabul/dizin tarama, tekil/toplu aday onayi ile mutabakat
+  onay/red akisini kapsar. Tam kalite kapisi 191 basarili, dort kosullu atlanan test ve
+  `%80,90` kapsamdir.
 - Kalici macOS LaunchAgent dogrudan uvicorn yerine `scripts/postgres_local.py serve`
   kullanir. Runtime sureci yalniz `akilli_kasa_app` URL'sini alir; migration/admin ve
   readonly secret'lari ortamdan cikarilir. `pg_stat_activity` hedef veritabaninda bir
