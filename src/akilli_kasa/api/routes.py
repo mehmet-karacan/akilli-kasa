@@ -31,6 +31,7 @@ from akilli_kasa.domain.models import (
     MutabakatAdayi,
     PlanKalemi,
 )
+from akilli_kasa.finansal_urun.models import FinansalUrun
 from akilli_kasa.gelenler.service import GelenBelgeHatasi, GelenKayitServisi
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
 from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
@@ -157,11 +158,34 @@ def finansal_adaylar(
 
 
 @router.post("/finansal-adaylar/{kimlik}/onayla", status_code=201)
-def finansal_aday_onayla(kimlik: int, g: KaynakOnayGirdi, db: Session = Depends(db_oturumu)):
+def finansal_aday_onayla(
+    kimlik: int,
+    g: KaynakOnayGirdi,
+    request: Request,
+    db: Session = Depends(db_oturumu),
+):
     kaynak = db.get(KaynakKayit, kimlik)
     if not kaynak:
         raise HTTPException(404, "Kaynak kayit bulunamadi")
     try:
+        if db.get_bind().dialect.name == "postgresql":
+            baglam = getattr(request.state, "kullanici", None)
+            if baglam is None:
+                raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+            return islem_olustur(
+                db,
+                tur=g.tur,
+                islem_zamani=g.islem_zamani,
+                tutar=g.tutar or kaynak.tutar or Decimal("0"),
+                para_birimi=kaynak.para_birimi,
+                aciklama=kaynak.aciklama or "Belge kaydi",
+                kaynak_finansal_urun_id=g.kaynak_hesap_id,
+                hedef_finansal_urun_id=g.hedef_hesap_id,
+                olusturan_kullanici_id=baglam.kullanici_id,
+                kaynak_kayit_id=kaynak.id,
+                kategori_tanimi_id=g.kategori_id,
+                karsi_taraf_id=g.isyeri_id,
+            )
         return _json(kaynaktan_islem_olustur(db, kaynak, **g.model_dump()))
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
@@ -169,8 +193,49 @@ def finansal_aday_onayla(kimlik: int, g: KaynakOnayGirdi, db: Session = Depends(
 
 @router.post("/finansal-adaylar/toplu-siniflandir")
 def finansal_adaylari_toplu_siniflandir(
-    g: TopluSiniflandirmaGirdi, db: Session = Depends(db_oturumu)
+    g: TopluSiniflandirmaGirdi,
+    request: Request,
+    db: Session = Depends(db_oturumu),
 ):
+    if db.get_bind().dialect.name == "postgresql":
+        if not db.get(FinansalUrun, g.hesap_id):
+            raise HTTPException(404, "Finansal urun bulunamadi")
+        baglam = getattr(request.state, "kullanici", None)
+        if baglam is None:
+            raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+        bagli = select(IslemKaynagi.kaynak_kayit_id)
+        adaylar = list(
+            db.scalars(
+                select(KaynakKayit).where(
+                    KaynakKayit.tutar > 0,
+                    KaynakKayit.id.not_in(bagli),
+                )
+            )
+        )
+        sonuc = {"gelir": 0, "gider": 0, "atlanan": 0}
+        for kaynak in adaylar:
+            if kaynak.islem_zamani is None:
+                sonuc["atlanan"] += 1
+                continue
+            gelir_mi = kaynak.tutar == g.gelir_tutari and kaynak.para_birimi == g.para_birimi
+            tur = "GELIR" if gelir_mi else "GIDER"
+            try:
+                islem_olustur(
+                    db,
+                    tur=tur,
+                    islem_zamani=kaynak.islem_zamani,
+                    tutar=kaynak.tutar,
+                    para_birimi=kaynak.para_birimi,
+                    aciklama=kaynak.aciklama or "Belge kaydi",
+                    kaynak_finansal_urun_id=None if gelir_mi else g.hesap_id,
+                    hedef_finansal_urun_id=g.hesap_id if gelir_mi else None,
+                    olusturan_kullanici_id=baglam.kullanici_id,
+                    kaynak_kayit_id=kaynak.id,
+                )
+                sonuc[tur.casefold()] += 1
+            except ValueError:
+                sonuc["atlanan"] += 1
+        return sonuc
     if not db.get(Hesap, g.hesap_id):
         raise HTTPException(404, "Hesap bulunamadi")
     bagli = select(IslemKaynagi.kaynak_kayit_id)

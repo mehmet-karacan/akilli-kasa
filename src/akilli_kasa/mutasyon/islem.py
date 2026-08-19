@@ -6,9 +6,15 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.domain.models import Islem
+from akilli_kasa.domain.models import Islem, IslemKaynagi, KaynakKayit
 from akilli_kasa.finansal_urun.models import FinansalUrun
 from akilli_kasa.hareket_hedef.models import IslemAyagi
+from akilli_kasa.mutabakat_hedef.models import (
+    IslemKarsiTarafi,
+    IslemKategoriAtamasi,
+    KarsiTaraf,
+    KategoriTanimi,
+)
 
 ISLEM_TURLERI = frozenset({"GELIR", "GIDER", "IADE", "TRANSFER"})
 
@@ -88,6 +94,9 @@ def islem_olustur(
     kaynak_finansal_urun_id: int | None,
     hedef_finansal_urun_id: int | None,
     olusturan_kullanici_id: int,
+    kaynak_kayit_id: int | None = None,
+    kategori_tanimi_id: int | None = None,
+    karsi_taraf_id: int | None = None,
 ) -> dict:
     tur = tur.strip().upper()
     if tur not in ISLEM_TURLERI:
@@ -108,6 +117,22 @@ def islem_olustur(
         raise ValueError("Gelir veya iade icin hedef finansal urun zorunludur")
     if tur == "TRANSFER" and (source is None or target is None or source.id == target.id):
         raise ValueError("Transfer icin farkli kaynak ve hedef finansal urun zorunludur")
+    source_record = session.get(KaynakKayit, kaynak_kayit_id) if kaynak_kayit_id else None
+    if kaynak_kayit_id is not None and source_record is None:
+        raise ValueError("Kaynak kayit bulunamadi")
+    if source_record is not None and session.scalar(
+        select(IslemKaynagi.id).where(IslemKaynagi.kaynak_kayit_id == source_record.id)
+    ):
+        raise ValueError("Kaynak kayit zaten canonical isleme bagli")
+    category = session.get(KategoriTanimi, kategori_tanimi_id) if kategori_tanimi_id else None
+    if kategori_tanimi_id is not None and (category is None or not category.aktif_mi):
+        raise ValueError("Etkin kategori bulunamadi")
+    if category is not None and category.tur not in {tur, "RAPOR_DISI"}:
+        if not (tur == "IADE" and category.tur == "GIDER"):
+            raise ValueError("Kategori ile islem turu uyumsuz")
+    counterparty = session.get(KarsiTaraf, karsi_taraf_id) if karsi_taraf_id else None
+    if karsi_taraf_id is not None and (counterparty is None or not counterparty.aktif_mi):
+        raise ValueError("Etkin karsi taraf bulunamadi")
 
     row = Islem(
         tur=tur,
@@ -136,6 +161,43 @@ def islem_olustur(
                 yon=direction,
                 tutar=tutar,
                 para_birimi=para_birimi,
+                olusturan_kullanici_id=olusturan_kullanici_id,
+            )
+        )
+    if source_record is not None:
+        session.add(
+            IslemKaynagi(
+                islem_id=row.id,
+                kaynak_kayit_id=source_record.id,
+                bag_turu="KULLANICI_ONAYI",
+                eslesen_tutar=tutar,
+                guven_skoru=Decimal("100"),
+                birincil_mi=True,
+                algoritma_surumu="manuel-v1",
+                karar_kullanici_id=olusturan_kullanici_id,
+                olusturan_kullanici_id=olusturan_kullanici_id,
+            )
+        )
+    if category is not None:
+        session.add(
+            IslemKategoriAtamasi(
+                islem_id=row.id,
+                kategori_tanimi_id=category.id,
+                kaynak_kayit_id=source_record.id if source_record else None,
+                atama_turu="KULLANICI",
+                guven_skoru=Decimal("100"),
+                gerekce="Kullanici onayi",
+                durum="GECERLI",
+                olusturan_kullanici_id=olusturan_kullanici_id,
+            )
+        )
+    if counterparty is not None:
+        session.add(
+            IslemKarsiTarafi(
+                islem_id=row.id,
+                karsi_taraf_id=counterparty.id,
+                kaynak_kayit_id=source_record.id if source_record else None,
+                rol="ISYERI",
                 olusturan_kullanici_id=olusturan_kullanici_id,
             )
         )

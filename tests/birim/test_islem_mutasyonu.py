@@ -8,10 +8,17 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.db.base import Base
 from akilli_kasa.db.session import engine_olustur
+from akilli_kasa.domain.models import IslemKaynagi, KaynakDosya, KaynakKayit
 from akilli_kasa.finansal_urun.models import FinansalUrun
 from akilli_kasa.hareket_hedef.models import IslemAyagi
 from akilli_kasa.kimlik.models import Kullanici
 from akilli_kasa.kurum.models import Kurum
+from akilli_kasa.mutabakat_hedef.models import (
+    IslemKarsiTarafi,
+    IslemKategoriAtamasi,
+    KarsiTaraf,
+    KategoriTanimi,
+)
 from akilli_kasa.mutasyon.islem import islem_olustur, islemleri_listele
 
 
@@ -123,6 +130,98 @@ def test_islem_mutasyonu_gider_etkisini_ayri_ayakta_tutar(tmp_path: Path) -> Non
                 (source.id, "VARLIK", "AZALIS"),
                 (None, "GIDER_ETKISI", "ARTIS"),
             ]
+    finally:
+        engine.dispose()
+
+
+def test_kaynak_onayi_kanit_kategori_ve_karsi_tarafi_atomik_baglar(tmp_path: Path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'kaynak-onayi.db'}")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session:
+            creator, source, _ = _urunleri_hazirla(session)
+            source_file = KaynakDosya(
+                sha256="a" * 64,
+                orijinal_ad="sentetik.txt",
+                saklanan_yol="sentetik.txt",
+                kaynak_turu="TEST",
+                boyut_bayt=1,
+            )
+            category = KategoriTanimi(
+                kategori_kodu="TEST_GIDER",
+                tur="GIDER",
+                ad="Test Gider",
+                sira_no=1,
+                aktif_mi=True,
+                olusturan_kullanici_id=creator.id,
+            )
+            counterparty = KarsiTaraf(
+                karsi_taraf_turu="ISYERI",
+                ad="Test Isyeri",
+                normalize_ad="test isyeri",
+                aktif_mi=True,
+                olusturan_kullanici_id=creator.id,
+            )
+            session.add_all([source_file, category, counterparty])
+            session.flush()
+            source_record = KaynakKayit(
+                kaynak_dosya_id=source_file.id,
+                sira_no=1,
+                ham_metin="Test Isyeri 25 TRY",
+                ham_veri={},
+                islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                tutar=Decimal("25.00"),
+                para_birimi="TRY",
+                aciklama="Test Isyeri",
+                kayit_turu="TEST",
+            )
+            session.add(source_record)
+            session.flush()
+
+            result = islem_olustur(
+                session,
+                tur="GIDER",
+                islem_zamani=source_record.islem_zamani,
+                tutar=source_record.tutar,
+                para_birimi=source_record.para_birimi,
+                aciklama=source_record.aciklama or "Test",
+                kaynak_finansal_urun_id=source.id,
+                hedef_finansal_urun_id=None,
+                olusturan_kullanici_id=creator.id,
+                kaynak_kayit_id=source_record.id,
+                kategori_tanimi_id=category.id,
+                karsi_taraf_id=counterparty.id,
+            )
+            session.flush()
+
+            link = session.scalar(select(IslemKaynagi).where(IslemKaynagi.islem_id == result["id"]))
+            assignment = session.scalar(
+                select(IslemKategoriAtamasi).where(IslemKategoriAtamasi.islem_id == result["id"])
+            )
+            party = session.scalar(
+                select(IslemKarsiTarafi).where(IslemKarsiTarafi.islem_id == result["id"])
+            )
+            assert link is not None
+            assert link.kaynak_kayit_id == source_record.id
+            assert link.karar_kullanici_id == creator.id
+            assert assignment is not None
+            assert assignment.kategori_tanimi_id == category.id
+            assert party is not None
+            assert party.karsi_taraf_id == counterparty.id
+
+            with pytest.raises(ValueError, match="zaten canonical"):
+                islem_olustur(
+                    session,
+                    tur="GIDER",
+                    islem_zamani=source_record.islem_zamani,
+                    tutar=source_record.tutar,
+                    para_birimi=source_record.para_birimi,
+                    aciklama="Tekrar",
+                    kaynak_finansal_urun_id=source.id,
+                    hedef_finansal_urun_id=None,
+                    olusturan_kullanici_id=creator.id,
+                    kaynak_kayit_id=source_record.id,
+                )
     finally:
         engine.dispose()
 

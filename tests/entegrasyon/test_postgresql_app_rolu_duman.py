@@ -8,12 +8,14 @@ edecek sekilde cagiran tarafindan (bkz. scripts/postgres_local.py) turetilir; bo
 bu duman testinin yazma islemleri yalniz contract-test veritabanini etkiler.
 """
 
+import io
 import os
 import socket
 import subprocess
 import sys
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
 import httpx
@@ -24,10 +26,15 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from akilli_kasa.db.session import engine_olustur
-from akilli_kasa.domain.models import KaynakDosya, KaynakIsleme, KaynakKayit
+from akilli_kasa.domain.models import IslemKaynagi, KaynakDosya, KaynakIsleme, KaynakKayit
 from akilli_kasa.kimlik.models import Kisi, Kullanici
 from akilli_kasa.kurum.models import Kurum
-from akilli_kasa.mutabakat_hedef.models import KategoriTanimi
+from akilli_kasa.mutabakat_hedef.models import (
+    IslemKarsiTarafi,
+    IslemKategoriAtamasi,
+    KarsiTaraf,
+    KategoriTanimi,
+)
 from akilli_kasa.rapor_hedef.service import kategori_ozeti as rapor_hedef_kategori_ozeti
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -312,7 +319,7 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
         )
         islem_id = islem_yaniti.json()["id"]
 
-        belge_icerigi = f"19.08.2026 10:00 Sentetik belge {sentetik_uzanti} 15 TL".encode()
+        belge_icerigi = b"Sentetik belge 15 TL"
         belge_yaniti = httpx.post(
             f"http://127.0.0.1:{port}/api/v1/gelenler",
             files={"belge": (f"sentetik-{sentetik_uzanti}.txt", belge_icerigi, "text/plain")},
@@ -338,9 +345,91 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
                         select(KaynakKayit).where(KaynakKayit.kaynak_dosya_id == kaynak_id)
                     )
                 )
+                assert len(kaynak_kayitlari) == 1
                 assert all(kayit.kaynak_isleme_id == isleme.id for kayit in kaynak_kayitlari)
+                kaynak_kayit_id = kaynak_kayitlari[0].id
         finally:
             kaynak_engine.dispose()
+
+        isyeri_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(isyeri_engine) as isyeri_session:
+                isyeri = isyeri_session.scalar(
+                    select(KarsiTaraf).where(KarsiTaraf.ad == sentetik_isyeri_ad)
+                )
+                assert isyeri is not None
+                isyeri_id = isyeri.id
+        finally:
+            isyeri_engine.dispose()
+
+        onay_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/finansal-adaylar/{kaynak_kayit_id}/onayla",
+            json={
+                "tur": "GIDER",
+                "islem_zamani": "2026-08-19T10:00:00+03:00",
+                "kaynak_hesap_id": hesap_id,
+                "kategori_id": kategori_id,
+                "isyeri_id": isyeri_id,
+            },
+            timeout=10,
+        )
+        assert onay_yaniti.status_code == 201, (
+            f"POST /api/v1/finansal-adaylar/{{id}}/onayla 201 donmedi: "
+            f"{onay_yaniti.status_code} {onay_yaniti.text}"
+        )
+        onayli_islem_id = onay_yaniti.json()["id"]
+        onay_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(onay_engine) as onay_session:
+                assert onay_session.scalar(
+                    select(IslemKaynagi.id).where(
+                        IslemKaynagi.islem_id == onayli_islem_id,
+                        IslemKaynagi.kaynak_kayit_id == kaynak_kayit_id,
+                    )
+                )
+                assert onay_session.scalar(
+                    select(IslemKategoriAtamasi.id).where(
+                        IslemKategoriAtamasi.islem_id == onayli_islem_id,
+                        IslemKategoriAtamasi.kategori_tanimi_id == kategori_id,
+                    )
+                )
+                assert onay_session.scalar(
+                    select(IslemKarsiTarafi.id).where(
+                        IslemKarsiTarafi.islem_id == onayli_islem_id,
+                        IslemKarsiTarafi.karsi_taraf_id == isyeri_id,
+                    )
+                )
+        finally:
+            onay_engine.dispose()
+
+        zip_akisi = io.BytesIO()
+        with zipfile.ZipFile(zip_akisi, "w") as arsiv:
+            arsiv.writestr(
+                "sentetik.txt",
+                "14.08.2026, 09:10 - Kisi A: Sentetik gelir 200 TL\n"
+                "14.08.2026, 10:10 - Kisi A: Sentetik gider 50 TL",
+            )
+        toplu_belge_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/gelenler",
+            files={
+                "belge": (
+                    f"sentetik-toplu-{sentetik_uzanti}.zip",
+                    zip_akisi.getvalue(),
+                    "application/zip",
+                )
+            },
+            timeout=10,
+        )
+        assert toplu_belge_yaniti.status_code == 201
+        assert toplu_belge_yaniti.json()["durum"] == "TAMAMLANDI"
+
+        toplu_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/finansal-adaylar/toplu-siniflandir",
+            json={"hesap_id": hesap_id, "gelir_tutari": "200.00", "para_birimi": "TRY"},
+            timeout=10,
+        )
+        assert toplu_yaniti.status_code == 200
+        assert toplu_yaniti.json() == {"gelir": 1, "gider": 1, "atlanan": 0}
 
         hesaplar_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/hesaplar", timeout=10)
         assert hesaplar_yaniti.status_code == 200
