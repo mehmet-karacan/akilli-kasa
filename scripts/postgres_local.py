@@ -302,22 +302,19 @@ def _serve_env(values: dict[str, str]) -> dict[str, str]:
 
 
 def _serve(values: dict[str, str], app_port: int) -> None:
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "akilli_kasa.main:app",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(app_port),
-            "--no-access-log",
-        ],
-        cwd=ROOT,
-        env=_serve_env(values),
-        check=True,
-    )
+    command = [
+        sys.executable,
+        "-m",
+        "uvicorn",
+        "akilli_kasa.main:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(app_port),
+        "--no-access-log",
+    ]
+    os.chdir(ROOT)
+    os.execvpe(sys.executable, command, _serve_env(values))
 
 
 def _app_rolu_duman_testi(values: dict[str, str]) -> None:

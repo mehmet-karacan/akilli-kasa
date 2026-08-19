@@ -92,14 +92,13 @@ def test_serve_calistirma_ortaminda_yalniz_app_url_kullanir(monkeypatch, capsys)
     monkeypatch.setenv("AKILLI_KASA_APP_DB_URL", "miras-app-url")
     monkeypatch.setenv("AKILLI_KASA_READONLY_DB_URL", "readonly-url")
 
-    def sahte_run(command, *, cwd, env, check):
+    def sahte_exec(executable, command, env):
+        captured["executable"] = executable
         captured["command"] = command
-        captured["cwd"] = cwd
         captured["env"] = env
-        captured["check"] = check
-        return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr(postgres_local.subprocess, "run", sahte_run)
+    monkeypatch.setattr(postgres_local.os, "execvpe", sahte_exec)
+    monkeypatch.setattr(postgres_local.os, "chdir", lambda path: captured.update(cwd=path))
 
     postgres_local._serve(values, 8123)
 
@@ -114,7 +113,7 @@ def test_serve_calistirma_ortaminda_yalniz_app_url_kullanir(monkeypatch, capsys)
         "8123",
         "--no-access-log",
     ]
-    assert captured["check"] is True
+    assert captured["executable"] == sys.executable
     assert captured["cwd"] == postgres_local.ROOT
 
     env = captured["env"]

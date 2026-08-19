@@ -595,7 +595,10 @@ Sonraki adim:
 - Kalici macOS LaunchAgent dogrudan uvicorn yerine `scripts/postgres_local.py serve`
   kullanir. Runtime sureci yalniz `akilli_kasa_app` URL'sini alir; migration/admin ve
   readonly secret'lari ortamdan cikarilir. `pg_stat_activity` hedef veritabaninda bir
-  app baglantisi ve sifir yuksek yetkili runtime baglantisi gostermistir.
+  app baglantisi ve sifir yuksek yetkili runtime baglantisi gostermistir. Serve komutu
+  `exec` ile uvicorn surecine donusur; LaunchAgent stop testinde port temiz birakildi.
+  PostgreSQL container yeniden baslatma tatbikatindan sonra uygulama eski havuz
+  baglantisini atip finans ozetini yeniden 200 dondurdu.
 - On iki kritik yerel endpoint 200 dondu. Tunnel calisir ve dis adres Cloudflare Access
   girisine 302 ile yonlenir. Gecici 8001/8002 prova sunuculari kapatildi.
 - Kesim oncesi kaynak SQLite sifreli yedegi korunmustur. Kesim hedefinin 0600 izinli,
