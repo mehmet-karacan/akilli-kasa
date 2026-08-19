@@ -611,6 +611,14 @@ Sonraki adim:
   kosusu yeniden gectikten sonra gecici restore veritabani ve env kopyasi kaldirildi.
 - Yerel uygulama yazma otoritesi PostgreSQL'dir. Bu yerel kesim cloud cutover degildir;
   Neon/R2/Container kaynagi ve gercek cloud veri aktarimi halen acik onay kapisindadir.
+- App rolu artik tum tablolara genel INSERT/UPDATE/DELETE alamaz. API'nin gercek yazma
+  yuzeyindeki 16 tablo icin INSERT, yalniz `kaynak_dosya` ve `kaynak_isleme` icin UPDATE
+  ve gerekli identity dizileri verilir; DELETE verilmez. `kisi`, `kullanici`, `rol`,
+  `yetki`, `rol_yetki` ve `kullanici_rol` yazmalari kontrat seviyesinde reddedilir.
+  Fixture kimligi ve mutabakat adaylari izole test yonetici baglantisiyla hazirlanir;
+  uvicorn alt surecinden admin, migration, readonly ve test URL'leri temizlenir. Bu
+  dar yetkiyle 20 okuma ve 11 yazma route'u yeniden gecti; ayni rol kontrati canli
+  yerel veritabanina uygulanip saglik/ozet okumasi dogrulandi.
 
 ## 10. Raporlama kurali
 

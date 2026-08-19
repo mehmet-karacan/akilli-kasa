@@ -12,6 +12,26 @@ import psycopg
 from psycopg import sql
 from sqlalchemy.engine import URL, make_url
 
+APP_INSERT_TABLES = (
+    "banka_hesabi",
+    "denetim_olayi",
+    "finansal_urun",
+    "finansal_urun_sahibi",
+    "islem",
+    "islem_ayagi",
+    "islem_karsi_tarafi",
+    "islem_kategori_atamasi",
+    "islem_kaynagi",
+    "karsi_taraf",
+    "kategori_tanimi",
+    "kaynak_dosya",
+    "kaynak_isleme",
+    "kaynak_kayit",
+    "mutabakat_karari",
+    "plan_kalemi",
+)
+APP_UPDATE_TABLES = ("kaynak_dosya", "kaynak_isleme")
+
 
 @dataclass(frozen=True)
 class RolBaglantisi:
@@ -110,15 +130,41 @@ def provision() -> None:
                 sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(rol.rol))
             )
         cursor.execute(
-            sql.SQL(
-                "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {}"
-            ).format(sql.Identifier(app.rol))
-        )
-        cursor.execute(
-            sql.SQL("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {}").format(
+            sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA public TO {}").format(
                 sql.Identifier(app.rol)
             )
         )
+        cursor.execute(
+            sql.SQL("REVOKE INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public FROM {}").format(
+                sql.Identifier(app.rol)
+            )
+        )
+        cursor.execute(
+            sql.SQL("REVOKE USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public FROM {}").format(
+                sql.Identifier(app.rol)
+            )
+        )
+        for table_name in APP_INSERT_TABLES:
+            cursor.execute(
+                sql.SQL("GRANT INSERT ON TABLE {} TO {}").format(
+                    sql.Identifier(table_name), sql.Identifier(app.rol)
+                )
+            )
+            cursor.execute("SELECT pg_get_serial_sequence(%s, 'id')", (f"public.{table_name}",))
+            sequence_name = _tek_satir(cursor)[0]
+            if sequence_name:
+                schema_name, bare_sequence_name = sequence_name.split(".", maxsplit=1)
+                cursor.execute(
+                    sql.SQL("GRANT USAGE, SELECT ON SEQUENCE {} TO {}").format(
+                        sql.Identifier(schema_name, bare_sequence_name), sql.Identifier(app.rol)
+                    )
+                )
+        for table_name in APP_UPDATE_TABLES:
+            cursor.execute(
+                sql.SQL("GRANT UPDATE ON TABLE {} TO {}").format(
+                    sql.Identifier(table_name), sql.Identifier(app.rol)
+                )
+            )
         cursor.execute(
             sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA public TO {}").format(
                 sql.Identifier(readonly.rol)
@@ -171,6 +217,19 @@ def verify() -> None:
                 cursor.execute("SELECT has_table_privilege(%s, %s, %s)", (app.rol, tablo, yetki))
                 if _tek_satir(cursor)[0]:
                     raise SystemExit(f"App append-only yetkisi hatali: {tablo}/{yetki}")
+        for tablo in ("kisi", "kullanici", "rol", "yetki", "rol_yetki", "kullanici_rol"):
+            for yetki in ("INSERT", "UPDATE", "DELETE"):
+                cursor.execute("SELECT has_table_privilege(%s, %s, %s)", (app.rol, tablo, yetki))
+                if _tek_satir(cursor)[0]:
+                    raise SystemExit(f"App kimlik/yetki yazabiliyor: {tablo}/{yetki}")
+        for tablo in APP_INSERT_TABLES:
+            cursor.execute("SELECT has_table_privilege(%s, %s, 'INSERT')", (app.rol, tablo))
+            if not _tek_satir(cursor)[0]:
+                raise SystemExit(f"App gerekli INSERT yetkisine sahip degil: {tablo}")
+        for tablo in APP_UPDATE_TABLES:
+            cursor.execute("SELECT has_table_privilege(%s, %s, 'UPDATE')", (app.rol, tablo))
+            if not _tek_satir(cursor)[0]:
+                raise SystemExit(f"App gerekli UPDATE yetkisine sahip degil: {tablo}")
         cursor.execute("SELECT has_table_privilege(%s, 'islem', 'SELECT')", (readonly.rol,))
         if not _tek_satir(cursor)[0]:
             raise SystemExit("Readonly rol SELECT yetkisine sahip degil")

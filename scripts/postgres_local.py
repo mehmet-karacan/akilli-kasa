@@ -320,6 +320,7 @@ def _serve(values: dict[str, str], app_port: int) -> None:
 def _app_rolu_duman_testi(values: dict[str, str]) -> None:
     env = _process_env(values, test_db=True)
     env["AKILLI_KASA_APP_DB_URL"] = _test_db_rol_url(values, "AKILLI_KASA_APP_DB_URL")
+    env["AKILLI_KASA_TEST_SETUP_DB_URL"] = values["AKILLI_KASA_TEST_POSTGRES_URL"]
     subprocess.run(
         [
             sys.executable,

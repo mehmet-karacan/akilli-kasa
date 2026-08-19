@@ -137,6 +137,14 @@ onayi, mutabakat karari ve plan aktarim kapilari kapatildiktan sonra kalici yere
 runtime PostgreSQL'e alinmistir. Ayrinti
 `belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` ilerleme gunlugundedir.
 
+Yerel PostgreSQL app rolu genel tablo DML yetkisinden cikarildi. Yalniz API route'larinin
+gercekte yazdigi 16 tabloya INSERT, kaynak dosya/isleme yasam dongusu icin iki tabloya
+UPDATE ve bunlarin kimlik dizilerine erisim verilir; DELETE yetkisi yoktur. Kisi,
+kullanici, rol ve yetki kataloglarina yazma metadata kontratiyla reddedilir. Contract
+fixture kurulumu izole test yonetici baglantisina tasindi; gercek uvicorn test cocugu
+yalniz app URL'sini alir. Daraltilmis yetkiler canli yerel veritabanina uygulandi ve
+tum API duman testi yeniden gecti.
+
 PostgreSQL salt-okunur runtime dilimi genisletildi. Finansal urun katalogu, bordrolar,
 guncel borc, hesap ozeti ve banka/kart/kredi detaylari normalize hedef tablolardan
 okunur. Urun aciklamalari hedef ETL'ye dahil edildi. Yan hak cuzdan ve hareketleri

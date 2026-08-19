@@ -43,9 +43,10 @@ from akilli_kasa.rapor_hedef.service import kategori_ozeti as rapor_hedef_katego
 ROOT = Path(__file__).resolve().parents[2]
 
 APP_DB_URL = os.getenv("AKILLI_KASA_APP_DB_URL")
+SETUP_DB_URL = os.getenv("AKILLI_KASA_TEST_SETUP_DB_URL")
 pytestmark = pytest.mark.skipif(
-    not APP_DB_URL,
-    reason="AKILLI_KASA_APP_DB_URL ile izole akilli_kasa_app duman testi etkinlestirilmedi",
+    not APP_DB_URL or not SETUP_DB_URL,
+    reason="App ve izole kurulum URL'leri ile PostgreSQL duman testi etkinlestirilmedi",
 )
 
 
@@ -101,8 +102,8 @@ KOLEKSIYON_ENDPOINTLERI = (
 
 
 def _yerel_test_aktorunu_hazirla() -> int:
-    assert APP_DB_URL is not None
-    engine = engine_olustur(APP_DB_URL)
+    assert SETUP_DB_URL is not None
+    engine = engine_olustur(SETUP_DB_URL)
     try:
         with Session(engine) as session:
             migration = session.scalar(
@@ -176,6 +177,15 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
 
     port = _bos_port()
     env = os.environ.copy()
+    for secret_key in (
+        "POSTGRES_PASSWORD",
+        "AKILLI_KASA_TEST_SETUP_DB_URL",
+        "AKILLI_KASA_TEST_POSTGRES_URL",
+        "AKILLI_KASA_MIGRATION_DB_URL",
+        "AKILLI_KASA_APP_DB_URL",
+        "AKILLI_KASA_READONLY_DB_URL",
+    ):
+        env.pop(secret_key, None)
     env["AKILLI_KASA_CALISMA_PROFILI"] = "postgres_pilot"
     env["AKILLI_KASA_DB_URL"] = APP_DB_URL
     gelenler_dizini = tmp_path / "gelenler"
@@ -465,7 +475,8 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
         )
         assert mutabakat_belge_yaniti.status_code == 201
         mutabakat_kaynak_id = mutabakat_belge_yaniti.json()["kaynak_id"]
-        mutabakat_engine = engine_olustur(APP_DB_URL)
+        assert SETUP_DB_URL is not None
+        mutabakat_engine = engine_olustur(SETUP_DB_URL)
         try:
             with Session(mutabakat_engine) as mutabakat_session:
                 yeni_kayit = mutabakat_session.scalar(
@@ -516,7 +527,7 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
         finally:
             karar_engine.dispose()
 
-        ret_engine = engine_olustur(APP_DB_URL)
+        ret_engine = engine_olustur(SETUP_DB_URL)
         try:
             with Session(ret_engine) as ret_session:
                 toplu_kayit = ret_session.scalar(
