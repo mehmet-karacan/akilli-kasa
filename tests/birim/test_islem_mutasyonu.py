@@ -132,6 +132,7 @@ def test_islem_mutasyonu_eksik_hesabi_reddeder(tmp_path: Path) -> None:
     Base.metadata.create_all(engine)
     try:
         with Session(engine) as session, pytest.raises(ValueError, match="kaynak"):
+            assert islemleri_listele(session, limit=10, offset=0) == []
             islem_olustur(
                 session,
                 tur="GIDER",
@@ -143,5 +144,117 @@ def test_islem_mutasyonu_eksik_hesabi_reddeder(tmp_path: Path) -> None:
                 hedef_finansal_urun_id=None,
                 olusturan_kullanici_id=1,
             )
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.parametrize(
+    ("tur", "tutar", "para_birimi", "aciklama", "hata"),
+    [
+        ("YANLIS", Decimal("1"), "TRY", "Test", "turu"),
+        ("GIDER", Decimal("0"), "TRY", "Test", "pozitif"),
+        ("GIDER", Decimal("1"), "TL", "Test", "uc harfli"),
+        ("GIDER", Decimal("1"), "TRY", " ", "bos olamaz"),
+        ("GELIR", Decimal("1"), "TRY", "Test", "hedef"),
+    ],
+)
+def test_islem_mutasyonu_gecersiz_temel_sozlesmeyi_reddeder(
+    tmp_path: Path,
+    tur: str,
+    tutar: Decimal,
+    para_birimi: str,
+    aciklama: str,
+    hata: str,
+) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'islem-sozlesme.db'}")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session, pytest.raises(ValueError, match=hata):
+            islem_olustur(
+                session,
+                tur=tur,
+                islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                tutar=tutar,
+                para_birimi=para_birimi,
+                aciklama=aciklama,
+                kaynak_finansal_urun_id=None,
+                hedef_finansal_urun_id=None,
+                olusturan_kullanici_id=1,
+            )
+    finally:
+        engine.dispose()
+
+
+def test_islem_mutasyonu_gelir_iade_borc_ve_transfer_reddini_kapsar(tmp_path: Path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'islem-turleri.db'}")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session:
+            creator, source, target = _urunleri_hazirla(session)
+            for tur, beklenen_tur, beklenen_yon in (
+                ("GELIR", "GELIR_ETKISI", "ARTIS"),
+                ("IADE", "GIDER_ETKISI", "AZALIS"),
+            ):
+                result = islem_olustur(
+                    session,
+                    tur=tur,
+                    islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                    tutar=Decimal("10"),
+                    para_birimi="TRY",
+                    aciklama=tur,
+                    kaynak_finansal_urun_id=None,
+                    hedef_finansal_urun_id=target.id,
+                    olusturan_kullanici_id=creator.id,
+                )
+                first_leg = session.scalar(
+                    select(IslemAyagi).where(
+                        IslemAyagi.islem_id == result["id"], IslemAyagi.sira_no == 1
+                    )
+                )
+                assert first_leg is not None
+                assert (first_leg.ayak_turu, first_leg.yon) == (beklenen_tur, beklenen_yon)
+
+            source.urun_turu = "KART_HESABI"
+            debt = islem_olustur(
+                session,
+                tur="GIDER",
+                islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                tutar=Decimal("5"),
+                para_birimi="TRY",
+                aciklama="Kart harcamasi",
+                kaynak_finansal_urun_id=source.id,
+                hedef_finansal_urun_id=None,
+                olusturan_kullanici_id=creator.id,
+            )
+            debt_leg = session.scalar(
+                select(IslemAyagi).where(IslemAyagi.islem_id == debt["id"], IslemAyagi.sira_no == 1)
+            )
+            assert debt_leg is not None
+            assert (debt_leg.ayak_turu, debt_leg.yon) == ("BORC", "ARTIS")
+
+            with pytest.raises(ValueError, match="farkli"):
+                islem_olustur(
+                    session,
+                    tur="TRANSFER",
+                    islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                    tutar=Decimal("1"),
+                    para_birimi="TRY",
+                    aciklama="Gecersiz",
+                    kaynak_finansal_urun_id=target.id,
+                    hedef_finansal_urun_id=target.id,
+                    olusturan_kullanici_id=creator.id,
+                )
+            with pytest.raises(ValueError, match="bulunamadi"):
+                islem_olustur(
+                    session,
+                    tur="GIDER",
+                    islem_zamani=datetime(2026, 8, 19, tzinfo=UTC),
+                    tutar=Decimal("1"),
+                    para_birimi="TRY",
+                    aciklama="Gecersiz urun",
+                    kaynak_finansal_urun_id=999,
+                    hedef_finansal_urun_id=None,
+                    olusturan_kullanici_id=creator.id,
+                )
     finally:
         engine.dispose()

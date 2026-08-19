@@ -104,3 +104,34 @@ def test_hesap_mutasyonu_gecersiz_sozlesmeyi_reddeder(
                 hesap_olustur(session, **veri)
     finally:
         engine.dispose()
+
+
+def test_hesap_mutasyonu_banka_ve_insan_sahibi_zorunlulugunu_dogrular(tmp_path: Path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'hesap-baglari.db'}")
+    Base.metadata.create_all(engine)
+    try:
+        with Session(engine) as session:
+            owner, bank = _baglam_hazirla(session)
+            ortak = {
+                "ad": "Test",
+                "para_birimi": "TRY",
+                "hesap_turu": "VADESIZ",
+                "hesap_numarasi_sonu": None,
+                "iban_sonu": None,
+            }
+            with pytest.raises(ValueError, match="banka kurumu"):
+                hesap_olustur(
+                    session,
+                    kurum_id=999,
+                    olusturan_kullanici_id=owner.id,
+                    **ortak,
+                )
+            with pytest.raises(ValueError, match="insan kullanici"):
+                hesap_olustur(
+                    session,
+                    kurum_id=bank.id,
+                    olusturan_kullanici_id=999,
+                    **ortak,
+                )
+    finally:
+        engine.dispose()
