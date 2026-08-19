@@ -569,6 +569,44 @@ Sonraki adim:
   kurulmadan taksitlere atanmayacak. Kredi odeme olayi/dagitimi `KAYNAK_ISLEM` diliminde
   ayni transaction sinirinda kurulacaktir. Sonraki domain `KAYNAK_ISLEM`dir.
 
+### 2026-08-19 - YEREL_RUNTIME PostgreSQL'e gecti
+
+- Eski, prova verileri bulunan `akilli_kasa_pilot` geri donus icin korundu. Bos
+  `akilli_kasa_runtime_pilot` ayri olusturuldu ve Alembic `e2f4a6b8c901` head'ine
+  getirildi.
+- KISI_BORCU, KURUM, PERSONEL_BORDRO, FINANSAL_URUN, BANKA_KART, KREDI,
+  KAYNAK_ISLEM, KATEGORI_MUTABAKAT, YAN_HAK, RAPOR_SNAPSHOT ve PLAN dilimleri sirali
+  uygulandi. Ikinci uygulama sifir yeni satir uretti; on bir bagimsiz verify kosusu
+  gecti.
+- Hedefte 1.695 ham kayit, 1.335 canonical islem, 2.670 islem ayagi, 74 kategori,
+  1.335 kategori atamasi, 36 plan, 100 yan hak hareketi ve tek guncel borc snapshot'i
+  vardir. Yetim foreign key sifirdir.
+- Temiz prova, uc kaynak kanitinin bordro/kredi ETL'si tarafindan hash ile daha once
+  olusturulmasinda UUID cakismasi yakaladi. Kaniti hangi domain once olusturursa
+  olustursun kaynak `KaynakDosya.uuid` degerini koruyan duzeltme ve uc regresyon testi
+  eklendi. Temiz tekrar aktarimindan sonra kaynak kanit UUID kapsami gecti.
+- Plan ETL'si kaynak UUID'sini ve legacy kategori -> normalize kategori bagini korur.
+  Tum 36 plan tasindi; Agustos 2026 API'sindeki uc plan SQLite/PostgreSQL golge okumada
+  bire birdir.
+- Ayri contract veritabaninda PostgreSQL 17 migration upgrade/downgrade, migration/app/
+  readonly rol kontrati, 19 kritik GET ile kategori, hesap, plan, canonical islem,
+  belge kabul/onay ve mutabakat yazma akislari gecti. Tam kalite kapisi 191 basarili,
+  dort kosullu atlanan test ve `%80,90` kapsamdir.
+- Kalici macOS LaunchAgent dogrudan uvicorn yerine `scripts/postgres_local.py serve`
+  kullanir. Runtime sureci yalniz `akilli_kasa_app` URL'sini alir; migration/admin ve
+  readonly secret'lari ortamdan cikarilir. `pg_stat_activity` hedef veritabaninda bir
+  app baglantisi ve sifir yuksek yetkili runtime baglantisi gostermistir.
+- On iki kritik yerel endpoint 200 dondu. Tunnel calisir ve dis adres Cloudflare Access
+  girisine 302 ile yonlenir. Gecici 8001/8002 prova sunuculari kapatildi.
+- Kesim oncesi kaynak SQLite sifreli yedegi korunmustur. Kesim hedefinin 0600 izinli,
+  okunabilirligi dogrulanmis custom dump'i
+  `veriler/yedekler/postgresql-runtime-cutover-20260819.dump` yolundadir. Eski SQLite,
+  eski PostgreSQL pilot ve bu dump geri donus kaynaklaridir. Dump ayri
+  `akilli_kasa_runtime_restore_pilot` veritabanina geri yuklendi; on bir domain verify
+  kosusu yeniden gectikten sonra gecici restore veritabani ve env kopyasi kaldirildi.
+- Yerel uygulama yazma otoritesi PostgreSQL'dir. Bu yerel kesim cloud cutover degildir;
+  Neon/R2/Container kaynagi ve gercek cloud veri aktarimi halen acik onay kapisindadir.
+
 ## 10. Raporlama kurali
 
 Her calisma sonunda `AKTIF_GOREV.md` yalniz o anki ozet durumu ve bu belgeye referansi

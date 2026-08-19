@@ -130,9 +130,9 @@ plan, islem) basarili oldu. Canli yerel `127.0.0.1:8000` sunucusunda saglik ve d
 200 dondu; `pg_stat_activity` uygulama baglantisinin `akilli_kasa_app` rolunu kullandigini
 dogruladi. `aylik_ozet` ve `plan_durumu` servisleri SQLite'a ozel `strftime` yerine
 motor-bagimsiz `extract(year/month, ...)` kullanacak sekilde guncellendi. SQLite geri
-donus ve mevcut uygulama yazma kaynagi olarak korunur. PostgreSQL prova sunucusu,
-normalize hedef tablolara gecmemis API okuma/yazma yollarinin semantik esitsizligi
-kapanmadan kalici runtime yapilmaz. Ayrinti
+donus kaynagi olarak korunur. Normalize hedef okuma/yazma, belge kanit zinciri, aday
+onayi, mutabakat karari ve plan aktarim kapilari kapatildiktan sonra kalici yerel
+runtime PostgreSQL'e alinmistir. Ayrinti
 `belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` ilerleme gunlugundedir.
 
 PostgreSQL salt-okunur runtime dilimi genisletildi. Finansal urun katalogu, bordrolar,
@@ -140,8 +140,7 @@ guncel borc, hesap ozeti ve banka/kart/kredi detaylari normalize hedef tablolard
 okunur. Urun aciklamalari hedef ETL'ye dahil edildi. Yan hak cuzdan ve hareketleri
 idempotent pilot aktarimiyla canonical islem UUID'lerine baglandi. Yillik ve aylik
 hesap/banka gorunumleri ile tum dashboard payload'i SQLite/PostgreSQL golge okumada
-esittir. Kalici runtime halen SQLite'tir; siradaki kapi API mutasyonlarinin normalize
-hedef servislere alinmasi ve tam yazma mutabakatidir.
+esittir. Kalici yerel runtime PostgreSQL'dir; SQLite geri donus kaynagidir.
 
 Bu dilimin kalite kapisi 19 Agustos 2026 tarihinde 158 basarili, 4 kosullu atlanan
 test ve `%80,22` kapsam ile gecti. Ruff bicim/lint, mypy, PostgreSQL migration
@@ -165,8 +164,8 @@ ve insan sahipligini tek transaction'da yazar; `/islemler` akisi canonical basli
 iki ayagi varlik, borc, gelir/gider etkisi veya harici taraf semantigiyle yazar. Legacy
 sayisal hesap kimligi normalize urun kimligiymis gibi kullanilmaz. Temiz PostgreSQL
 contract veritabaninda gercek `akilli_kasa_app` rolu ile hesap -> hareket POST/GET
-duman testi gecmistir. Belge kabul/onay mutasyonlari halen normalize hedefe alinmayi
-bekler.
+duman testi gecmistir. Belge kabul/onay mutasyonlari normalize kaynak isleme, ham
+kayit, canonical islem, iki ayak, kategori ve karsi taraf baglariyla hedefe alinmistir.
 
 ## Testler ve Sonuclari
 FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
@@ -585,9 +584,11 @@ okuyucular icin gorunmez canli bolgede korunur.
 Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
-Yerel PostgreSQL uygulama runtime prova kapisi tamamlandi: gercek uygulama
-`akilli_kasa_app` rolu ile izole contract-test veritabaninda dogrulandi. Kalici yerel
-sunucu, normalize hedef tablolara gecmemis API okuma/yazma yollarinin SQLite ile
-semantik esitsizligi kapanana kadar SQLite kullanir. Ayrinti
-`belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` ilerleme gunlugundedir. Gercek cloud
-kaynagi olusturulmadi ve cutover yapilmadi.
+Yerel kalici runtime PostgreSQL'e gecirildi. Temiz `akilli_kasa_runtime_pilot` hedefi
+11 domain ETL'siyle dolduruldu; ikinci kosu sifir yeni satir, bagimsiz verify sifir
+yetim foreign key ve golge okuma esligi verdi. Plan kalemlerinin 36'si tasindi. Kaynak
+kanitini bordro, kredi veya kisi borcu ETL'sinin once olusturmasi halinde de kaynak
+UUID'si korunur. LaunchAgent yalniz `akilli_kasa_app` rolunu alan
+`postgres_local.py serve` yolunu kullanir; migration/admin secret'i runtime surecine
+verilmez. SQLite, onceki PostgreSQL pilot ve Git disi custom dump geri donus
+kaynaklari olarak korunur. Gercek cloud kaynagi olusturulmadi; cloud cutover yapilmadi.
