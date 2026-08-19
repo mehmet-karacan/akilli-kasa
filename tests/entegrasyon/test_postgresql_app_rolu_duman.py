@@ -178,7 +178,9 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
     env = os.environ.copy()
     env["AKILLI_KASA_CALISMA_PROFILI"] = "postgres_pilot"
     env["AKILLI_KASA_DB_URL"] = APP_DB_URL
-    env["AKILLI_KASA_GELENLER_DIZINI"] = str(tmp_path / "gelenler")
+    gelenler_dizini = tmp_path / "gelenler"
+    gelenler_dizini.mkdir()
+    env["AKILLI_KASA_GELENLER_DIZINI"] = str(gelenler_dizini)
 
     process = subprocess.Popen(
         [
@@ -205,6 +207,16 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
             assert yanit.status_code == 200, f"{yol} 200 donmedi: {yanit.status_code}"
             if yol == "/api/v1/analiz/kategoriler":
                 kategoriler_endpoint_yaniti = yanit
+
+        tarama_yaniti = httpx.post(f"http://127.0.0.1:{port}/api/v1/ice-aktarma/tara", timeout=10)
+        assert tarama_yaniti.status_code == 200
+        assert tarama_yaniti.json() == {
+            "bulunan": 0,
+            "islenen": 0,
+            "karantina": 0,
+            "atlanan": 0,
+            "hatali": 0,
+        }
 
         assert kategoriler_endpoint_yaniti is not None
         rapor_hedef_engine = engine_olustur(APP_DB_URL)
@@ -332,6 +344,11 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
             f"POST /api/v1/gelenler 201 donmedi: {belge_yaniti.status_code}"
         )
         kaynak_id = belge_yaniti.json()["kaynak_id"]
+        kaynak_detay_yaniti = httpx.get(
+            f"http://127.0.0.1:{port}/api/v1/kaynak-dosyalari/{kaynak_id}", timeout=10
+        )
+        assert kaynak_detay_yaniti.status_code == 200
+        assert kaynak_detay_yaniti.json()["id"] == kaynak_id
         kaynak_engine = engine_olustur(APP_DB_URL)
         try:
             with Session(kaynak_engine) as kaynak_session:
@@ -425,6 +442,7 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
         )
         assert toplu_belge_yaniti.status_code == 201
         assert toplu_belge_yaniti.json()["durum"] == "TAMAMLANDI"
+        toplu_kaynak_id = toplu_belge_yaniti.json()["kaynak_id"]
 
         toplu_yaniti = httpx.post(
             f"http://127.0.0.1:{port}/api/v1/finansal-adaylar/toplu-siniflandir",
@@ -497,6 +515,43 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
                 )
         finally:
             karar_engine.dispose()
+
+        ret_engine = engine_olustur(APP_DB_URL)
+        try:
+            with Session(ret_engine) as ret_session:
+                toplu_kayit = ret_session.scalar(
+                    select(KaynakKayit).where(KaynakKayit.kaynak_dosya_id == toplu_kaynak_id)
+                )
+                owner = ret_session.scalar(
+                    select(Kullanici).where(Kullanici.kullanici_adi == "local-owner")
+                )
+                assert toplu_kayit is not None
+                assert owner is not None
+                sol_id, sag_id = sorted((yeni_kayit_id, toplu_kayit.id))
+                ret_adayi = KayitMutabakatAdayi(
+                    sol_kaynak_kayit_id=sol_id,
+                    sag_kaynak_kayit_id=sag_id,
+                    tutar_skoru=Decimal("30"),
+                    tarih_skoru=Decimal("40"),
+                    metin_skoru=Decimal("20"),
+                    baglam_skoru=Decimal("10"),
+                    toplam_skor=Decimal("25"),
+                    gerekceler={"test": True},
+                    durum="ADAY",
+                    olusturan_kullanici_id=owner.id,
+                )
+                ret_session.add(ret_adayi)
+                ret_session.commit()
+                ret_adayi_id = ret_adayi.id
+        finally:
+            ret_engine.dispose()
+
+        mutabakat_ret_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/mutabakat-adaylari/{ret_adayi_id}/reddet",
+            timeout=10,
+        )
+        assert mutabakat_ret_yaniti.status_code == 200
+        assert mutabakat_ret_yaniti.json()["durum"] == "REDDEDILDI"
 
         hesaplar_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/hesaplar", timeout=10)
         assert hesaplar_yaniti.status_code == 200
