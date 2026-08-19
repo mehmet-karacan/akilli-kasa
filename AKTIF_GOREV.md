@@ -120,6 +120,21 @@ aktarilip kullanici onayiyla canonical akisa alindi. Kapali kart pasif, kullanil
 ve borcsuz mevcut kart aktif olarak kaydedildi; kart limitleri finansal hareketten ayri
 hesap ozelliginde tutulur. Halkbank icin hesap, kredi ve kart veri toplama tamamlandi.
 
+Yerel PostgreSQL uygulama runtime prova kapisi tamamlandi. `scripts/postgres_local.py serve
+--app-port` gercek FastAPI uygulamasini `postgres_pilot` profilinde yalniz
+`AKILLI_KASA_APP_DB_URL` uygulama rolu baglantisiyla baslatir; migration/admin URL
+runtime surecine hic verilmez. Izole contract-test PostgreSQL veritabaninda
+`akilli_kasa_app` current_user dogrulandi, gercek uvicorn sureci uzerinden 19 kritik
+GET endpoint'i 200 dondu ve sentetik veriyle bes yazma akisi (kategori, hesap, isyeri,
+plan, islem) basarili oldu. Canli yerel `127.0.0.1:8000` sunucusunda saglik ve dashboard
+200 dondu; `pg_stat_activity` uygulama baglantisinin `akilli_kasa_app` rolunu kullandigini
+dogruladi. `aylik_ozet` ve `plan_durumu` servisleri SQLite'a ozel `strftime` yerine
+motor-bagimsiz `extract(year/month, ...)` kullanacak sekilde guncellendi. SQLite geri
+donus ve mevcut uygulama yazma kaynagi olarak korunur. PostgreSQL prova sunucusu,
+normalize hedef tablolara gecmemis API okuma/yazma yollarinin semantik esitsizligi
+kapanmadan kalici runtime yapilmaz. Ayrinti
+`belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` ilerleme gunlugundedir.
+
 ## Testler ve Sonuclari
 FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
 temporal sahiplik ve maskeli referans semasi SQLite ile PostgreSQL 17'de gecti. Gercek
@@ -449,6 +464,9 @@ Keychain bu kisitli oturumda kullanilamadigindan mutasyon oncesi SQLite cevrimic
 yalniz sahibinin okuyabildigi Git disi yerel dosyada tutuldu; kalici sifreli yedek
 politikasi degistirilmedi.
 
+Yerel PostgreSQL uygulama runtime prova kapisi icin tam kalite kapisi 145 test (3 opsiyonel
+test atlandi), coverage %81,49; Ruff format/check ve strict mypy ile temiz gecti.
+
 ## Bilinen Riskler / Blokerler
 GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
 durdu. Ayni zincir Python 3.12.14 ile yerelde gecti. FastAPI test istemcisinde upstream
@@ -529,5 +547,9 @@ okuyucular icin gorunmez canli bolgede korunur.
 Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
 
 ## Son Commit
-Personel/bordro hedef semasi, acik esleme, gercek idempotent ETL, API golge okuma ve
-restore tatbikatiyla tamamlandi. Siradaki domain `FINANSAL_URUN`dur.
+Yerel PostgreSQL uygulama runtime prova kapisi tamamlandi: gercek uygulama
+`akilli_kasa_app` rolu ile izole contract-test veritabaninda dogrulandi. Kalici yerel
+sunucu, normalize hedef tablolara gecmemis API okuma/yazma yollarinin SQLite ile
+semantik esitsizligi kapanana kadar SQLite kullanir. Ayrinti
+`belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` ilerleme gunlugundedir. Gercek cloud
+kaynagi olusturulmadi ve cutover yapilmadi.

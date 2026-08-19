@@ -79,6 +79,41 @@ def test_transfer_ozeti_bozmaz(tmp_path) -> None:
         assert [x["yon"] for x in dashboard["son_hareketler"]][1:3] == ["CIKIS", "GIRIS"]
 
 
+def test_aylik_ozet_donemleri_ay_bazinda_gruplar_ve_sirali_dondurur(tmp_path) -> None:
+    engine = engine_olustur(f"sqlite:///{tmp_path / 'aylik-ozet.db'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as s:
+        s.add_all(
+            [
+                Islem(
+                    tur="GELIR",
+                    islem_zamani=datetime(2026, 3, 5),
+                    tutar=Decimal("10"),
+                    aciklama="Mart ilk",
+                ),
+                Islem(
+                    tur="GELIR",
+                    islem_zamani=datetime(2026, 3, 20),
+                    tutar=Decimal("15"),
+                    aciklama="Mart ikinci",
+                ),
+                Islem(
+                    tur="GELIR",
+                    islem_zamani=datetime(2026, 11, 1),
+                    tutar=Decimal("40"),
+                    aciklama="Kasim",
+                ),
+            ]
+        )
+        s.commit()
+        ozet = aylik_ozet(s, yil=2026)
+
+        assert [satir["donem"] for satir in ozet] == ["2026-11", "2026-03"]
+        donemler = {satir["donem"]: satir["gelir"] for satir in ozet}
+        assert donemler["2026-03"] == Decimal("25.00")
+        assert donemler["2026-11"] == Decimal("40.00")
+
+
 def test_dashboard_hesap_ve_kart_hareketlerini_ayri_ozetler(tmp_path) -> None:
     engine = engine_olustur(f"sqlite:///{tmp_path / 'hesap-ozeti.db'}")
     Base.metadata.create_all(engine)

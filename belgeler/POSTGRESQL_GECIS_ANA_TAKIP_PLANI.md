@@ -141,7 +141,7 @@ Son guncelleme: 2026-08-19
 | `KAYNAK_ISLEM` | `GECTI` | Kaynak/isleme/ham kayit kimligi, cok ayakli hareket, banka-kart ekstresi, kanitli kart taksiti yansimasi ve kart odemesi; iki DB kontrati; atomik/idempotent gercek ETL; canonical katalog mutabakati ve restore tatbikati | Belirsiz kredi odeme adaylari kanitsiz tahsis edilmedi; mutabakat karari sonraki dilimdedir | `KATEGORI_MUTABAKAT` dilimine gec |
 | `KATEGORI_MUTABAKAT` | `GECTI` | Kategori/karsi taraf/kural/karar semasi; 1.335 gecerli atama; kanitli kredi odeme eslemeleri; iki DB kontrati, idempotent ETL ve restore tatbikati | Uc eski kredi taksiti icin kaynak hareket kaniti bekleniyor; kanitsiz odeme uretilmedi | `RAPOR_SNAPSHOT` dilimine gec |
 | `RAPOR_SNAPSHOT` | `GECTI` | Bes salt-okunur view; append-only borc/bakiye snapshot semasi; dort kaynakli borc kalemi; finans/ay/kategori/borc golge okuma sifir fark; iki DB kontrati ve restore tatbikati | Kaynakta yapilandirilmis hesap bakiyesi olmadigi icin kanitsiz bakiye snapshot'i uretilmedi | Yerel guvenlik ve cloud prova on kosullarini kapat |
-| `CLOUD_PROVA` | `DIS ONAY BEKLIYOR` | Tum yerel domainler; cloud sozlesme/probe; migration/app/readonly rol provasi; PII ve cutover/restore runbook'u hazir | Gercek Neon/R2/Container kaynagi, maliyet ve veri yukleme onayi | Acik kullanici onayi sonrasinda staging olustur |
+| `CLOUD_PROVA` | `DIS ONAY BEKLIYOR` | Tum yerel domainler; cloud sozlesme/probe; migration/app/readonly rol provasi; yerel `akilli_kasa_app` rolu ile gercek uygulama runtime kapisi; PII ve cutover/restore runbook'u hazir | Gercek Neon/R2/Container kaynagi, maliyet ve veri yukleme onayi | Acik kullanici onayi sonrasinda staging olustur |
 | `CUTOVER` | `BEKLIYOR` | Cutover sirasi belgeli | PG0-PG8/G0-G7 kapilari ve kullanici bakim penceresi onayi | En son uygulanir |
 
 ## 7. Ilk pilot: KISI_BORCU
@@ -204,6 +204,38 @@ Sonraki adim:
 ```
 
 ## 9. Ilerleme gunlugu
+
+### 2026-08-19 - Yerel PostgreSQL uygulama runtime prova kapisi gecti
+
+- `CLOUD_PROVA` on kosulu genisletildi: gercek FastAPI uygulamasi izole contract-test
+  PostgreSQL veritabaninda dogrudan `akilli_kasa_app` uygulama rolu ile calistirilip
+  dogrulandi. Bu bir baglanti ve yetki provasidir; kalici yerel sunucu henuz SQLite
+  yazma kaynagini kullanir.
+- `scripts/postgres_local.py serve --app-port` komutu `postgres_pilot` calisma
+  profilinde uygulamayi yalniz `AKILLI_KASA_APP_DB_URL` uygulama rolu baglantisiyla
+  baslatir; migration/admin URL runtime surecine hic verilmez.
+- Izole contract-test PostgreSQL veritabaninda `SELECT current_user` sorgusu
+  `akilli_kasa_app` rolunu dogruladi.
+- Gercek uvicorn sureci uzerinden 19 kritik salt-okunur GET endpoint'i (analiz ve
+  koleksiyon ekranlari) 200 dondu.
+- Ayni izole contract-test veritabaninda sentetik veriyle bes yazma akisi basarili
+  oldu: kategori, hesap, isyeri, plan ve islem olusturma; ardindan liste
+  endpoint'leri yeni kayitlari dogruladi.
+- Gecici yerel PostgreSQL prova sunucusu `127.0.0.1:8000` uzerinde saglik ve dashboard
+  endpoint'lerinde 200 dondu; `pg_stat_activity` uygulama baglantisinin
+  `akilli_kasa_app` rolunu kullandigini dogruladi.
+- `aylik_ozet` ve `plan_durumu` servisleri SQLite'a ozel `strftime` yerine
+  motor-bagimsiz `extract(year/month, ...)` kullanacak sekilde guncellendi; bu
+  degisiklik ay bazli analiz ve plan sorgularinin PostgreSQL runtime'inda dogru
+  calismasini sagladi.
+- Tam yerel kalite kapisi 145 test gecti, 3 opsiyonel test atlandi, coverage
+  %81,49; Ruff format/check ve strict mypy temizdir.
+- SQLite/PostgreSQL canli API karsilastirmasinda finans ozeti, aylik nakit ve kisi
+  borcu ayni; kategori, hareket, finansal urun, bordro ve banka dosyasi ekranlari
+  normalize hedef tablolara henuz baglanmadigi icin farklidir. Bu farklar kapanmadan
+  kalici yerel runtime veya cloud cutover yapilmaz.
+- Gercek cloud kaynagi olusturulmadi, cutover yapilmadi. `CLOUD_PROVA` durumu
+  `DIS ONAY BEKLIYOR`, `CUTOVER` durumu `BEKLIYOR` olarak kalir.
 
 ### 2026-08-19 - KAYNAK_ISLEM gecti
 

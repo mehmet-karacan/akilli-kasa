@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, extract, func, select
 from sqlalchemy.orm import Session
 
 from akilli_kasa.domain.models import (
@@ -242,10 +242,12 @@ def aylik_ozet(session: Session, yil: int = 2026, ay: int | None = None) -> list
     """Transferleri dislayarak gelir ve giderleri ay bazinda hesapla."""
 
     baslangic, bitis = _yil_araligi(yil, ay)
-    donem = func.strftime("%Y-%m", Islem.islem_zamani)
+    donem_yili = extract("year", Islem.islem_zamani)
+    donem_ayi = extract("month", Islem.islem_zamani)
     satirlar = session.execute(
         select(
-            donem.label("donem"),
+            donem_yili.label("yil"),
+            donem_ayi.label("ay"),
             func.sum(case((Islem.tur == "GELIR", Islem.tutar), else_=0)).label("gelir"),
             func.sum(
                 case(
@@ -260,18 +262,18 @@ def aylik_ozet(session: Session, yil: int = 2026, ay: int | None = None) -> list
             Islem.islem_zamani >= baslangic,
             Islem.islem_zamani < bitis,
         )
-        .group_by(donem)
-        .order_by(donem.desc())
+        .group_by(donem_yili, donem_ayi)
+        .order_by(donem_yili.desc(), donem_ayi.desc())
         .limit(12)
     ).all()
     return [
         {
-            "donem": donem,
+            "donem": f"{int(donem_yili):04d}-{int(donem_ayi):02d}",
             "gelir": Decimal(gelir),
             "gider": Decimal(gider),
             "net": Decimal(gelir) - Decimal(gider),
         }
-        for donem, gelir, gider in satirlar
+        for donem_yili, donem_ayi, gelir, gider in satirlar
     ]
 
 

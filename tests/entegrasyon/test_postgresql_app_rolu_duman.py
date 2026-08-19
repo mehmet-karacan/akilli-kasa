@@ -1,0 +1,245 @@
+"""Gercek FastAPI uygulamasinin izole `akilli_kasa_app` rolu duman testi.
+
+Uygulama ayri bir subprocess'te `AKILLI_KASA_CALISMA_PROFILI=postgres_pilot` ve
+`AKILLI_KASA_DB_URL=AKILLI_KASA_APP_DB_URL` ile import edilir; boylece test surecinin
+kendi ayar/DB durumu etkilenmez. `AKILLI_KASA_APP_DB_URL`, gercek pilot veritabani
+degil `AKILLI_KASA_TEST_POSTGRES_URL` icindeki contract-test veritabanina isaret
+edecek sekilde cagiran tarafindan (bkz. scripts/postgres_local.py) turetilir; boylece
+bu duman testinin yazma islemleri yalniz contract-test veritabanini etkiler.
+"""
+
+import os
+import socket
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+import httpx
+import psycopg
+import pytest
+from sqlalchemy.engine import make_url
+
+ROOT = Path(__file__).resolve().parents[2]
+
+APP_DB_URL = os.getenv("AKILLI_KASA_APP_DB_URL")
+pytestmark = pytest.mark.skipif(
+    not APP_DB_URL,
+    reason="AKILLI_KASA_APP_DB_URL ile izole akilli_kasa_app duman testi etkinlestirilmedi",
+)
+
+
+def _bos_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _sunucuyu_bekle(process: subprocess.Popen[str], port: int, *, zaman_asimi: float = 20) -> None:
+    bitis = time.monotonic() + zaman_asimi
+    while time.monotonic() < bitis:
+        if process.poll() is not None:
+            cikti = process.stdout.read() if process.stdout else ""
+            raise AssertionError(f"Uygulama subprocess'i erken sonlandi:\n{cikti}")
+        try:
+            yanit = httpx.get(f"http://127.0.0.1:{port}/api/v1/saglik", timeout=0.5)
+        except httpx.HTTPError:
+            time.sleep(0.2)
+            continue
+        if yanit.status_code == 200:
+            return
+        time.sleep(0.2)
+    process.kill()
+    cikti = process.stdout.read() if process.stdout else ""
+    raise AssertionError(f"Uygulama subprocess'i zaman asiminda hazir olmadi:\n{cikti}")
+
+
+ANALIZ_ENDPOINTLERI = (
+    "/api/v1/analiz/ozet",
+    "/api/v1/analiz/kategoriler",
+    "/api/v1/analiz/aylar",
+    "/api/v1/analiz/dashboard",
+    "/api/v1/analiz/hareketler",
+    "/api/v1/analiz/kisi-borclari",
+    "/api/v1/analiz/finansal-urunler",
+    "/api/v1/analiz/bordrolar",
+    "/api/v1/analiz/banka-dosyalari",
+)
+
+KOLEKSIYON_ENDPOINTLERI = (
+    "/api/v1/kaynak-dosyalari",
+    "/api/v1/kaynak-kayitlari",
+    "/api/v1/finansal-adaylar",
+    "/api/v1/islemler",
+    "/api/v1/hesaplar",
+    "/api/v1/kategoriler",
+    "/api/v1/isyerleri",
+    "/api/v1/mutabakat-adaylari",
+    "/api/v1/gelenler",
+    "/api/v1/planlar?donem=2026-08",
+)
+
+
+def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir() -> None:
+    assert APP_DB_URL is not None
+    url = make_url(APP_DB_URL)
+    assert url.username == "akilli_kasa_app"
+
+    sslmode = url.query.get("sslmode", "prefer")
+    if isinstance(sslmode, tuple):
+        sslmode = sslmode[0]
+    with psycopg.connect(
+        host=url.host,
+        port=url.port,
+        dbname=url.database,
+        user=url.username,
+        password=url.password,
+        sslmode=sslmode,
+    ) as baglanti:
+        with baglanti.cursor() as imlec:
+            imlec.execute("SELECT current_user")
+            satir = imlec.fetchone()
+            assert satir is not None
+            assert satir[0] == "akilli_kasa_app"
+
+    port = _bos_port()
+    env = os.environ.copy()
+    env["AKILLI_KASA_CALISMA_PROFILI"] = "postgres_pilot"
+    env["AKILLI_KASA_DB_URL"] = APP_DB_URL
+
+    process = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "akilli_kasa.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+        ],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        _sunucuyu_bekle(process, port)
+        for yol in ANALIZ_ENDPOINTLERI + KOLEKSIYON_ENDPOINTLERI:
+            yanit = httpx.get(f"http://127.0.0.1:{port}{yol}", timeout=10)
+            assert yanit.status_code == 200, f"{yol} 200 donmedi: {yanit.status_code}"
+
+        sentetik_ad = f"duman-testi-kategori-{uuid.uuid4().hex}"
+        yazma_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/kategoriler",
+            json={"ad": sentetik_ad, "tur": "GIDER"},
+            timeout=10,
+        )
+        assert yazma_yaniti.status_code == 201, (
+            f"POST /api/v1/kategoriler 201 donmedi: {yazma_yaniti.status_code}"
+        )
+
+        kategoriler_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/kategoriler", timeout=10)
+        assert kategoriler_yaniti.status_code == 200
+        kategori_adlari = {kategori["ad"] for kategori in kategoriler_yaniti.json()}
+        assert sentetik_ad in kategori_adlari
+        kategori_id = next(
+            kategori["id"]
+            for kategori in kategoriler_yaniti.json()
+            if kategori["ad"] == sentetik_ad
+        )
+
+        sentetik_uzanti = uuid.uuid4().hex
+
+        hesap_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/hesaplar",
+            json={
+                "ad": f"duman-testi-hesap-{sentetik_uzanti}",
+                "tur": "banka",
+                "para_birimi": "TRY",
+            },
+            timeout=10,
+        )
+        assert hesap_yaniti.status_code == 201, (
+            f"POST /api/v1/hesaplar 201 donmedi: {hesap_yaniti.status_code}"
+        )
+        hesap_id = hesap_yaniti.json()["id"]
+
+        sentetik_isyeri_ad = f"duman-testi-isyeri-{sentetik_uzanti}"
+        isyeri_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/isyerleri",
+            json={"ad": sentetik_isyeri_ad},
+            timeout=10,
+        )
+        assert isyeri_yaniti.status_code == 201, (
+            f"POST /api/v1/isyerleri 201 donmedi: {isyeri_yaniti.status_code}"
+        )
+
+        sentetik_donem = "2026-08"
+        sentetik_plan_ad = f"duman-testi-plan-{sentetik_uzanti}"
+        plan_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/planlar",
+            json={
+                "ad": sentetik_plan_ad,
+                "donem": sentetik_donem,
+                "hedef_tutar": "111.11",
+                "para_birimi": "TRY",
+                "kategori_id": kategori_id,
+            },
+            timeout=10,
+        )
+        assert plan_yaniti.status_code == 201, (
+            f"POST /api/v1/planlar 201 donmedi: {plan_yaniti.status_code}"
+        )
+        plan_id = plan_yaniti.json()["id"]
+
+        sentetik_aciklama = f"duman-testi-islem-{sentetik_uzanti}"
+        islem_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/islemler",
+            json={
+                "tur": "GIDER",
+                "islem_zamani": "2026-08-01T00:00:00+00:00",
+                "tutar": "9.99",
+                "para_birimi": "TRY",
+                "aciklama": sentetik_aciklama,
+                "kaynak_hesap_id": hesap_id,
+            },
+            timeout=10,
+        )
+        assert islem_yaniti.status_code == 201, (
+            f"POST /api/v1/islemler 201 donmedi: {islem_yaniti.status_code}"
+        )
+        islem_id = islem_yaniti.json()["id"]
+
+        hesaplar_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/hesaplar", timeout=10)
+        assert hesaplar_yaniti.status_code == 200
+        hesap_idleri = {hesap["id"] for hesap in hesaplar_yaniti.json()}
+        assert hesap_id in hesap_idleri
+
+        isyerleri_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/isyerleri", timeout=10)
+        assert isyerleri_yaniti.status_code == 200
+        isyeri_adlari = {isyeri["ad"] for isyeri in isyerleri_yaniti.json()}
+        assert sentetik_isyeri_ad in isyeri_adlari
+
+        planlar_yaniti = httpx.get(
+            f"http://127.0.0.1:{port}/api/v1/planlar?donem={sentetik_donem}", timeout=10
+        )
+        assert planlar_yaniti.status_code == 200
+        plan_idleri = {plan["id"] for plan in planlar_yaniti.json()}
+        assert plan_id in plan_idleri
+
+        islemler_yaniti = httpx.get(
+            f"http://127.0.0.1:{port}/api/v1/islemler?limit=200", timeout=10
+        )
+        assert islemler_yaniti.status_code == 200
+        islem_idleri = {islem["id"] for islem in islemler_yaniti.json()}
+        assert islem_id in islem_idleri
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=10)

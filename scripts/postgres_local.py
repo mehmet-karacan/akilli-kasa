@@ -12,6 +12,8 @@ import sys
 from pathlib import Path
 from urllib.parse import quote_plus
 
+from sqlalchemy.engine import make_url
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ENV = ROOT / ".env.postgres.local"
 COMPOSE_FILE = ROOT / "compose.postgres.local.yml"
@@ -229,6 +231,41 @@ def _contract_tests(values: dict[str, str]) -> None:
     )
 
 
+def _test_db_adi(values: dict[str, str]) -> str:
+    test_veritabani = make_url(values["AKILLI_KASA_TEST_POSTGRES_URL"]).database
+    if not test_veritabani:
+        raise SystemExit("AKILLI_KASA_TEST_POSTGRES_URL veritabani adi icermiyor")
+    return test_veritabani
+
+
+def _test_db_rol_url(values: dict[str, str], anahtar: str) -> str:
+    """Rol URL'sini secret sizdirmadan contract-test veritabanina yonlendirir."""
+    return (
+        make_url(values[anahtar])
+        .set(database=_test_db_adi(values))
+        .render_as_string(hide_password=False)
+    )
+
+
+def _role_contract_test_db(values: dict[str, str]) -> None:
+    env = _process_env(values, test_db=True)
+    env.update(
+        {
+            "AKILLI_KASA_MIGRATION_DB_URL": _test_db_rol_url(
+                values, "AKILLI_KASA_MIGRATION_DB_URL"
+            ),
+            "AKILLI_KASA_APP_DB_URL": _test_db_rol_url(values, "AKILLI_KASA_APP_DB_URL"),
+            "AKILLI_KASA_READONLY_DB_URL": _test_db_rol_url(values, "AKILLI_KASA_READONLY_DB_URL"),
+        }
+    )
+    subprocess.run(
+        [sys.executable, "scripts/postgres_roles.py", "provision-and-verify"],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+
+
 def _role_contract(values: dict[str, str]) -> None:
     env = _process_env(values)
     env.update(
@@ -249,10 +286,61 @@ def _role_contract(values: dict[str, str]) -> None:
     )
 
 
+def _serve_env(values: dict[str, str]) -> dict[str, str]:
+    env = os.environ.copy()
+    for anahtar in (
+        "POSTGRES_PASSWORD",
+        "AKILLI_KASA_TEST_POSTGRES_URL",
+        "AKILLI_KASA_MIGRATION_DB_URL",
+        "AKILLI_KASA_APP_DB_URL",
+        "AKILLI_KASA_READONLY_DB_URL",
+    ):
+        env.pop(anahtar, None)
+    env["AKILLI_KASA_CALISMA_PROFILI"] = "postgres_pilot"
+    env["AKILLI_KASA_DB_URL"] = values["AKILLI_KASA_APP_DB_URL"]
+    return env
+
+
+def _serve(values: dict[str, str], app_port: int) -> None:
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "akilli_kasa.main:app",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(app_port),
+            "--no-access-log",
+        ],
+        cwd=ROOT,
+        env=_serve_env(values),
+        check=True,
+    )
+
+
+def _app_rolu_duman_testi(values: dict[str, str]) -> None:
+    env = _process_env(values, test_db=True)
+    env["AKILLI_KASA_APP_DB_URL"] = _test_db_rol_url(values, "AKILLI_KASA_APP_DB_URL")
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/entegrasyon/test_postgresql_app_rolu_duman.py",
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--env-file", type=Path, default=DEFAULT_ENV)
     parser.add_argument("--port", type=int)
+    parser.add_argument("--app-port", type=int, default=8000)
     parser.add_argument(
         "command",
         choices=(
@@ -264,6 +352,7 @@ def main() -> int:
             "migrate",
             "test",
             "setup",
+            "serve",
         ),
     )
     args = parser.parse_args()
@@ -280,6 +369,12 @@ def main() -> int:
         _set_port(env_path, values, args.port)
         return 0
 
+    if args.command == "serve":
+        if args.app_port <= 0:
+            raise SystemExit("serve komutu icin --app-port pozitif bir tamsayi olmalidir")
+        _serve(values, args.app_port)
+        return 0
+
     if args.command in {"up", "setup"}:
         _compose_command(env_path, "up", "--detach", "--wait")
     if args.command == "down":
@@ -290,11 +385,17 @@ def main() -> int:
         _migrate(values)
     elif args.command == "test":
         _contract_tests(values)
+        _migrate(values, test_db=True)
         _role_contract(values)
+        _role_contract_test_db(values)
+        _app_rolu_duman_testi(values)
     elif args.command == "setup":
         _migrate(values)
         _contract_tests(values)
+        _migrate(values, test_db=True)
         _role_contract(values)
+        _role_contract_test_db(values)
+        _app_rolu_duman_testi(values)
         print("Yerel PostgreSQL pilot ortami hazir ve kontrat testleri basarili.")
     return 0
 
