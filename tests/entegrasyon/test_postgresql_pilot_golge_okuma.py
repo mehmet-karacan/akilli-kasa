@@ -119,9 +119,14 @@ def test_postgresql_pilot_kategori_ve_hareket_semantigi_sqlite_ile_esit() -> Non
                     _tasinabilir_payload(banka_dosyalari(source, 2026, ay))
                 )
 
-            assert _tasinabilir_payload(dashboard_ozeti(target, yil=2026)) == (
-                _tasinabilir_payload(dashboard_ozeti(source, yil=2026))
-            )
+            # kisi_borclari artik Kisisel Borclar ekranindan dogrudan PostgreSQL'e
+            # yaziliyor; SQLite'a geri ETL edilmiyor, bu yuzden karsilastirma disi
+            # birakilir (bkz. src/akilli_kasa/mutasyon/kisi_borcu.py).
+            hedef_dashboard = _tasinabilir_payload(dashboard_ozeti(target, yil=2026))
+            kaynak_dashboard = _tasinabilir_payload(dashboard_ozeti(source, yil=2026))
+            hedef_dashboard.pop("kisi_borclari", None)
+            kaynak_dashboard.pop("kisi_borclari", None)
+            assert hedef_dashboard == kaynak_dashboard
 
             for tur in ("GIDER", "GELIR"):
                 assert kategori_ozeti(target, tur, 2026) == kategori_ozeti(source, tur, 2026)

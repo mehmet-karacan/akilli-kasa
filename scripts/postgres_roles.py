@@ -27,10 +27,14 @@ APP_INSERT_TABLES = (
     "kaynak_dosya",
     "kaynak_isleme",
     "kaynak_kayit",
+    "kisi_borc_degerleme_goruntusu",
+    "kisi_borc_iliskisi",
+    "kisi_borc_kullandirimi",
+    "kisi_borc_odeme_olayi",
     "mutabakat_karari",
     "plan_kalemi",
 )
-APP_UPDATE_TABLES = ("kaynak_dosya", "kaynak_isleme")
+APP_UPDATE_TABLES = ("kaynak_dosya", "kaynak_isleme", "kisi_borc_iliskisi")
 
 
 @dataclass(frozen=True)

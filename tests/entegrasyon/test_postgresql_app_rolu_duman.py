@@ -144,8 +144,20 @@ def _yerel_test_aktorunu_hazirla() -> int:
                 )
                 session.add(bank)
                 session.flush()
+            karsi_kisi = session.scalar(
+                select(Kisi).where(Kisi.ad == "Duman", Kisi.soyad == "Test Kisisi")
+            )
+            if karsi_kisi is None:
+                karsi_kisi = Kisi(
+                    ad="Duman",
+                    soyad="Test Kisisi",
+                    olusturan_kullanici_id=migration.id,
+                    versiyon_no=1,
+                )
+                session.add(karsi_kisi)
+                session.flush()
             session.commit()
-            return bank.id
+            return bank.id, owner.kisi_id, karsi_kisi.id
     finally:
         engine.dispose()
 
@@ -156,7 +168,7 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
     assert APP_DB_URL is not None
     url = make_url(APP_DB_URL)
     assert url.username == "akilli_kasa_app"
-    test_banka_id = _yerel_test_aktorunu_hazirla()
+    test_banka_id, sahip_kisi_id, karsi_kisi_id = _yerel_test_aktorunu_hazirla()
 
     sslmode = url.query.get("sslmode", "prefer")
     if isinstance(sslmode, tuple):
@@ -307,6 +319,86 @@ def test_akilli_kasa_app_rolu_analiz_ekran_endpointlerini_basariyla_calistirir(
         assert isyeri_yaniti.status_code == 201, (
             f"POST /api/v1/isyerleri 201 donmedi: {isyeri_yaniti.status_code}"
         )
+
+        kisiler_yaniti = httpx.get(f"http://127.0.0.1:{port}/api/v1/kisiler", timeout=10)
+        assert kisiler_yaniti.status_code == 200
+        kisi_idler = {kisi["id"] for kisi in kisiler_yaniti.json()}
+        assert {sahip_kisi_id, karsi_kisi_id} <= kisi_idler
+
+        borc_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/kisi-borclari",
+            json={
+                "alacakli_kisi_id": karsi_kisi_id,
+                "borclu_kisi_id": sahip_kisi_id,
+                "deger_birimi": "USD",
+                "baslangic_tarihi": "2026-01-01",
+                "ilk_miktar": "100",
+                "aciklama": f"duman-testi-kisi-borcu-{sentetik_uzanti}",
+            },
+            timeout=10,
+        )
+        assert borc_yaniti.status_code == 201, (
+            f"POST /api/v1/kisi-borclari 201 donmedi: {borc_yaniti.status_code} {borc_yaniti.text}"
+        )
+        borc_uuid = borc_yaniti.json()["uuid"]
+        assert borc_yaniti.json()["kalan_miktar"] == 100.0
+
+        kullandirim_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/kisi-borclari/{borc_uuid}/kullandirimlar",
+            json={"tarih": "2026-01-15", "miktar": "50"},
+            timeout=10,
+        )
+        assert kullandirim_yaniti.status_code == 201, (
+            f"POST kullandirimlar 201 donmedi: {kullandirim_yaniti.status_code}"
+        )
+        assert kullandirim_yaniti.json()["kalan_miktar"] == 150.0
+
+        odeme_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/kisi-borclari/{borc_uuid}/odemeler",
+            json={
+                "tarih": "2026-02-01",
+                "odenen_miktar": "250",
+                "odeme_deger_birimi": "TRY",
+                "anapara_karsiligi_miktar": "25",
+            },
+            timeout=10,
+        )
+        assert odeme_yaniti.status_code == 201, (
+            f"POST odemeler 201 donmedi: {odeme_yaniti.status_code}"
+        )
+        assert odeme_yaniti.json()["kalan_miktar"] == 125.0
+
+        degerleme_yaniti = httpx.post(
+            f"http://127.0.0.1:{port}/api/v1/kisi-borclari/{borc_uuid}/degerleme",
+            json={"tl_birim_kuru_fiyati": "40", "kur_fiyat_kaynagi": "DUMAN_TESTI"},
+            timeout=10,
+        )
+        assert degerleme_yaniti.status_code == 201, (
+            f"POST degerleme 201 donmedi: {degerleme_yaniti.status_code}"
+        )
+        assert degerleme_yaniti.json()["son_degerleme"]["tl_karsiligi"] == 5000.0
+
+        detay_yaniti = httpx.get(
+            f"http://127.0.0.1:{port}/api/v1/kisi-borclari/{borc_uuid}", timeout=10
+        )
+        assert detay_yaniti.status_code == 200
+        assert len(detay_yaniti.json()["odemeler"]) == 1
+
+        iptal_yaniti = httpx.patch(
+            f"http://127.0.0.1:{port}/api/v1/kisi-borclari/{borc_uuid}",
+            json={"durum": "IPTAL", "aciklama": "Duman testi temizligi"},
+            timeout=10,
+        )
+        assert iptal_yaniti.status_code == 200, (
+            f"PATCH kisi-borclari 200 donmedi: {iptal_yaniti.status_code}"
+        )
+        assert iptal_yaniti.json()["durum"] == "IPTAL"
+
+        acik_kisi_borclari_yaniti = httpx.get(
+            f"http://127.0.0.1:{port}/api/v1/analiz/kisi-borclari", timeout=10
+        )
+        assert acik_kisi_borclari_yaniti.status_code == 200
+        assert borc_uuid not in {x["uuid"] for x in acik_kisi_borclari_yaniti.json()}
 
         sentetik_donem = "2026-08"
         sentetik_plan_ad = f"duman-testi-plan-{sentetik_uzanti}"

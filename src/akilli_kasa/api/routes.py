@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
@@ -34,12 +34,25 @@ from akilli_kasa.domain.models import (
 from akilli_kasa.finansal_urun.models import FinansalUrun
 from akilli_kasa.gelenler.service import GelenBelgeHatasi, GelenKayitServisi
 from akilli_kasa.ice_aktarma.service import IceAktarmaServisi
-from akilli_kasa.kisi_borcu.service import kisi_borcu_ozetleri
+from akilli_kasa.kisi_borcu.kur_onerisi import tcmb_kur_al
+from akilli_kasa.kisi_borcu.service import (
+    kisi_borcu_detayi,
+    kisi_borcu_ozetleri,
+    kisi_borcu_tumu,
+)
 from akilli_kasa.mutabakat.service import MutabakatServisi
 from akilli_kasa.mutasyon.hesap import hesap_olustur, hesaplari_listele
 from akilli_kasa.mutasyon.islem import islem_olustur, islemleri_listele
 from akilli_kasa.mutasyon.karsi_taraf import isyeri_olustur, isyerlerini_listele
 from akilli_kasa.mutasyon.kategori import kategori_olustur, kategorileri_listele
+from akilli_kasa.mutasyon.kisi_borcu import (
+    kisi_borcu_degerleme_ekle,
+    kisi_borcu_durumunu_guncelle,
+    kisi_borcu_iliskisi_olustur,
+    kisi_borcu_kullandirim_ekle,
+    kisi_borcu_odeme_ekle,
+    kisiler_listele,
+)
 from akilli_kasa.mutasyon.mutabakat import (
     mutabakat_adaylarini_listele,
     mutabakat_onayla,
@@ -98,6 +111,55 @@ class TopluSiniflandirmaGirdi(BaseModel):
     hesap_id: int
     gelir_tutari: Decimal = Field(default=Decimal("200.00"), gt=0)
     para_birimi: str = "TRY"
+
+
+class KisiBorcuOlusturGirdi(BaseModel):
+    alacakli_kisi_id: int
+    borclu_kisi_id: int
+    deger_birimi: str = Field(min_length=3, max_length=20)
+    baslangic_tarihi: date
+    ilk_miktar: Decimal = Field(gt=0)
+    aciklama: str
+    faiz_turu: str = "FAIZSIZ"
+    tl_birim_kuru_fiyati: Decimal | None = Field(default=None, gt=0)
+    tl_karsiligi: Decimal | None = Field(default=None, ge=0)
+    kur_fiyat_zamani: datetime | None = None
+    kur_fiyat_kaynagi: str | None = None
+
+
+class KisiBorcuKullandirimGirdi(BaseModel):
+    tarih: date
+    miktar: Decimal = Field(gt=0)
+    aciklama: str | None = None
+    tl_birim_kuru_fiyati: Decimal | None = Field(default=None, gt=0)
+    tl_karsiligi: Decimal | None = Field(default=None, ge=0)
+    kur_fiyat_zamani: datetime | None = None
+    kur_fiyat_kaynagi: str | None = None
+
+
+class KisiBorcuOdemeGirdi(BaseModel):
+    tarih: date
+    odenen_miktar: Decimal = Field(gt=0)
+    odeme_deger_birimi: str = Field(min_length=3, max_length=20)
+    anapara_karsiligi_miktar: Decimal = Field(gt=0)
+    odeme_turu: str = "KISMI"
+    aciklama: str | None = None
+    tl_birim_kuru_fiyati: Decimal | None = Field(default=None, gt=0)
+    tl_karsiligi: Decimal | None = Field(default=None, ge=0)
+    kur_fiyat_zamani: datetime | None = None
+    kur_fiyat_kaynagi: str | None = None
+
+
+class KisiBorcuDegerlemeGirdi(BaseModel):
+    tl_birim_kuru_fiyati: Decimal = Field(gt=0)
+    kur_fiyat_kaynagi: str
+    degerleme_zamani: datetime | None = None
+
+
+class KisiBorcuDurumGirdi(BaseModel):
+    durum: str
+    gercek_kapanis_tarihi: date | None = None
+    aciklama: str | None = None
 
 
 def _sayfa(session: Session, model, limit: int, offset: int):
@@ -575,6 +637,145 @@ def analiz_hareketler(
 @router.get("/analiz/kisi-borclari")
 def analiz_kisi_borclari(db: Session = Depends(db_oturumu)):
     return kisi_borcu_ozetleri(db)
+
+
+@router.get("/kisiler")
+def kisiler(db: Session = Depends(db_oturumu)):
+    return kisiler_listele(db)
+
+
+@router.get("/kisi-borclari")
+def kisi_borclari(db: Session = Depends(db_oturumu)):
+    return kisi_borcu_tumu(db)
+
+
+@router.get("/kisi-borclari/kur-onerisi")
+def kisi_borcu_kur_onerisi(birim: str = Query(min_length=3, max_length=3)):
+    return {"oneri": tcmb_kur_al(birim)}
+
+
+@router.get("/kisi-borclari/{kimlik}")
+def kisi_borcu_detay(kimlik: str, db: Session = Depends(db_oturumu)):
+    try:
+        return kisi_borcu_detayi(db, kimlik)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/kisi-borclari", status_code=201)
+def kisi_borcu_ekle(g: KisiBorcuOlusturGirdi, request: Request, db: Session = Depends(db_oturumu)):
+    baglam = getattr(request.state, "kullanici", None)
+    if baglam is None:
+        raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+    try:
+        return kisi_borcu_iliskisi_olustur(
+            db,
+            alacakli_kisi_id=g.alacakli_kisi_id,
+            borclu_kisi_id=g.borclu_kisi_id,
+            deger_birimi_kod=g.deger_birimi,
+            baslangic_tarihi=g.baslangic_tarihi,
+            ilk_miktar=g.ilk_miktar,
+            aciklama=g.aciklama,
+            faiz_turu=g.faiz_turu,
+            tl_birim_kuru_fiyati=g.tl_birim_kuru_fiyati,
+            tl_karsiligi=g.tl_karsiligi,
+            kur_fiyat_zamani=g.kur_fiyat_zamani,
+            kur_fiyat_kaynagi=g.kur_fiyat_kaynagi,
+            olusturan_kullanici_id=baglam.kullanici_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/kisi-borclari/{kimlik}/kullandirimlar", status_code=201)
+def kisi_borcu_kullandirim_ekle_route(
+    kimlik: str, g: KisiBorcuKullandirimGirdi, request: Request, db: Session = Depends(db_oturumu)
+):
+    baglam = getattr(request.state, "kullanici", None)
+    if baglam is None:
+        raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+    try:
+        return kisi_borcu_kullandirim_ekle(
+            db,
+            iliski_uuid=kimlik,
+            tarih=g.tarih,
+            miktar=g.miktar,
+            aciklama=g.aciklama,
+            tl_birim_kuru_fiyati=g.tl_birim_kuru_fiyati,
+            tl_karsiligi=g.tl_karsiligi,
+            kur_fiyat_zamani=g.kur_fiyat_zamani,
+            kur_fiyat_kaynagi=g.kur_fiyat_kaynagi,
+            olusturan_kullanici_id=baglam.kullanici_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/kisi-borclari/{kimlik}/odemeler", status_code=201)
+def kisi_borcu_odeme_ekle_route(
+    kimlik: str, g: KisiBorcuOdemeGirdi, request: Request, db: Session = Depends(db_oturumu)
+):
+    baglam = getattr(request.state, "kullanici", None)
+    if baglam is None:
+        raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+    try:
+        return kisi_borcu_odeme_ekle(
+            db,
+            iliski_uuid=kimlik,
+            tarih=g.tarih,
+            odenen_miktar=g.odenen_miktar,
+            odeme_deger_birimi_kod=g.odeme_deger_birimi,
+            anapara_karsiligi_miktar=g.anapara_karsiligi_miktar,
+            odeme_turu=g.odeme_turu,
+            aciklama=g.aciklama,
+            tl_birim_kuru_fiyati=g.tl_birim_kuru_fiyati,
+            tl_karsiligi=g.tl_karsiligi,
+            kur_fiyat_zamani=g.kur_fiyat_zamani,
+            kur_fiyat_kaynagi=g.kur_fiyat_kaynagi,
+            olusturan_kullanici_id=baglam.kullanici_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post("/kisi-borclari/{kimlik}/degerleme", status_code=201)
+def kisi_borcu_degerleme_ekle_route(
+    kimlik: str, g: KisiBorcuDegerlemeGirdi, request: Request, db: Session = Depends(db_oturumu)
+):
+    baglam = getattr(request.state, "kullanici", None)
+    if baglam is None:
+        raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+    try:
+        return kisi_borcu_degerleme_ekle(
+            db,
+            iliski_uuid=kimlik,
+            tl_birim_kuru_fiyati=g.tl_birim_kuru_fiyati,
+            kur_fiyat_kaynagi=g.kur_fiyat_kaynagi,
+            degerleme_zamani=g.degerleme_zamani,
+            olusturan_kullanici_id=baglam.kullanici_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.patch("/kisi-borclari/{kimlik}")
+def kisi_borcu_durum_guncelle_route(
+    kimlik: str, g: KisiBorcuDurumGirdi, request: Request, db: Session = Depends(db_oturumu)
+):
+    baglam = getattr(request.state, "kullanici", None)
+    if baglam is None:
+        raise HTTPException(503, "PostgreSQL yazma aktoru bulunamadi")
+    try:
+        return kisi_borcu_durumunu_guncelle(
+            db,
+            iliski_uuid=kimlik,
+            durum=g.durum,
+            gercek_kapanis_tarihi=g.gercek_kapanis_tarihi,
+            aciklama=g.aciklama,
+            olusturan_kullanici_id=baglam.kullanici_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.get("/analiz/finansal-urunler")
