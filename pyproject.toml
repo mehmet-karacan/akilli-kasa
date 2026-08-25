@@ -54,11 +54,19 @@ addopts = "-q"
 target-version = "py312"
 line-length = 100
 
+[tool.ruff.format]
+# belgeler/ altindaki Markdown dosyalari gercek kodu KANIT olarak birebir
+# alintilar; yeniden bicimlendirilirlerse alinti kaynakla eslesmez.
+exclude = ["belgeler/**"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/akilli_kasa/api/*.py" = ["B008"]
+# Alembic autogenerate uzun kisit ve indeks adlari uretir; uretilmis
+# migration dosyalari elle kisaltilmaz.
+"migrations_v2/versions/*.py" = ["E501"]
 
 [tool.coverage.run]
 branch = true

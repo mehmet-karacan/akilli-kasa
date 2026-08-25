@@ -323,7 +323,7 @@ class Kart(Base, TamAuditMixin):
 
     __tablename__ = "kart"
     __table_args__ = (
-        UniqueConstraint("id", "kart_hesabi_id", name="uq_kart_hesabi_bilesik"),
+        UniqueConstraint("id", "kart_hesabi_id", name="uq_kart_bilesik_hesap"),
         UniqueConstraint("kart_hesabi_id", "kart_sonu", name="uq_kart_hesabi_kart_sonu"),
         CheckConstraint("kart_sonu ~ '^[0-9]{4}$'", name="kart_sonu_gecerli"),
         CheckConstraint("kart_turu IN ('KREDI', 'BANKA')", name="kart_turu_gecerli"),

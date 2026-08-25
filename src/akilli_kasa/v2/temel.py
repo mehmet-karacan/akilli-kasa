@@ -51,15 +51,20 @@ def tablo(yasam_dongusu: YasamDongusu, aciklama: str) -> dict[str, Any]:
     """`__table_args__` sozluk parcasi uret.
 
     Her tablo yasam dongusu sinifini ve amacini bildirmek zorundadir.
+
+    Deger DUZ METIN olarak saklanir: Alembic autogenerate `info` sozlugunu
+    migration dosyasina `repr()` ile yazar ve enum uyesi gecerli Python
+    uretmez. `YasamDongusu` bir `StrEnum` oldugu icin karsilastirmalar
+    (`t.info["yasam_dongusu"] == YasamDongusu.MUTABLE`) yine calisir.
     """
 
-    return {"info": {"yasam_dongusu": yasam_dongusu, "aciklama": aciklama}}
+    return {"info": {"yasam_dongusu": yasam_dongusu.value, "aciklama": aciklama}}
 
 
 def pii(sinif: Pii) -> dict[str, Any]:
-    """Kolon `info` sozlugu uret."""
+    """Kolon `info` sozlugu uret. Deger duz metindir (bkz. `tablo`)."""
 
-    return {"pii": sinif}
+    return {"pii": sinif.value}
 
 
 class Base(DeclarativeBase):
