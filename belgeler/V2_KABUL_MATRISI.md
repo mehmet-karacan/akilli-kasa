@@ -1,6 +1,6 @@
 # V2 Kabul Matrisi
 
-**Durum:** FAZ A — BAGLAYICI
+**Durum:** FAZ A BAGLAYICI — FAZ B DURUMLARI ISLENDI (2026-08-26)
 **Otorite:** [V2_MIMARI_KARARLARI.md](V2_MIMARI_KARARLARI.md) > bu belge.
 
 Bu belge her kullanici beklentisini; kaynak dosya ailesine, domaine,
@@ -209,25 +209,25 @@ Faz ilerledikce **Durum** sutunu guncellenir.
 
 | ID | Gereksinim | Domain/tablo | Test | Kanit | Faz | Durum |
 |---|---|---|---|---|---|---|
-| `T-01` | Legacy tablolar V2 semasinda bulunmuyor | — | `G1.13` | `hesap`, `kredi`, `bordro`, `plan_kalemi` sorgusu bos | B | `TASARLANDI` |
-| `T-02` | Tek Alembic head, ayri lineage | `migrations_v2` | `G1.1`, `G1.2` | `alembic_v2 heads` tek deger | B | `TASARLANDI` |
-| `T-03` | Production runtime'da dialect dallanmasi yok | — | `dialect.name` aramasi bos | Kod taramasi | B | `TASARLANDI` |
-| `T-04` | `kaynak_kayit` unique anahtari `(kaynak_isleme_id, sira_no)` | `kaynak_kayit` | `G1.12` | Yeni parser surumu satir ekleyebiliyor | B | `TASARLANDI` |
-| `T-05` | `IMMUTABLE` tablolarda UPDATE/DELETE trigger'i calisiyor | 18 tablo | `G1.9`, `G7.2` | `EXCEPTION` firlatiyor | B | `TASARLANDI` |
+| `T-01` | Legacy tablolar V2 semasinda bulunmuyor | — | `G1.13` | 95 tabloluk V2 semasinda legacy ad yok; sozlesme testi dogruluyor | B | **`DOGRULANDI`** |
+| `T-02` | Tek Alembic head, ayri lineage | `migrations_v2` | `G1.1`, `G1.2` | `migrations_v2` tek base tek head; eski lineage'a revision eklenmedi | B | **`DOGRULANDI`** |
+| `T-03` | Production runtime'da dialect dallanmasi yok | `v2/oturum.py` | `dialect.name` aramasi bos | V2 paketinde dallanma yok; SQLite baglantisi `ValueError` ile reddediliyor | B | **`DOGRULANDI`** |
+| `T-04` | `kaynak_kayit` unique anahtari `(kaynak_isleme_id, sira_no)` | `kaynak_kayit` | `G1.12` | Canli DB testi: yeni isleme ayni `sira_no` ile kendi satirini uretti | B | **`DOGRULANDI`** |
+| `T-05` | `IMMUTABLE` tablolarda UPDATE/DELETE trigger'i calisiyor | 20 tablo | `G1.9`, `G7.2` | 58 tetikleyici kurulu; canli DB'de `EXCEPTION` firlatiyor. Uygulama rolu ayrica grant almiyor (G1.19) | B | **`DOGRULANDI`** |
 | `T-06` | Sayfa bazli OCR fallback | Parser | Karma belge fixture'i | Metinsiz sayfa OCR ile okunuyor | C | `TASARLANDI` |
 | `T-07` | Merkezi surumlu regex registry | `desen_registry.py` | Parser icinde `re.compile` yok | Kod taramasi | C | `TASARLANDI` |
 | `T-08` | OCR ve alan guveni ayri | `kaynak_kayit` | `P-06` | Iki ayri kolon dolu | C | `TASARLANDI` |
-| `T-09` | Anahtarli HMAC cozumleme | `finansal_urun_referansi` | `G2.4` | Anahtar DB ve repo disinda | B | `TASARLANDI` |
-| `T-10` | Tam kimlikleyici hicbir kolonda acik degil | Tumu | Sema taramasi + `R-01` | `IBAN_FULL` deseni hicbir kolonda eslesmiyor | B, C | `TASARLANDI` |
+| `T-09` | Anahtarli HMAC cozumleme | `finansal_urun_referansi` | `G2.4` | Sema hazir (`referans_hmac`, `hmac_anahtar_surumu`); anahtar uretimi ve secret store R-02 karariyla acik | B | `UYGULANDI` (anahtar yonetimi acik) |
+| `T-10` | Tam kimlikleyici hicbir kolonda acik degil | Tumu | Sema taramasi + `R-01` | Sema tarafinda dogrulandi: yalniz `CHAR(4)` son dort ve HMAC; dosya adi/yolu sifreli. Parser tarafi Faz C | B, C | `UYGULANDI` |
 | `T-11` | NFC yol normalizasyonu | Manifest tarayici | `T-08` fixture | NFD yol ayni dosya olarak taniniyor | C | `TASARLANDI` |
 | `T-12` | Parser commit/delete yapmiyor | Parser | `P-11`, `P-12` | Kod taramasi: parser icinde `commit`/`delete` yok | C | `TASARLANDI` |
-| `T-13` | mypy paket kokunu kapsiyor | `pyproject.toml` | `mypy` kapsam sayaci | 25 degil, tum modul | B | `TASARLANDI` |
-| `T-14` | PostgreSQL testleri atlanmiyor | `tests/entegrasyon` | `G1.15` | `pytest -rs` ciktisinda PostgreSQL SKIPPED yok | B | `TASARLANDI` |
+| `T-13` | mypy paket kokunu kapsiyor | `pyproject.toml` | `mypy` kapsam sayaci | 25 -> 50 dosya; `src/akilli_kasa/v2` tamami dahil. Legacy moduller hala disarida | B | `UYGULANDI` (kismi) |
+| `T-14` | PostgreSQL testleri atlanmiyor | `tests/entegrasyon` | `G1.15` | V2 sozlesme testlerinin atlanan sayisi 0; baglanti yoksa acik hatayla basarisiz. Legacy 4 skip Faz E'de kalkacak | B | **`DOGRULANDI`** (V2 icin) |
 | `T-15` | Parser/validator kapsami >= %90 | Parser modulleri | `G4.4` | Coverage raporu | C | `TASARLANDI` |
 | `T-16` | Frontend moduler; dosya <= 400 satir | `arayuz/kod/**` | `F-02`, `F-03` | Arayuz testi | F | `TASARLANDI` |
 | `T-17` | Responsive ve a11y kriterleri | Arayuz | `RS-01..RS-05`, `E-01..E-10` | Genisletilmis `test_arayuz_responsive.py` | F | `TASARLANDI` |
-| `T-18` | Global 2026 tarih tabani yok | `analiz`, `api` | `?yil=2022` 200 doner | Duman testi | B, F | `TASARLANDI` |
-| `T-19` | Finans disi arsiv canonical akista yok | `belge_siniflandirma` | Trigger testi | `NON_FINANCIAL_ARCHIVE` -> `islem_kaynagi` uretilemiyor | B | `TASARLANDI` |
+| `T-18` | Global 2026 tarih tabani yok | `v2` sema, `analiz`, `api` | `?yil=2022` 200 doner | V2 semasinda 2026 tabani yok (`donem_yili BETWEEN 1900 AND 2999`); API karsiligi Faz F | B, F | `UYGULANDI` (sema) |
+| `T-19` | Finans disi arsiv canonical akista yok | `belge_siniflandirma` | Trigger testi | Canli DB: `NON_FINANCIAL_ARCHIVE` ve `ICE_AKTARILMAYACAK` reddedildi, `AUTHORITATIVE_STATEMENT_SOURCE` kabul edildi | B | **`DOGRULANDI`** |
 | `T-20` | Manuel onaylar reset'te korunuyor | Ayri export | Faz C tasarimi | Export/import tur-tur dogrulaniyor | C | `TASARLANDI` |
 
 ---
@@ -239,7 +239,7 @@ Faz ilerledikce **Durum** sutunu guncellenir.
 | `S-01` | P3 alan hicbir API cevabinda yok | Sema + uc testi | Response semasinda P3 alan yok | F | `TASARLANDI` |
 | `S-02` | P2/P3 alan loglanmiyor | `R-03` filtresi | Log filtresi testi | B | `TASARLANDI` |
 | `S-03` | Denetim ozeti allowlist'ten geciyor | Mevcut test korunur | `DenetimOzetiHatasi` firlatiyor | B | `TASARLANDI` |
-| `S-04` | Uygulama rolu DDL tasimiyor | `G1.16` | Rol duman testi | B | `TASARLANDI` |
+| `S-04` | Uygulama rolu DDL tasimiyor | `G1.16` | Uygulama rolu DDL almadi; migration rolu CREATEDB tasimiyor (restore denemesinde dogrulandi) | B | **`DOGRULANDI`** |
 | `S-05` | Uygulama rolu eski DB'ye baglanamiyor | `G1.18` | Baglanti reddi | E | `TASARLANDI` |
 | `S-06` | RAR arsiv guvenligi (`A-01..A-07`) | Hata enjeksiyonu | Path traversal ve bomba reddediliyor | C | `TASARLANDI` |
 | `S-07` | Destructive komut token'siz calismiyor | Script testi | Cikis kodu 1, yazma yok | E | `TASARLANDI` |
@@ -271,6 +271,34 @@ Faz ilerledikce **Durum** sutunu guncellenir.
 | Hicbir production kod, migration veya gercek veri degisikligi yapilmadi | Yalniz `belgeler/**`, `.github`, `.githooks`, `.gitignore` degisti | **`DOGRULANDI`** |
 | `git diff --check` temiz | Her commit oncesi calistirildi | **`DOGRULANDI`** |
 | Faz B'ye otomatik gecilmedi | `AKTIF_GOREV.md` durumu | **`DOGRULANDI`** |
+
+---
+
+## 4.1 Faz B uygulama durumu (2026-08-26)
+
+Faz B'de kurulan ve **calisir durumda dogrulanan** yapilar:
+
+```text
+95 V2 tablosu, ayri akilli_kasa_v2 veritabaninda
+migrations_v2 / alembic_v2.ini  tek base, tek head
+320 CHECK, 175 UNIQUE, 157 FK, 437 indeks, 0 float kolon
+58 yazma koruma tetikleyicisi (20 IMMUTABLE + 37 APPEND_ONLY + 1 politika)
+99 yasam dongusunden turetilmis GRANT ifadesi
+7 sistem katalogu, idempotent seed
+562 test gecti (205'ten), kapsam %81.31 (%80.00'den)
+```
+
+**Faz B'de KAPSAM DISI birakilanlar** (ayri fazlara ait):
+
+| Konu | Neden | Faz |
+|---|---|---|
+| HMAC anahtari uretimi ve secret store | R-02 karari acik; sema hazir, anahtar yonetimi ayri | B sonu / C |
+| Parser, normalizer, validator | Ice aktarma platformu | C |
+| Gercek kaynak parser'lari | Kaynak belge ailesi bazli | D |
+| Gercek veri importu | Kaynak kanitlardan uretim | E |
+| `/api/v2` ve moduler arayuz | API ve UI | F |
+| Yatirim ve ajan islevselligi | Sema kuruldu, islevsellik ayri onay gerektiriyor | G |
+| Legacy runtime'in emekliye ayrilmasi | Cutover G9'da; legacy bugun calismaya devam ediyor | E |
 
 ---
 

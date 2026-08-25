@@ -2,7 +2,7 @@
 
 ## Durum
 
-**FAZ A TAMAMLANDI — FAZ B KULLANICI ONAYI BEKLIYOR**
+**FAZ B TAMAMLANDI — FAZ C KULLANICI ONAYI BEKLIYOR**
 
 ## Repository
 
@@ -1065,8 +1065,87 @@ Bu noktalar production değişikliği gerektirmez; Faz A belgesinde seçenek, ö
 
 ---
 
-## 18. Sonraki görev
+## 18. Faz B — Yapılanlar (2026-08-26)
+
+Faz B kullanıcı onayıyla uygulandı. Ayrı V2 veritabanı, ayrı model seti ve
+ayrı migration lineage kuruldu. **Legacy runtime'a dokunulmadı ve gerçek
+veri işlenmedi.**
+
+### 18.1 Kurulan yapı
+
+| Alan | Sonuç |
+|---|---|
+| V2 paketi | `src/akilli_kasa/v2/` — ayrı `Base`, SQLite dallanması yok |
+| Tablo | 95 (D1–D12 domainlerinin tamamı) |
+| Migration | `migrations_v2/` + `alembic_v2.ini`, tek base tek head |
+| Veritabanı | `akilli_kasa_v2` (ayrı DB, ayrı roller) |
+| Kısıt | 320 CHECK, 175 UNIQUE, 157 FK, 437 indeks, 0 float kolon |
+| Koruma | 58 tetikleyici (20 IMMUTABLE + 37 APPEND_ONLY + 1 politika) |
+| Yetki | 99 GRANT ifadesi, yaşam döngüsünden türetiliyor |
+| Seed | 7 sistem kataloğu, idempotent |
+| Test | 205 → **562 passed**, kapsam %80.00 → **%81.31** |
+| mypy | 25 → **50 dosya** (V2 paketinin tamamı dahil) |
+
+### 18.2 Faz A bulgularının şema karşılıkları
+
+| Bulgu | Faz B'de ne yapıldı |
+|---|---|
+| `B-05` | V2 tek model seti; legacy tablo adlarından hiçbiri V2'de yok |
+| `B-06` | `kaynak_kayit` artık `sayfa_no`, `konum_kaniti`, `bolum_baglami`, ayrı OCR/alan güveni taşıyor |
+| `B-07` | Tekillik `(kaynak_isleme_id, sira_no)` oldu. Canlı DB testi: yeni parser sürümü aynı `sira_no` ile kendi satırını üretebildi — eski satır yerinde kaldı |
+| `B-08` | Parser kimliği yalnızca `kaynak_isleme` üzerinde; `kaynak_dosya` bu alanları taşımıyor |
+| `B-09` | Dosya adı ve yolu `P3` ve şifreli (`BYTEA`); sunumda türetilmiş `gorunen_ad` |
+| `B-11` | `kart_ekstresi_satiri.kart_id` eklendi + iki bileşik FK ile yanlış karta bağlanma imkânsız; kart bilinmiyorsa satır kaybolmuyor (`KART_BELIRSIZ`) |
+| `B-18` | `kredi_taksiti_bileseni` ayrı tabloda; ayrışmamış bileşen için **satır yazılmıyor** (`0` yazma pratiği bitti) |
+| `B-20` | `kredi_odeme_plani` revizyonlu ve APPEND_ONLY; kısmi tekil indeks yalnız bir `GECERLI` revizyona izin veriyor |
+| `B-23` | V2 şemasında 2026 tabanı yok (`donem_yili BETWEEN 1900 AND 2999`) |
+| `B-26` | `referans_hmac` + `hmac_anahtar_surumu` kolonları eklendi (anahtar yönetimi R-02 ile açık) |
+| `B-30` | V2 paketinde dialect dallanması yok; SQLite bağlantısı `ValueError` ile reddediliyor |
+| `B-31` | `kaynak_dosya.manifest_yol_hmac` NFC normalize yol üzerinden |
+| `B-03` | V2 PostgreSQL testleri **atlanmıyor**; bağlantı yoksa açık hatayla başarısız oluyor |
+| `B-04` | CI ve hook devre dışı; V2 head değeri tek yerden okunuyor |
+
+### 18.3 Doğrulanan kapılar
 
 ```text
-Faz B: temiz PostgreSQL V2 şema, tek model seti ve migration lineage uygulaması.
+G0   yedek restore edilebilirligi kanitlandi (11 olcum birebir esitlendi)
+G1   sema, migration, kisit, tetikleyici ve rol sozlesmesi
+G1.3 sifirdan upgrade head -> 96 tablo
+G1.4 downgrade base -> 1 tablo, yeniden upgrade -> 96 tablo
+G1.9 IMMUTABLE UPDATE/DELETE canli DB'de reddedildi
+G1.10 APPEND_ONLY DELETE ve is kolonu UPDATE'i reddedildi
+G1.15 V2 PostgreSQL testlerinin atlanan sayisi 0
+G1.16 uygulama rolu DDL almadi; migration rolu CREATEDB tasimiyor
+G1.19 IMMUTABLE tabloda UPDATE/DELETE grant'i yok
+G2.1 seed ikinci kosuda sifir degisiklik uretti
+G2.2 seed sonrasi finansal tablolar bos
+G2.3 yedi katalogun satir sayilari beklenenle esitlendi
 ```
+
+### 18.4 Faz B'de yapılmayanlar
+
+- Gerçek veri **işlenmedi**; V2 veritabanında yalnız sistem katalogları var.
+- Legacy runtime **değiştirilmedi**; `src/akilli_kasa/domain` ve `*_hedef`
+  modülleri olduğu gibi çalışmaya devam ediyor.
+- Legacy veritabanına **dokunulmadı**.
+- HMAC anahtarı **üretilmedi**; şema hazır, anahtar yönetimi `R-02`
+  kararına bağlı.
+- Parser, API ve arayüz **yazılmadı** (Faz C, D, F).
+- Cutover **yapılmadı**; legacy hâlâ aktif runtime.
+
+---
+
+## 19. Sonraki görev
+
+```text
+Faz C: ice aktarma platformu — detector/parser/normalizer/validator registry,
+sayfa bazli OCR fallback, karantina ve manuel cozumleme, sentetik golden
+fixture'lar, tek import orkestratoru.
+```
+
+Faz C'ye geçiş **açık kullanıcı onayı** gerektirir.
+
+Faz C öncesi kapatılması önerilen açık nokta: `R-02` HMAC anahtar yönetimi
+(macOS Keychain birincil, `0600` dosya fallback). Parser'lar ürün
+çözümlemesi için `referans_hmac` üretmek zorunda olduğundan bu karar
+Faz C'nin girdisidir.
