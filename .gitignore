@@ -26,3 +26,10 @@ veriler/hatali/*
 veriler/yedekler/*
 veriler/gecis-manifestleri/*
 !veriler/gecis-manifestleri/.gitkeep
+
+# Ozel kaynak katalogu ve inceleme dosyalari (asla commit edilmez)
+AKILLI_KASA_KAYNAK_KATALOGU.json
+AKILLI_KASA_MIMARI_INCELEME.md
+AKILLI_KASA_REGEX_VE_DOGRULAMA_KATALOGU.md
+Akilli_Kasa_Tum_Bilgilerim/
+tmp/
