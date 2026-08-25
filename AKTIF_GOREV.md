@@ -1,604 +1,1072 @@
-# Aktif Gorev
+# AKTİF GÖREV
 
 ## Durum
-DEVAM EDIYOR
 
-## Hedef
-Onaylanan mimari denetim planini sirali kabul kapilariyla uygulamak. P0 baseline,
-veri guvenligi ve karar kilidi tamamlanarak P1 zorunlu CI/yoneisim asamasina gecildi.
-Cloud veritabani hazirliginda PostgreSQL saglayici, sema standardi, hedef veri modeli
-ve sifir finans farkli gecis kapilari PG0 seviyesinde tanimlandi.
+**FAZ A TAMAMLANDI — FAZ B KULLANICI ONAYI BEKLIYOR**
 
-PG2 kimlik dilimi icin Etkinlik Yonetim tablo disiplini referans alinarak yeni karar
-kilidi olusturuldu. Ayri `aktor` tablosu kullanilmayacak; audit baglari dogrudan
-`kullanici` kaydina gidecek. Her tabloda ilk kolon sayisal `id`, tasinabilir dis kimlik
-olarak audit blogundan hemen once degismez `uuid` olacak. `aktif_mi`, `silindi_mi` ve
-`durum` alanlari her tabloya mekanik eklenmeyecek; tabloya ozel yasam dongusu ile
-secilerek kullanilacak. Uygulama sirasi ve ilk tablo sozlesmeleri
-`belgeler/POSTGRESQL_KIMLIK_YETKI_VE_DENETIM_TASARIM_PLANI.md` dosyasindadir.
-Tum personel, bordro, banka, hesap, kart, kredi, taksit, ekstre, hareket, belge,
-mutabakat ve snapshot tablolari icin ust domain haritasi
-`belgeler/POSTGRESQL_NIHAI_TABLO_TASARIM_PLANI.md` dosyasinda kilitlenmistir. Kredi,
-kredi karti ve banka hesabi ayri tablolardir; kredi/kart taksiti ile gercek odeme
-ayri tablolarda kanitli baglarla izlenir.
+## Repository
 
-## Kapsam
-Local profil korunurken cloud profile gecis icin olcum, yedek/restore, ADR, CI,
-reproducible runtime, mimari portlar, veri butunlugu, asenkron belge isleme,
-moduler frontend, guvenlik, staging ve kontrollu cutover kapilari.
+```text
+https://github.com/mehmet-karacan/akilli-kasa
+```
 
-## Kapsam Disi
-Ilk harici kullaniciya kadar multi-tenant, public SaaS, LLM ve banka API entegrasyonlari.
+İnceleme başlangıç referansı:
 
-## Kabul Kriterleri
-Her asama kendi kabul kriterleri, geri donus plani, testleri ve veri guvenligi
-dogrulamasiyla tamamlanir. P0-P8 bitmeden gercek veri cloud'a tasinmaz; aciklanamayan
-finans farkinda cutover yapilmaz.
+```text
+branch: main
+commit: 52dcbd3517b6ed67369a79b1c7a35ca4d7185d2a
+```
 
-## Yapilanlar
-PostgreSQL cloud hedefi mevcut FastAPI ve senkron SQLAlchemy mimarisi uzerinden ayrintili
-incelendi. Cloudflare D1'in PostgreSQL olmadigi, Hyperdrive'in dis veritabani icin
-baglanti katmani oldugu ve ilk fazda Python Container'a ek gateway getirmemesi gerektigi
-kararlastirildi. Neon AWS Frankfurt, Cloudflare Container'dan TLS ve psycopg 3 ile
-dogrudan baglanilacak ilk saglayici olarak ADR-0016'da kaydedildi; gercek cloud kaynagi
-ve veri henuz olusturulmadi.
-`POSTGRESQL_SEMA_ANAYASASI.md` ile tablo/kolon sirasi, BIGINT identity, foreign key,
-NUMERIC, TIMESTAMPTZ/DATE, JSONB, kullanici tabanli audit, PII, constraint, indeks ve
-migration kurallari sabitlendi. `POSTGRESQL_HEDEF_VERI_MODELI.md` kisi, kullanici,
-personel, istihdam, isveren/kurum, bordro, bordro kalemi, ucret sozlesmesi, yan hak,
-finansal urun, kaynak isleme ve borc snapshot sinirlarini tanimladi. Bordro banka maas
-gelirinden ayri kanit olarak kalir ve canonical hareketle mutabakat bagi kurar.
-`POSTGRESQL_GECIS_VE_DOGRULAMA_PLANI.md` PG0-PG9 kapilarini, cift SQLite/PostgreSQL test
-profilini, tekrar calistirilabilir ETL'yi, bordro/finansal urun backfill'ini, finansal
-invariant matrisini, restore tatbikatini, cutover ve rollback yolunu belirledi.
-Mevcut banka hesap/kart/kredi parser'lari ve analiz katmani kolon seviyesinde yeniden
-denetlendi. `POSTGRESQL_FINANSAL_DOMAIN_SOZLUGU.md` kurum, sube, urun sahipligi, maskeli
-referans, banka hesabi, ek hesap, kart hesabi, fiziksel/sanal kart, hesap/kart ekstresi,
-ekstre satiri, kart/kredi taksiti, karsi taraf, canonical islem bileseni, bakiye, kart
-durumu ve borc snapshot tablolarini tanimladi. Kart hesabi ile kart, ekstre satiri ile
-canonical hareket, bakiye/borc ile gelir-gider birbirinden ayrildi. Mevcut gecis
-hesaplarinin hedefte kanitli karsi taraf ve karsi banka hesabina donusumu belirlendi.
-Finansal domain belge genisletmesi sonrasi 82 test, Ruff, format, mypy, Alembic
-head/current, Markdown kod citi ve diff kontrolleri basarili oldu.
-PG1 baglanti uyumlulugu uygulandi. Psycopg 3, local/cloud veritabani profil dogrulamasi,
-PostgreSQL icin sinirli pool, baglanti ve sorgu timeout'u; SQLite'a ozel Alembic batch
-secimi eklendi. Gecici PostgreSQL 17 Docker veritabaninda SQLAlchemy bos sema kurulumu,
-NUMERIC/timezone tipleri ve Alembic upgrade-downgrade-upgrade zinciri dogrulandi.
-SQLite ve gercek PostgreSQL testleri birlikte 90 testle gecti; gecici test container'i
-kaldirildi. Ayrintilar `POSTGRESQL_PG1_UYUMLULUK.md` dosyasindadir. Gercek finans verisi
-ve cloud veritabani olusturulmadi.
-D1 kimlik cekirdegi son karara gore duzeltildi. Ayri `aktor` ve `public_id` yoktur;
-`kisi`, `kullanici`, IdP bagi, temporal rol/yetki ve append-only denetim olaylari
-dogrudan `kullanici` kimligine baglidir. Uc credentialless teknik kullanici iki asamali
-bootstrap ile olusturulur. Yeni kayit UUIDv4, legacy backfill UUIDv5 kullanir; UUID
-degisikligi ve denetim olayi UPDATE/DELETE islemleri DB tetikleyicisiyle engellenir.
-D2 kisi borcu dilimi eklendi. Borc iliskisi, kullandirim, odeme ve tarihli TL degerleme
-ayridir. TRY, USD, EUR ile gram/ceyrek/yarim/tam altin birimleri katalogda bulunur.
-Ana borc miktari kendi biriminde korunur; kur veya altin fiyati yalniz kaynak ve zaman
-damgali degerlemedir. Gercek kisi borcu verisi henuz eklenmemistir. SQLite ve gecici
-PostgreSQL 17 migration zincirleri gecer; cloud'a veri tasinmamistir.
-M0-M14 tamamlandi; cok formatli import, yerel OCR, finansal aday onayi ve panel eklendi.
-Panel `hesap.mkaracan.com` adresinde Cloudflare Tunnel ve hesap e-postasi ile sinirli
-Cloudflare Access politikasi arkasinda yayinlandi. Uygulama ve tunel macOS oturumunda
-LaunchAgent olarak otomatik baslar.
-Ana ekran salt-okunur Dashboard olarak yenilendi. Aylik gelir/gider grafigi, ayri gelir
-ve gider kategori listeleri, gider halka grafigi, son islemler ve onay bekleyen kayit
-uyarisi eklendi.
-Onayli kategori agaci ve deterministik metin kurallari eklendi. Kategorisiz islemler
-otomatik olarak uygun alt kategoriye, eslesmeyenler `Diger gider` veya `Diger gelir`
-kategorisine atanir. Bakiye bildirimleri rapor disi, kart odemeleri transfer sayilir.
-Is Bankasi PDF hesap ozeti icin banka parser'i eklendi. 1 Ocak 2026 oncesi kayitlar
-atlanir; dosya hash'i ve islem parmak izi tekrar aktarimi engeller. Gercek ekstre Git
-disindaki yerel ham havuza alindi ve mutabakat olmadan finans toplamlarina eklenmez.
-Kategori ve son islem ikonlari ortak cizgi tabanli SVG ailesine gecirildi. Turkce buyuk
-`I` ile baslayan ilac aciklamalari da saglik kategorisine alindi.
-Is Bankasi kredi karti PDF ekstre profili eklendi. Harcama, iade, kart odemesi ve taksit
-bilgileri ayrilir; onceki donem borcu, limit ve ekstre toplamlari hareket sayilmaz.
-Gercek kart ekstreleri ve ekran goruntuleri Git disindaki yerel kasada saklanir. Kart
-kullanima kapali, kalan sigorta taksitleri tamamlanana kadar aktif yukumluluk olarak
-izlenir. Kalan taksitler `Sigorta > Diger sigorta` plan kalemlerine kaydedildi.
-Ikinci Is Bankasi Black karti ayri hesap olarak yerel kasaya eklendi. Aylik ekstreleri
-ham hareket havuzuna alindi; gelecek donem taksit toplamlari gerceklesen giderlerden
-ayri plan kalemleri olarak tutuldu.
-Kullanici onayi kesim noktasina kadar toplu uygulandi. Kart hareketleri once islenir,
-kart odemeleri transfer olur, banka hareketleri isaretli yonunu korur. Ayni ekstredeki
-gercek tekrarlar korunur; yalniz farkli kaynaklardaki guclu eslesmeler bir canonical
-islemde birlesir. Sifir tutarli puan/bilgi satirlari finansal aday sayilmaz.
-Black kart bekleyen grubu kullanici onayiyla canonical akisa alindi. Sonraki kredi
-belgeleri bu onay kesim noktasinin disinda tutuldu.
-Is Bankasi kredi odeme plani icin ayri `kredi` ve `kredi_taksiti` modeli eklendi. Kredi
-anaparasi, faiz, KKDF, BSMV, kalan anapara, odeme tarihi/tutari ve taksit durumu ayri
-alanlarda tutulur. Kalan kredi bakiyesi gider toplamlarina tek seferde yazilmaz; bekleyen
-taksitler nakit akis planina eklenir. Ayni dosya tekrar islenmez, yeni plan mevcut kredi
-kaydini gunceller.
-Halkbank hesap ozeti icin 1 Ocak 2026 tarih filtresi, imzali tutar yonu, bakiye,
-aciklama, hesap referansi ve banka bazli parmak izi koruyan parser eklendi. Mobil kredi
-ozeti ayri borc hesabi olarak yerel kayda alindi. Tam odeme plani olmadigi icin yalniz
-bilinen sonraki taksit planlandi; kalan aylar icin veri uydurulmadi.
-Halkbank Paraf kredi karti ekstresi profili eklendi. Kapali kartin ekstre hareketleri
-aktarilip kullanici onayiyla canonical akisa alindi. Kapali kart pasif, kullanilmamis
-ve borcsuz mevcut kart aktif olarak kaydedildi; kart limitleri finansal hareketten ayri
-hesap ozelliginde tutulur. Halkbank icin hesap, kredi ve kart veri toplama tamamlandi.
+Çalışmaya başlarken gerçek `HEAD` değerini tekrar doğrula. Kullanıcının senden önce yaptığı değişiklikleri resetleme, silme veya üzerine yazma.
 
-Yerel PostgreSQL uygulama runtime prova kapisi tamamlandi. `scripts/postgres_local.py serve
---app-port` gercek FastAPI uygulamasini `postgres_pilot` profilinde yalniz
-`AKILLI_KASA_APP_DB_URL` uygulama rolu baglantisiyla baslatir; migration/admin URL
-runtime surecine hic verilmez. Izole contract-test PostgreSQL veritabaninda
-`akilli_kasa_app` current_user dogrulandi. Gercek uvicorn sureci uzerinden uygulamanin
-20 okuma ve 11 yazma route'u sentetik verilerle basariyla calisti; saglik kontrolu de
-ayrica 200 dondu. Yazma kapsami katalog, hesap, plan, canonical islem, belge kabul ve
-dizin tarama, tekil/toplu aday onayi ile mutabakat onay/red akisini icerir. Canli yerel
-`127.0.0.1:8000` sunucusunda saglik ve dashboard 200 dondu; `pg_stat_activity` uygulama
-baglantisinin `akilli_kasa_app` rolunu kullandigini dogruladi. `aylik_ozet` ve
-`plan_durumu` servisleri SQLite'a ozel `strftime` yerine
-motor-bagimsiz `extract(year/month, ...)` kullanacak sekilde guncellendi. SQLite geri
-donus kaynagi olarak korunur. Normalize hedef okuma/yazma, belge kanit zinciri, aday
-onayi, mutabakat karari ve plan aktarim kapilari kapatildiktan sonra kalici yerel
-runtime PostgreSQL'e alinmistir. Ayrinti
-`belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` ilerleme gunlugundedir.
+---
 
-Yerel PostgreSQL app rolu genel tablo DML yetkisinden cikarildi. Yalniz API route'larinin
-gercekte yazdigi 16 tabloya INSERT, kaynak dosya/isleme yasam dongusu icin iki tabloya
-UPDATE ve bunlarin kimlik dizilerine erisim verilir; DELETE yetkisi yoktur. Kisi,
-kullanici, rol ve yetki kataloglarina yazma metadata kontratiyla reddedilir. Contract
-fixture kurulumu izole test yonetici baglantisina tasindi; gercek uvicorn test cocugu
-yalniz app URL'sini alir. Daraltilmis yetkiler canli yerel veritabanina uygulandi ve
-tum API duman testi yeniden gecti.
+## 1. Görevin amacı
 
-PostgreSQL salt-okunur runtime dilimi genisletildi. Finansal urun katalogu, bordrolar,
-guncel borc, hesap ozeti ve banka/kart/kredi detaylari normalize hedef tablolardan
-okunur. Urun aciklamalari hedef ETL'ye dahil edildi. Yan hak cuzdan ve hareketleri
-idempotent pilot aktarimiyla canonical islem UUID'lerine baglandi. Yillik ve aylik
-hesap/banka gorunumleri ile tum dashboard payload'i SQLite/PostgreSQL golge okumada
-esittir. Kalici yerel runtime PostgreSQL'dir; SQLite geri donus kaynagidir.
+Akıllı Kasa’yı yalnız borç/toplam gösteren bir panelden; banka hesabı, kredi kartı, fiziksel/sanal/ek kart, kredi, kişiler arası borç, bordro, yaklaşan ödeme, hatırlatma, yatırım ve gelecekteki ajan/Hermes/Harness önerilerini kanıtlı biçimde yönetebilen **yerel-first kişisel finans işletim sistemine** dönüştürecek V2 mimarisini kilitle.
 
-Bu dilimin kalite kapisi 19 Agustos 2026 tarihinde 158 basarili, 4 kosullu atlanan
-test ve `%80,22` kapsam ile gecti. Ruff bicim/lint, mypy, PostgreSQL migration
-upgrade/downgrade, migration/app/readonly rol kontrati ve gercek pilot golge okuma
-provalari basarilidir.
+Bu çalıştırmada üretim kodu, migration, gerçek veri importu veya veritabanı sıfırlaması yapma. Önce mimari, veri sözlüğü, dosya eşleştirme sözleşmesi, API/UI contract’ı ve güvenli cutover planı hazırlanacak ve birbiriyle tutarlı hale getirilecek.
 
-PostgreSQL mutasyonlarinin ilk dilimi basladi. Pilot runtime icin bordro sahibinin kisi
-kaydina bagli, IdP'siz ve yalniz yerelde kullanilan `local-owner` insan aktoru
-idempotent ve denetimli bicimde olusturuldu. Kategori ve isyeri kataloglarinin GET/POST
-akislari artik PostgreSQL'de `kategori_tanimi` ve `karsi_taraf` hedeflerine, UUID ve
-olusturan kullanici bilgisiyle yazar. Gercek app rolu duman testi gecmistir. Plan-kategori
-FK'si `e2f4a6b8c901` migration'i ile ayri `kategori_tanimi_id` alanina tasindi; legacy
-`kategori_id` ile normalize kimlik birbirine karistirilmadi. PostgreSQL plan GET/POST
-akisi normalize kategori, `local-owner`, UUID ve versiyon bilgisiyle calisir. Ayni
-donem/kategori/ad tekrari hem servis hem veritabani seviyesinde engellenir. SQLite ile
-PostgreSQL sifreli/custom yedeklerden sonra ayni head'e alinmis, on domain pilot verify
-kosusu sifir finans farki ve sifir yetim foreign key ile gecmistir. Hesap ve canonical
-islem mutasyon dilimi de uygulama katmaninda tamamlandi:
-PostgreSQL `/hesaplar` akisi banka kurumu, ortak finansal urun, banka hesabi alt turu
-ve insan sahipligini tek transaction'da yazar; `/islemler` akisi canonical baslik ile
-iki ayagi varlik, borc, gelir/gider etkisi veya harici taraf semantigiyle yazar. Legacy
-sayisal hesap kimligi normalize urun kimligiymis gibi kullanilmaz. Temiz PostgreSQL
-contract veritabaninda gercek `akilli_kasa_app` rolu ile hesap -> hareket POST/GET
-duman testi gecmistir. Belge kabul/onay mutasyonlari normalize kaynak isleme, ham
-kayit, canonical islem, iki ayak, kategori ve karsi taraf baglariyla hedefe alinmistir.
+Bu görev yalnız Markdown/README incelemesi değildir. Kod, modeller, migration’lar, API, parser’lar, ETL scriptleri, testler ve arayüz gerçek davranışı birlikte incelenmelidir.
 
-## Testler ve Sonuclari
-FINANSAL_URUN dilimi `2ad38a7b42e4` migration'i ile tamamlandi. Ortak urun kimligi,
-temporal sahiplik ve maskeli referans semasi SQLite ile PostgreSQL 17'de gecti. Gercek
-10 urun Git disi eslemeyle atomik ve idempotent aktarildi; uc eski placeholder ile
-gecis hesaplari disarida,
-yetim FK ve tam referans sizintisi sifir, canonical hareket farki sifir ve API golge
-okumasi esittir. Custom dump ayri PostgreSQL veritabanina geri yuklenip ayni verify
-tekrar calistirildi. Alt tip ayrintilari uydurulmadi ve `BANKA_KART`/`KREDI` dilimleri
-icin acik `BEKLIYOR` durumunda birakildi. Cloud'a veri cikmadi; SQLite tek uygulama
-yazma otoritesidir.
+---
 
-BANKA_KART cekirdek dilimi `c1a0b95abf10` migration'i ile tamamlandi. Uc gercek banka
-hesabi, bes kart hesabi ve fiziksel kart, bes tarihli kart limit goruntusu ile bir ek
-hesap ve kaynakli borc goruntusu PostgreSQL pilotuna atomik/idempotent aktarildi. Uc
-eski placeholder hesap kapsamin disinda kaldi. Yetim FK ve canonical hareket farki
-sifir, salt-okunur golge katalog bire bir, ikinci kosu sifir yeni satirdir. Custom dump
-ayri PostgreSQL veritabanina yuklenip verify tekrar gecti. Ekstre ve kart taksiti
-yansimasi hedef kaynak dosya/kayit UUID'lerine bagimli oldugundan `KAYNAK_ISLEM`
-diliminde birlikte kurulacak; gecici legacy ID bagi uretilmedi.
+## 2. Bu çalıştırmanın kesin sınırı
 
-KREDI cekirdek dilimi `c1a3b9963d25` migration'i ile tamamlandi. Iki gercek kredi,
-iki kaynak kanitli ve versiyonlu plan, 35 taksit, kanitli toplama etkisine sahip 94
-taksit bileseni ve dort append-only durum goruntusu PostgreSQL pilotuna atomik ve
-idempotent aktarildi. Yetim FK ve canonical hareket farki sifir, golge katalog bire
-bir, tekrar kosusu sifir yeni satirdir. Custom dump ayri PostgreSQL veritabanina
-yuklenip verify tekrar gecti. Kredi odeme olaylari ve taksit dagitimlari hedef kaynak
-kaydi ile canonical hareket kimligine bagimli oldugundan `KAYNAK_ISLEM` diliminde
-kurulacak.
+### Yapılacak
 
-KAYNAK_ISLEM dilimi `5c7eb54a7b7c` migration'i ile tamamlandi. Kaynak dosya, parser
-kosusu ve ham satir kimlikleri; canonical islem, kaynak bagi ve iki ayakli hareket;
-banka/kart ekstresi, kanitli kart taksiti yansimasi, kart hesabi odemesi ve bordro
-odeme eslesmesi hedef PostgreSQL'e atomik ve idempotent aktarildi. Gercek aktarimda
-1.695 ham kayit, 1.335 islem, 1.635 kaynak bagi ve 2.670 ayak mutabik; yetim FK sifir,
-ikinci kosu sifir yeni satirdir. Custom dump/restore verify gecti. Kanitsiz gelecek
-taksit veya kredi odeme dagitimi uretilmedi. Siradaki aktif dilim
-`KATEGORI_MUTABAKAT`tir.
+- Repository’nin gerçek kod ve veri akışını yeniden doğrula.
+- Mevcut legacy ve hedef model ayrımını tablo/servis/parser düzeyinde çıkar.
+- V2 için bağlayıcı mimari karar belgelerini üret.
+- Gönderilen özel kaynak dosyalarının belge ailesi → parser → hedef komponent eşleşmesini sözleşmeye bağla.
+- Yükümlülük, vade, kalan ödeme, hatırlatma ve bildirim modelini tasarla.
+- Kart hesabı ile fiziksel/sanal/asıl/ek kart hareket ayrımını kesinleştir.
+- Bordro 2022–2026, kişi borcu, yatırım ve ajan/harness sınırlarını tasarla.
+- Temiz PostgreSQL V2 rebaseline, import, doğrulama, cutover ve rollback planını yaz.
+- Modüler API ve arayüz bilgi mimarisini belirle.
+- Sonuçları test edilebilir kabul kriterlerine dönüştür.
 
-KATEGORI_MUTABAKAT dilimi `74aa0d36cdaa` migration'i ile tamamlandi. Yetmis dort
-kategori ile 1.335 canonical hareketin tek gecerli atamasi PostgreSQL pilotuna
-atomik/idempotent tasindi; 43 mevcut metin kurali versiyonlu katalog oldu. Sekiz
-odenmis kredi taksidinden banka+tarih+tutar kanitiyla tekillestirilen besi odeme
-olayi/dagitimi olarak kuruldu; uc taksit kanitsiz tahsis edilmeden `KANIT_BEKLIYOR`
-kuyrugunda korundu. Iki DB kontrati, hata enjeksiyonu, sifir-yazimli ikinci kosu ve
-PostgreSQL dump/restore dogrulamasi basarili oldu. Siradaki aktif dilim
-`RAPOR_SNAPSHOT`tir.
+### Yapılmayacak
 
-RAPOR_SNAPSHOT dilimi `b560477d4835` migration'i ile tamamlandi. Canonical hareket,
-aylik nakit, kategori ve guncel borc icin bes salt-okunur view; append-only
-`hesap_bakiye_goruntusu` ve borc snapshot tablolari kuruldu. Dord aktif borc kalemi
-tek kesitte bir kez sayildi, uc kaynak dosyaya baglandi. Finans, ay, kategori ve borc
-raporlari SQLite/PostgreSQL golge okumada bire bir; ikinci aktarim sifir yeni satir,
-yetim FK sifirdir. Kaynakta yapilandirilmis hesap bakiyesi olmadigi icin kanitsiz
-bakiye satiri uretilmedi. Yerel domain dilimleri tamamlandi; aktif is yerel
-guvenlik/operasyon kabul kapilari ve `CLOUD_PROVA` on kosullaridir.
+- Gerçek veritabanında `DELETE`, `TRUNCATE`, `DROP`, reset veya migration çalıştırma.
+- Gerçek özel belgeleri mevcut uygulamaya import etme.
+- Yeni production tablo/model/route/frontend kodu yazma.
+- Mevcut runtime bağlantısını değiştirme.
+- SQLite veya PostgreSQL gerçek verisini dönüştürme.
+- Cloud/Neon/R2 kaynağı oluşturma veya özel veriyi cloud’a taşıma.
+- Commit/push/release yapma; kullanıcı ayrıca istemedikçe GitHub’a yazma.
+- Gerçek belge, ekran görüntüsü, tam IBAN/kart/hesap/kredi referansı veya finansal tutarı Git’e ekleme.
+- Mimari kabul edilmeden Faz B’ye geçme.
 
-Yerel guvenlik ve operasyon kapilari `d8a4f6c2b913` head'i ile tamamlandi. Cloudflare Access
-JWT imzasi, issuer, audience ve zaman claim'leriyle dogrulanir; e-posta yetki anahtari
-degildir. Tum API endpoint'leri varsayilan deny yetki matrisine baglidir. IdP rebind
-tarihcesi, etkin subject tekilligi, temporal rol/yetki cakisma ve fiziksel silme
-korumalari iki DB'de testlidir. Audit ozet allowlist'i, log redaction'i, PII/saklama
-matrisi, RPO/RTO/PITR ve cutover/forward-fix runbook'u tamamlandi. Yerel PostgreSQL
-pilotunda migration/app/readonly rol ayrimi dogrulandi; dokuz domain pilotu yeni head'de
-yeniden gecti. Kaynak SQLite sifreli yedeklenip temiz hedefe restore edildikten sonra
-head'e alindi. Gercek Neon/R2/Container kaynagi, yinelenen maliyet ve gercek veri
-yukleme henuz yapilmadi; bunlar acik harici onay kapisidir.
-Final PostgreSQL custom dump ayri restore veritabanina yuklendi; dokuz domain verify
-komutu restore kopyasinda da gecti. Cloud sahip kimligi baglama araci sentetik veride
-ilk kosuda kullanici/Access bagi/rol/audit, ikinci kosuda sifir yeni satir uretti.
-Nihai yerel kalite kapisinda 143 test toplandi; 141 gecti, iki cloud-opsiyonel test
-atlandi, coverage %81,51; Ruff, format, strict mypy ve dependency audit temizdir.
+Ephemeral test veritabanı, salt okunur şema sorguları, `alembic history`, mevcut test/lint komutları ve sentetik örnekler kullanılabilir.
 
-P0 temiz Python 3.12.14 ortaminda baslatildi. Baslangic commitinde 78 test gecti,
-satir coverage %83,27 ve test duvar suresi yaklasik 2,1 saniye olarak olculdu.
-SQLite integrity ve Alembic head/current dogrulamalari basarili oldu. Gercek satir
-sayilari, kaynak manifesti, SHA-256 ozetleri ve finans invariantlari yalniz Git disindaki
-yerel baseline dosyasina yazildi. AES-256 ile sifreli tam yedek alindi; parola macOS
-Keychain'de repository disinda tutuldu. Yedek temiz dizine acildi, manifestteki tum
-dosya hash'leri ve restore SQLite butunlugu dogrulandi. Cloud hedefi, kalici veri ve
-asenkron belge isleme kararlari ADR-0013/0014/0015 ile kilitlendi.
-P1'de Python ve Ruff hedefi 3.12.14 olarak esitlendi, `uv.lock` eklendi ve yerel `.venv`
-Python 3.12 ile yeniden kuruldu. Backend CI push/PR tetigi; Ruff, strict baslangic mypy,
-80 alt sinirli coverage, 80 test ve sifirdan migration kontroluyle tanimlandi. Haftalik
-CodeQL ve dependency audit, Dependabot, CODEOWNERS, guvenlik politikasi ve PR kontrol
-listesi eklendi. Audit'in buldugu test araci acigi guvenli surume yukseltildi; son yerel
-dependency taramasinda bilinen acik kalmadi. Mypy P1 kapisi config, DB ve operasyon
-scriptlerinde strict baslar; P3 router/schema ayriminda kapsami genisletilir.
-Python 3.12 ile tum testler, Ruff, migration ve import-onay-analiz akisi gecer. Yerel saglik
-kontrolu basarili; anonim dis istek uygulamaya ulasmadan Cloudflare Access girisine
-yonlenir.
-Dashboard masaustu ve 390 px mobil genislikte yatay tasma, konsol hatasi ve veri
-degistiren form bulunmadan kontrol edildi. Banka aktarimi tekrarlandiginda yeni ham
-kayit uretilmedigi dogrulandi.
-Toplu onay sonrasi eski kesim noktasinda pozitif bekleyen aday kalmadigi; yeni Black
-kart ekstrelerinin ayri bekleyen grup olarak gorundugu dogrulandi.
-Black kart grubu onaylandiktan sonra pozitif finansal aday sayisinin sifira indigi;
-kredi PDF'sindeki odeme planinin eksiksiz ve tekrar aktarimsiz kaydedildigi dogrulandi.
-Halkbank hesap hareketleri ile kapali kart ekstreleri kullanici onayiyla canonical
-akisa alindi; farkli kaynaklardaki eslesen hareketler birlestirildi ve pozitif bekleyen
-aday sayisinin sifir oldugu dogrulandi.
-Halkbank kart parser'i dahil 49 test, Ruff ve migration head kontrolu basarili oldu.
-Dashboard kategori listeleri ilk bes satirda kapanan ve istege bagli acilan gorunume
-gecirildi. Banka hesaplari ile kredi kartlari ayri sekmelerde; aktiflik, limit ve
-onayli giris/cikis ozetleriyle gosterilir. Kapali ama taksiti suren kart ayri durum
-etiketi tasir. Mobil ve masaustu gorunumde yatay tasma olmadigi dogrulandi.
-Kart hesap ozeti dahil 50 test, Ruff ve JavaScript soz dizimi kontrolu basarili oldu.
-Panel butunlugu ve hareket defteri degisikligi dahil 55 test, Ruff ve JavaScript soz
-dizimi kontrolu basarili oldu. Masaustunde iki ana panel satirinin esit yuksekligi,
-hesap listesindeki ic gecis hesaplarinin gizlendigi ve transferin iki yonlu gosterildigi
-canli Dashboard uzerinde dogrulandi.
-2026 taban filtresi ve banka dosyasi gruplamasi dahil 56 test basarili oldu. Canli veride
-iki banka grubunun hesap, kart ve kredi sahipligi dogrulandi; masaustu ve 390 px mobil
-gorunumde yatay tasma yoktur.
-Halkbank XLSX hesap/kredi parser'lari ve hesap yonlendirmesi dahil 59 test basarili oldu.
-Paket tekrar aktariminda yeni dosya, hareket veya kredi plani olusmadigi; bekleyen pozitif
-kayit kalmadigi ve iki Halkbank vadesiz hesabinin ayri tutuldugu dogrulandi.
-MetropolCard isveren yan hak cüzdani olarak eklendi. PDF'deki Mart 2026 sonrasi yukleme
-ve satislar canonical gelir/giderden ayri tutulur. Guclu eslesen mevcut kisisel giderler
-rapor disina alinip yan hak hareketine baglandi; belirsiz kayitlara dokunulmadi. Mart
-oncesi ve belgede bulunmayan Mart yuklemesi tahmin edilmedi. Dashboard'da bakiye,
-yukleme, kullanim ve eslesen kayit sayisi ayri `Yan haklar` kartinda gosterilir.
-Yan hak modeli dahil 60 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
-Rapor yili secimi banka/kart bolumunden ust cubuga tasindi ve tum Dashboard icin ortak
-filtre yapildi. Toplamlar, aylik seri, kategoriler, son hareketler, hesap/kart ozetleri,
-banka dosyalari, bekleyen adaylar ve yan hak hareketleri ayni yil araligini kullanir.
-Global yil filtresi dahil 61 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
-Is Bankasi tam kaynak paketi yeniden denetlendi. Eski `.xls` vadesiz hesap dis aktarimi
-ve donem ici kart hareketi PDF profilleri eklendi; uc kart ayri referanslarla korunup
-mevcut canonical kayitlara kaynak kaniti olarak baglandi. Gercekten eksik hareketler
-olusturuldu, ikinci aktarim yeni dosya veya hareket uretmedi. Pozitif bekleyen kaynak ve
-kaynaksiz canonical islem sayisi sifirdir. Paket ile veritabani yedegi Git disindadir.
-Kategoriler ve son hareketler ilk bes satirda kapanir; `Tumunu gor` acildiginda panel
-boyu uzamaz, liste kendi icinde dikey kayar. Gecici `Banka dosyalari` bolumu ana ekrandan
-kaldirildi; banka ve belge detayi daha anlamli ayri deneyimde yeniden tasarlanacaktir.
-Yeni Is Bankasi parser profilleri dahil 63 test, Ruff, migration ve JavaScript kontrolu
-basarili oldu.
-Yillik nakit farkinin borc gibi algilanmasina neden olan `Net pozisyon` etiketi
-duzeltildi. Kaynak dosyaya zorunlu bagli `BorcKalemi` modeli eklendi; guncel Is Bankasi
-kart/kredi ile Halkbank ek hesap/kredi bilesenleri dort kalem halinde, tekrar sayilmadan
-toplanir. Dashboard KPI'si artik kaynakli guncel toplam borcu gosterir; yillik gider,
-kart harcama hacmi ve gelecek taksitler borca eklenmez. Veritabani degisikligi oncesi
-yerel yedek alindi ve kaynak ekran goruntuleri Git disinda saklandi.
-Kaynakli borc ozeti dahil 64 test, Ruff, migration ve JavaScript kontrolu basarili oldu.
-Toplam Borc ana vurgu kartina, secili yil Gelir - Gider Farki dortlu ozet alanina
-tasindi. Ozet kartlari salt-okunur detay kabuguna baglandi. Gider payi halka dilimleri,
-lejantlari ve kategori satirlari klavye erisimli modal ayrintisi acar; modal kategori
-toplami, oran, islem sayisi ve en guncel hareketleri filtreli analiz API'sinden getirir.
-`Tumunu Gor` kontrolleri uzun Dashboard listesi yerine ilgili Hareketler veya
-Kategoriler gorunumune gider. Basliklar ortak Turkce baslik duzenine yaklastirildi.
-Yeni ekranlasma, modal ve siniflandirma plani
-`belgeler/PANEL_3_PARCA_UYGULAMA_PLANI.md` dosyasina kaydedildi. Diger Gider altindaki
-kayitlarin ilk mutasyonsuz denetiminde transfer/odeme ve finansman adaylari ayrildi;
-kalan kayitlar isyeri ve banka/kart aciklama oruntusu denetimine alindi. Henuz kanitsiz
-kategori degisikligi yapilmadi.
-Filtreli hareket API'si dahil 65 test, Ruff ve JavaScript kontrolu basarili oldu.
-Canli panelde kategori modali ile Toplam Gelir detay gecisi; masaustunde konsol hatasi
-olmadan, 390 px mobilde yatay tasma olmadan dogrulandi.
-Ana sekmeler ilk ekrana eklendi; Genel Bakis varsayilan acilir. Hareketler,
-Kategoriler, Borclar, Hesaplar ve Kartlar ile Bordrolar ekranlari ortak filtre, ozet ve
-detay sirasina gecirildi. Hareketlerde yil, tur, hesap/kart ve metin aramasi; diger
-ekranlarda yil ve alana uygun arama filtresi calisir. Hesap ve kart kartlari kendi
-detay baglamina tiklanabilir hale geldi.
-Diger Gider altindaki tum rapor kayitlari yedek sonrasinda yeniden siniflandirildi.
-Kart ekstrelerindeki isyeri kaliplari yeme-icme, market, ulasim, dijital abonelik,
-alisveris, sigorta ve diger acik kategorilere dagitildi. Kart odemesi, dahili transfer,
-nakit cekim, kredi anapara odemesi ve yatirim hareketleri giderden ayrildi; puan/bilgi
-kayitlari rapor disina alindi. Diger Gider grubunda kayit kalmadi.
-Ortak sekme ve bordro ozetleri dahil 69 test, Ruff ve JavaScript kontrolu basarili oldu.
-Canli masaustu panelde tum sekmeler, hareket filtreleri, hesap ve bordro listeleri;
-390 px mobilde yatay tasma ve konsol hatasi olmadan dogrulandi.
-Ayri Kategoriler sekmesi kaldirildi. Dashboard kategori listesi ve kategori modali
-artik ortak Hareketler ekranini secili hareket turu ve kategori filtresiyle acar.
-Hareketler filtresine kategori secimi eklendi. Toplam Borc kartindaki banka/kaynak
-aciklamasi ile alt denge cizgisi arasindaki bosluk artirildi.
-Degisiklikler 68 test, Ruff, JavaScript soz dizimi ve diff kontrolunden gecti. Canli
-panelde kategori seciminin Hareketler sekmesini dogru tur/kategoriyle actigi, ayri
-Kategoriler sekmesi kalmadigi, borc aciklamasi ile cizgi arasinda 20 px bosluk oldugu
-ve masaustunde yatay tasma bulunmadigi dogrulandi.
-Dis transferlerde canonical kaynak hesap bagi korunurken genel gecis hesabi etiketi
-aciklamadaki dogrulanabilir banka adiyla zenginlestirildi. Yapı Kredi bilgisi tasiyan
-Halkbank cikisi artik `Halkbank vadesiz hesap •••• 0964 -> Yapı Kredi` olarak gorunur;
-`Kaynak hesap belirtilmemis` genel etiketi kaldirildi. 69 test, Ruff, format ve canli
-API dogrulamasi basarili oldu.
-OSB paneli tasarim referansi olarak incelendi. Ust basliktaki Rapor Yili kontrolu
-kaldirildi; sekmelerin altina tum ekranlarda gorunen yil/ay Donem filtresi eklendi.
-Varsayilan `2026 / Tum Yil`dir, ay secimi dashboard, hareketler, kategoriler,
-hesap/kart ozetleri, banka ozetleri, yan haklar ve bordrolari ayni anda filtreler.
-Ozet kartlarindaki dekoratif oklar kaldirildi. Detay ekran basliklari 22 px kompakt
-bilesene tasindi ve gereksiz geri oku kaldirildi. Hareket satirlarina ortak kategori
-rozeti, daha dengeli ikon kutusu, hover yuzeyi ve tabular tutar hiyerarsisi eklendi.
-Iade denetiminde 150.720,44 TL'nin 95.427,81 TL'lik dort `HESAPTAN AKTARIM` kaydinin
-yanlislikla iade sayildigi bulundu. Yerel yedek alindiktan sonra bu kayitlar Is Bankasi
-vadesiz hesap -> 8518 kart odemesi transferine cevrildi. Belgece acik iade/alacak
-hareketleri korunarak iade toplami 55.292,63 TL'ye indi. Gelecek aktarimlarda ayni
-aciklama kalibi otomatik olarak transfer olur. 70 test, Ruff, format, JavaScript ve
-canli yil/ay filtre dogrulamasi basarili oldu.
-Mobil panelde donem ozet hapi kaldirildi ve yapiskan filtre/sekme cakismasi giderildi.
-Ozet kartlara ortak cizgi ikonlari eklendi. Borclar ile hesap/kart ekrani `Finansal
-Urunler` altinda birlestirildi; banka -> urun hiyerarsisinde hesap, kart ve kredi
-hareketleri ile guncel borc birlikte gosterilir. Kart urun adlari kaynak ekranlara gore
-Maximum Premier, Maximiles Black, Paraf Troy Discover ve Parafly Platinum olarak
-duzeltildi. Bordro parser'i kazanc, yan hak, matrah/yasal kesinti ve ek kesinti gruplarini
-saklayacak sekilde genisletildi; mevcut yedi bordro yeniden yapilandirildi. Metropol
-cuzdani bordro/yan hak baglamina tasindi ve finans toplamlarindan ayri tutuldu.
-70 test, Ruff, format, JavaScript, SQLite butunluk ve canli 390 px mobil kontrolleri
-basarili oldu; Genel Bakis, Hareketler, Finansal Urunler ve Bordrolar ekranlarinda yatay
-tasma veya tarayici konsol hatasi bulunmadi.
-Nihai ekran denetimi `belgeler/PANEL_NIHAI_DENEYIM_PLANI.md` dosyasina kaydedildi.
-Mobil sekmeler yatay kayan satirdan dort esit sutunlu gezinmeye, aylik grafik sutunlari
-320 px'e kadar daralabilen yapıya gecirildi. Ozet kartlarinda ikon ve ad tek baslikta
-birleserek tekrar eden nokta isaretleri kaldirildi. Finansal Urunler banka bazli acilir
-gruplara donusturuldu; hesapta net hareket, kartta donem farki, kredide kalan borc ana
-sonuc olarak sunulur. Bordrolar ay bazli ozet liste ve tum kalemleri gosteren detay
-modalina ayrildi; teknik kaynak metinleri ile ayri Metropol/yemek cuzdan karti kaldirildi.
-Bordro detayi calisma gunleri ve daha genis yasal kesinti/matrah alanlariyla tamamlandi.
-74 test, Ruff, format, JavaScript ve 320 px canli dort ekran regresyonu basarili oldu;
-belge ve ana gezinmede yatay kayma bulunmadi.
-Hareketler, Finansal Urunler ve Bordrolar ekranlari Genel Bakis ile ayni anlamsal ikon
-diline getirildi. Ozet kartlari gelir, gider, banka, urun ve bordro anlamina uygun
-cizgi ikonlari ile renklendirildi; hesap, kart ve kredi urunleri ayri renk aileleriyle,
-bordro kazanc, kesinti ve yan haklari kendi simgeleriyle gosterilir. Canli 639 px mobil
-gorunumde her detay ekraninda ikonlarin olustugu ve yatay tasma bulunmadigi dogrulandi.
-Tum mevcut ve yeni ekranlar icin `belgeler/PANEL_ARAYUZ_STANDARDI.md` arayuz sozlesmesi
-olusturuldu ve nihai mimariye baglandi. Ekran omurgasi baglam, donem, tanim, ozet,
-filtre, detay ve alt bilgi olarak sabitlendi. Ikincil eylemler 40 px tek satir standardina,
-modallar mobil dahil ekran merkezine, filtre ve detay arasi bosluk 16 px'e getirildi.
-Mobil kategori satirinda ad ve tutar birlikte gorunur; grafik cubugu dar ekranda gizlenir.
-Tum ekranlara ortalanmis `© 2026 Mehmet Karacan` alt bilgisi eklendi. Canli 639 px
-kontrolde modal merkez farki sifir ve yatay tasma sifir olarak dogrulandi.
-OSB referansindaki sistem tercihi, elle degistirme ve cihazda hatirlama davranisi panelin
-ortak tema standardina uyarlandi. Acik temanin finansal anlam renkleri korunurken koyu
-tema saf siyah yerine lacivert sayfa ve kart yuzeyleri kullanir. Ust cubuktaki gunes/ay
-dugmesi erisilebilir etiketini mevcut temaya gore gunceller. Canli 390 px kontrolde dort
-ana ekran koyu temada yatay tasma olmadan calisti ve tercih yenileme sonrasinda korundu.
-Koyu temada acik paletten kalan mor/altin ikon kutulari, urun durum rozetleri, marka
-isareti, bekleyen kayit uyarisi ve halka grafik tabani koyu yuzeylerle eslestirildi.
-Canli dort ekran parlaklik taramasinda beyaz kalan kontrol sayisi sifir; 390 px mobilde
-yatay tasma sifir ve tarayici uyari/hata kaydi yoktur.
-Tema secimi Sistem, Acik ve Koyu olmak uzere uc moda ayrildi. Varsayilan Sistem modu
-isletim sistemi tercihini anlik izler; elle secilen Acik/Koyu cihazda saklanir ve yeniden
-Sistem secildiginde bu kayit temizlenir. Genel Bakis finansal urun banka ikonlarinin koyu
-temada beyaz kalmasi giderildi. Canli panelde uc mod, yenileme sonrasi davranis ve banka
-ikon zemini dogrulandi.
-Kategori listesindeki kayitlar, Son Hareketler ile ayni liste dilini kullanacak bicimde
-ince ayirici cizgilerle ayrildi; ilk satirda gereksiz ust cizgi gosterilmez ve koyu tema
-ayirici rengi ortak yuzey standardini izler.
-Ana ekranlarin bilgi sirasi ortaklastirildi. Ekran adi/aciklamasi, yil, ay, tek arama
-alani ve varsa ekrana ozgu filtreler ayni ust panelde yer alir; bunun ardindan ozetler
-ve kayitlar gelir. Donem secimi acik sekme dahil tum panel verisini yeniler; detay
-ekranlarindaki yinelenen arama alani kaldirildi.
-Mobil form kontrollerinin metin boyutu 16 px tabanina getirildi. Boylece iOS Safari
-arama veya filtre alanina odaklanirken sayfayi otomatik buyutmez ve klavye kapandiginda
-yaklasmis gorunumde kalma sorunu olusmaz.
-Besinci ana sekme olarak Gelenler eklendi. Belge ve/veya aciklama standart multipart
-formuyla yerel gelenler alanina yazilir; uzanti, 25 MB boyut, guvenli ad ve SHA-256
-tekrar kontrolleri uygulanir. Belge aciklamasi tarama disi metadata, yalniz aciklama
-Markdown kaynagidir. Yeni kaynak mevcut parser ile taranir ancak otomatik onaylanmaz.
-Ekranda tarama ozeti, giris formu ve donem/arama baglamina uyan son kaynaklar bulunur.
-Gelir politikasi kullanici beyanina gore duzeltildi: yalniz maas ve prim gelir, harcama
-iadeleri `IADE` olarak net giderden dusulur, diger tanimsiz hesap girisleri transferdir.
-Kira alt dize eslesmesi kaldirildi; yalniz tam `kira` kelimesi gider kategorisine girer.
-Mevcut canonical islemler yedek sonrasinda yeni kurallarla yeniden siniflandirildi;
-gelir kategorisinde yalniz maas kaldi, bekleyen aday sayisi sifirdir.
-Yedi aylik bordro ile ucret artisi ve prim/ozel odul bildirimi ayri yapilandirilmis
-modellere aktarildi. Bordro kazanc-kesinti-net denklemleri dogrulandi; dosya hash'i
-tekrar aktarimi engeller. Belgeler banka maas hareketini veya bordroda yer alan ozel
-odulu ikinci kez gelir yapmaz. Belirsiz banka-bordro eslesmeleri zorlanmadi.
-Yeni yapay zeka ve gelistiriciler icin `veriler/gelenler/README.md` ana gelen veri rehberi
-olarak eklendi. Kaynak yonlendirme, onay kesim noktasi, finansal anlam, gizlilik, kod
-haritasi, dogrulama ve sonraki isler tek dokumanda toplandi.
-Uc parcalik profesyonel panel yol haritasi `belgeler/PANEL_3_PARCA_UYGULAMA_PLANI.md`
-dosyasina yazildi. Birinci parca tamamlandi: baslik ve rozetler cumle duzenine getirildi;
-aylik nakit ritmi ile gider paylari, kategoriler ile son hareketler esit yukseklikte
-yerlestirildi. Gelir ve gider kategorileri tek sekmeli panelde birlestirildi.
-Son hareketler canonical kaydi degistirmeyen hesap defteri gorunumune gecirildi. Transfer
-kaynak hesapta kirmizi cikis ve hedef hesapta yesil giris olmak uzere iki ayakla gorunur.
-Belirsiz kaynaklar sahte banka veya kart olarak sunulmaz; ic `gecis` hesaplari kullanici
-hesap listesinden gizlenir ve hareket satirinda anlasilir karsi hesap etiketi kullanilir.
-Parca 2'nin banka dosyasi temeli eklendi. Is Bankasi ve Halkbank kurum basligi altinda
-vadesiz hesap, kredi karti ve kredi kayitlari birlikte gosterilir. Kartlarda harcama,
-odeme/iade, faiz, vergi/komisyon ve donem farki ayridir. Banka toplamlarinda kurum ici
-transferler giris/cikisi sisirmez. Tum analiz katmaninda kesin raporlama taban tarihi
-01.01.2026 olarak uygulanir; API 2026 oncesi yil secimini reddeder.
-Halkbank tam paket yeniden denetlendi. XLSX hesap hareketleri icin iki ayri vadesiz
-hesabi koruyan parser eklendi; eski toplu Halkbank hesap baglari kaynak kanitiyla dogru
-hesaplara tasindi. Paket hareketlerinin buyuk bolumu mevcut canonical islemlere ek kanit
-olarak baglandi, yalniz gercekten eksik olanlar yeni islem oldu. Kredi izleme XLSX'i kalan
-odeme planinin tamamini yapilandirdi. Kaynakta birlesik gelen faiz+vergi+fon, faiz diye
-uydurulmadan `finansman_maliyeti` alaninda tutulur ve kalan taksitler plan kalemlerine
-aktarilir. Paket ve acilmis belgeler yalniz Git disindaki yerel kasadadir.
-Uc yeni kart hareketi ekran goruntusu yerel gelenler kasasinda korunup `gorsel_ocr`
-ile yeniden tarandi. Toplam 92 ham OCR satiri ve 20 pozitif bekleyen aday olustu;
-kullanici onayi verilmedigi icin hicbiri canonical finans hareketine veya rapor
-toplamlarina eklenmedi. Parser hatasinda yeni kaynak kaydinin rollback ile sessizce
-kaybolmasi giderildi; bundan sonra dosya `HATALI` durumunda ve hassas olmayan hata
-turuyle gorunur kalir.
-Ana gezinmedeki Genel Bakis, Hareketler, Finansal Urunler, Bordrolar ve Belge Yukle
-basliklari masaustunde 13 px'e, mobilde 10 px'e buyutuldu. Dar ekranda etiketler
-kesilmek yerine iki satira sarilir ve yatay kayma olusturmaz.
-Gelen belgeler icin zorunlu alan kalite kapisi eklendi. Pozitif finansal aday ureten
-ancak islem tarihi cikartilamayan kaynaklar `KARANTINA` durumuna alinir; otomatik
-taramalarda yeniden islenmez, onayli hareketlere ve finans toplamlarina gecmez.
-Genel Bakis karantina sayisini ve Gelenleri Ac eylemini gosterir. Gelenler listesi
-eksik tarih sayisini, nedeni ve tarih iceren ekstre ya da daha net goruntu yukleme
-yonlendirmesini acik/koyu temada gosterir. Uc yeni kart goruntusu sifreli yedek
-sonrasinda yeniden taranarak karantinaya alindi; 20 tarihsiz aday onaysiz kaldi.
-Is Bankasi kart hareketi ekran goruntuleri icin tarih sutunu ile hareket satirlarini
-birlikte okuyan ozel OCR profili eklendi. Uc kaynak yeniden islendi ve karantinadan
-cikarildi; ekrandaki cakisan satirlar ile daha onceki kart ekstresi kanitlari
-mutabakatla birlestirildi. Toplam 16 kaynak satiri 14 benzersiz canonical harekete
-baglandi, tarihsiz ve baglanmamis kayit kalmadi. Ilk iki goruntude kart numarasi
-gorunmedigi icin, ayni hareket zincirindeki kanitli kart hesabi tum gruba aktarildi;
-hareketlerin tamami kredi karti hesabinda ve kategorili olarak dogrulandi. Beklemede
-ve gerceklesen kaynak durumlari ham kanitta korunur. Gercek veri degisikliginden once
-yeni sifreli yerel yedek alindi.
-Mobil detay ekraninda ortak 290 px liste yuksekliginin Hareketler kartini gereksiz
-kisalttigi giderildi. Detay listesi artik ekran yuksekligine gore 430-620 px arasinda
-uzar, kendi icinde kayar ve alt guvenli alan korunurken footer boslugu azalir. 390x844
-mobil kontrolde yatay tasma olmadan 523 px liste ve kaydirilabilir kart dogrulandi.
-Kisi borcu D2 modeli salt-okunur ozet servisi ve `/analiz/kisi-borclari` API'si ile
-uygulamaya baglandi. Asil birim bakiyesi kullandirimlardan onayli anapara odemeleri
-dusulerek hesaplanir; en son degerleme bakiyeyle uyusmuyorsa TL karsiligi guncel kabul
-edilmez. Kullanici kanitiyla bir acik iliski, bir kullandirim ve bir kismi odeme Git
-disindaki yerel kasaya kaydedildi. Kanittaki son degerleme tarihi takvimsel olarak
-gecersiz oldugu icin tahmin edilmedi ve kayit `degerleme_gerekli` durumunda birakildi.
-Keychain bu kisitli oturumda kullanilamadigindan mutasyon oncesi SQLite cevrimici yedegi
-yalniz sahibinin okuyabildigi Git disi yerel dosyada tutuldu; kalici sifreli yedek
-politikasi degistirilmedi.
+---
 
-Yerel PostgreSQL uygulama runtime prova kapisi icin tam kalite kapisi 145 test (3 opsiyonel
-test atlandi), coverage %81,49; Ruff format/check ve strict mypy ile temiz gecti.
-Kategori ve hareket salt-okunur adaptoru PostgreSQL'de normalize rapor view'i,
-islem ayaklari, finansal urunler ve ekstre/kart odemesi kanitlarini kullanir. Tum
-yil/tur/kategori filtrelerinde hareketlerin UUID, zaman, yon, tutar, aciklama ve
-kategori semantigi SQLite ile esittir; PostgreSQL hareketlerinde hesabi belirsiz
-sunum satiri kalmamistir.
+## 3. Başlangıç protokolü
 
-## Bilinen Riskler / Blokerler
-GitHub Actions run 31749002394 kodu calistirmadan hesap odeme/harcama limiti nedeniyle
-durdu. Ayni zincir Python 3.12.14 ile yerelde gecti. FastAPI test istemcisinde upstream
-deprecation uyarisi vardir; islevsel bloker degildir. Otomatik GitHub Actions
-tetikleyicileri P1 ile yeniden acildi ancak run 31964506920 ayni hesap odeme/harcama
-engeliyle tek adim calistirmadan durdu. Private repository icin branch protection ve
-ruleset API'leri GitHub Pro yukseltmesi istemektedir. Bu iki harici engel giderilmeden
-P1 kabul kriterleri tamamlanmis sayilmaz ve rapor geregi P2'ye gecilmez. Gecici yerel
-koruma olarak paylasilan pre-push kancasi lock, Ruff, mypy, coverage, test ve migration
-kontrollerini zorunlu tutar.
-Kullanici talebiyle Backend CI ve Security workflow'lari GitHub'da manuel olarak
-devre disi birakildi. API ile kapatilamayan GitHub-yonetimli Dependabot Updates icin
-etkin config `.github/dependabot.yml.disabled` adiyla park edildi. Yerel pre-push kapisi
-aktif kalir; workflow'lar kullanici istediginde yeniden acilacaktir.
+1. `AGENTS.md` dosyasını eksiksiz oku ve repository’ye özel kurallara uy.
+2. `git status --short`, aktif branch ve `HEAD` değerini kaydet.
+3. Kullanıcının mevcut değişikliklerine dokunma.
+4. Repository’de bu görevden önceki `AKTIF_GOREV.md` arşivlenmemişse içeriğini **bire bir** şu dosyaya kopyala:
 
-## Sonraki Gorev
-PostgreSQL gecisi `belgeler/POSTGRESQL_GECIS_ANA_TAKIP_PLANI.md` durum panosu ve kabul
-standardi ile izlenecek. Ilk pilot `KISI_BORCU` dilimi kanitli olarak gecti. Ortak
-`KURUM` dilimi, personel ve finansal urunlerin gercek foreign key bagimliligi nedeniyle
-one alindi. Kurum/birim sozlugu, ORM, iki DB migration kontrati, gercek legacy kurum
-ETL'si, ikinci kosu, UUID/kod/FK mutabakati ve PostgreSQL restore tatbikati tamamlandi;
-dilim `GECTI`.
-`PERSONEL_BORDRO` dilimi bastan sona tamamlandi ve `GECTI`. Git disi acik kisi/isveren
-UUID eslemesi olusturuldu; dokuz yerel kaynak kaniti hash ile bulundu. Dry-run, hata
-enjeksiyonlu atomic rollback, ilk gercek aktarim, sifir yeni satirli ikinci aktarim,
-UUID/FK/domain mutabakati, bordro liste/detay API golge okuma ve ayri PostgreSQL restore
-tatbikati gecti. Bilinmeyen kalem veya yetim bag yoktur; bordro aktarimi canonical gelir,
-gider ve islem sayisini degistirmedi. `bordro_odeme_eslesmesi` hedef canonical kimlige
-bagimli oldugundan planlandigi gibi `KAYNAK_ISLEM` diliminde kurulacak.
-Tum yerel domain ve guvenlik kapilari tamamlandi. Sonraki adim yalniz acik kullanici
-onayiyla gercek Neon staging, private EU R2 ve Container kaynaklarini olusturmak;
-cloud prova/restore sonrasinda ayri bakim penceresi onayiyla cutover yapmaktir.
-Yerel PostgreSQL 17 icin Compose tanimi, kalici pilot ile ayri kontrat test veritabani,
-Git disi `.env.postgres.local` secret uretimi ve tek komutlu setup yardimcisi eklendi.
-Gercek env dosyasi `0600` izinli ve Git tarafindan yok sayiliyor. SSH tunelinin kullandigi
-varsayilan porta dokunulmadan pilot 55433 portuna alindi. Container saglikli, pilot
-veritabani `d5e8f3b0c721` Alembic head revision'inda ve PostgreSQL sema/migration kontrat
-testleri gecti. SQLite tek yazma otoritesi olarak devam ediyor.
-Kisi borcu yerel PostgreSQL pilot ETL'si tamamlandi. Mutasyon oncesi sifreli tam yedek
-alinip restore edildi; dry-run kalici kayit birakmadi, hata enjeksiyonu transaction'i
-tamamen geri aldi. Ilk aktarim sonrasi ikinci kosu sifir yeni satir uretti. Kaynak/hedef
-sayilari, UUID set hash'leri, asil birim bakiyesi, yetim FK sonucu, service ve REST API
-cevabi aynidir. PostgreSQL dump ayri test veritabanina restore edilip UUID setleriyle
-dogrulandi. `KISI_BORCU` dilimi kanitli olarak `GECTI`; SQLite uygulamanin tek yazma
-otoritesi olmaya devam ediyor.
-Kurum katalogu icin migration oncesi PostgreSQL custom dump alindi. `kurum` ve
-`kurum_birimi` tablolari SQLite/PostgreSQL migration zincirine eklendi; UUID
-degismezligi ile ust-alt birimin ayni kuruma ait olma kurali iki motorda dogrulandi.
-Pilot sema genisletildi, mevcut kisi borcu UUID ve satir ozetleri degismedi. Henuz
-gercek kurum satiri aktarilmamisti. Ardindan kurum ETL dry-run ve hata enjeksiyonu
-kalici satir birakmadan gecti; temiz ilk aktarimdan sonraki ikinci kosu sifir yeni satir
-uretti. UUID, kod, tur ve yetim FK mutabakati gecti. ETL sonrasi PostgreSQL custom dump
-ayri gecici veritabanina restore edilerek ayni UUID/kod kumeleri dogrulandi. Kaynakta
-olmayan kurum birimi tahmin edilmedi. SQLite uygulamanin tek yazma otoritesidir.
+   ```text
+   belgeler/arsiv/AKTIF_GOREV_2026-08-25_ONCEKI.md
+   ```
 
-Personel cekirdek migration'i oncesi Git disi PostgreSQL custom dump alindi.
-Migration'dan sonra dort yeni hedef tablo bos, mevcut kurum ve kisi borcu satir/UUID
-ozetleri degismemistir. SQLite ve PostgreSQL kontrat testleri gecmistir. Pilot gercek
-bordro aktarimi yapilmadi; mevcut iki kisi arasindan bordro sahibini kanitsiz secmemek
-icin acik, yerel esleme kabul kapisi olarak tutulur.
+   Var olan arşiv dosyasının üzerine yazma. Önceki içeriği silme veya özetleyerek kaybetme.
+5. Aşağıdaki repository bölümlerini gerçek kod üzerinden tara:
 
-Normalize bordro kanit migration'i oncesi ikinci Git disi PostgreSQL custom dump
-alindi ve okunabilirligi dogrulandi. `bordro_kaydi`, `bordro_kalemi`,
-`bordro_yan_hak`, `ucret_bildirimi_kaniti` ve `ucret_bildirimi_eslesmesi` tablolari
-pilot semada gercek kaynaklardan idempotent olarak dolduruldu. Yerel acik esleme ve ETL
-manifestleri Git disinda, `0600` izinlidir. Aktarim oncesi ve sonrasi custom dump'lar
-alinmis; son dump ayri veritabaninda restore edilip ayni mutabakatla dogrulanmistir.
-Legacy bordro tablolari ve SQLite yazma yolu etkilenmemistir.
+   ```text
+   pyproject.toml
+   migrations/**
+   src/akilli_kasa/domain/**
+   src/akilli_kasa/db/**
+   src/akilli_kasa/finansal_urun/**
+   src/akilli_kasa/banka_kart/**
+   src/akilli_kasa/hareket_hedef/**
+   src/akilli_kasa/kredi/**
+   src/akilli_kasa/kredi_hedef/**
+   src/akilli_kasa/kisi_borcu/**
+   src/akilli_kasa/personel/**
+   src/akilli_kasa/bordro/**
+   src/akilli_kasa/kaynak/**
+   src/akilli_kasa/ice_aktarma/**
+   src/akilli_kasa/mutabakat*/**
+   src/akilli_kasa/mutasyon/**
+   src/akilli_kasa/analiz/**
+   src/akilli_kasa/planlama/**
+   src/akilli_kasa/rapor_hedef/**
+   src/akilli_kasa/api/**
+   scripts/**
+   tests/**
+   arayuz/index.html
+   belgeler/**
+   ```
+6. Mevcut mimari belgelerini otorite kabul ederek körlemesine kopyalama. Kod ile belge çelişirse çelişkiyi açıkça kaydet.
+7. Gerçek özel kaynak kökü ve yardımcı dosya yollarını kullanıcı/Codex çalışma ortamından al:
 
-Personel/bordro ETL ve golge okuma degisiklikleriyle tam kalite kapisi 111 test,
-2 beklenen skip, Ruff, format, mypy ve %83,91 coverage ile gecti. Ayrica gercek
-PostgreSQL 17 sema/migration kontrat paketi ve pilot verify ayri calistirildi; ikisi de
-basarilidir. Git disi final manifestte yetim FK, bilinmeyen kalem ve yeni satir farki
-sifirdir.
+   ```text
+   AKILLI_KASA_BELGE_KOKU=/absolute/local/path/Akilli_Kasa_Tum_Bilgilerim
+   AKILLI_KASA_KAYNAK_KATALOGU=/absolute/local/path/AKILLI_KASA_KAYNAK_KATALOGU.json
+   AKILLI_KASA_REGEX_KATALOGU=/absolute/local/path/AKILLI_KASA_REGEX_VE_DOGRULAMA_KATALOGU.md
+   AKILLI_KASA_MIMARI_INCELEME=/absolute/local/path/AKILLI_KASA_MIMARI_INCELEME.md
+   ```
 
-Ust cubuktaki gorunur Guncel rozeti kaldirildi. Durum ve hata metinleri ekran
-okuyucular icin gorunmez canli bolgede korunur.
-Gelen belge ve aciklama ekrani ana gezinmede `Belge Yukle` adi ile acikca gorunur.
+   Bu yolları kod içine gömme. `.env`, log veya Git’e gerçek absolute yol yazma.
+8. Özel katalogdaki beklenen envanteri salt okunur doğrula:
 
-## Son Commit
-Yerel kalici runtime PostgreSQL'e gecirildi. Temiz `akilli_kasa_runtime_pilot` hedefi
-11 domain ETL'siyle dolduruldu; ikinci kosu sifir yeni satir, bagimsiz verify sifir
-yetim foreign key ve golge okuma esligi verdi. Plan kalemlerinin 36'si tasindi. Kaynak
-kanitini bordro, kredi veya kisi borcu ETL'sinin once olusturmasi halinde de kaynak
-UUID'si korunur. LaunchAgent yalniz `akilli_kasa_app` rolunu alan
-`postgres_local.py serve` yolunu kullanir; migration/admin secret'i runtime surecine
-verilmez. SQLite, onceki PostgreSQL pilot ve Git disi custom dump geri donus
-kaynaklari olarak korunur. Gercek cloud kaynagi olusturulmadi; cloud cutover yapilmadi.
+   ```text
+   81 fiziksel dosya
+   66 PDF
+   11 PNG
+   2 RAR
+   1 XLS
+   1 XLSX
+   ```
+
+   Hash veya dosya sayısı farklıysa hiçbir veri işlemi yapma; mimari raporda farkı belirt.
+
+---
+
+## 4. Bağlayıcı mimari kararlar
+
+Aşağıdaki kararlar bu görevin girdisidir; yeniden tartışılıp legacy yapıya dönülmemelidir. Ayrıntı ve fiziksel sözleşme Faz A belgelerinde kesinleştirilmelidir.
+
+### 4.1 Temiz PostgreSQL V2 rebaseline
+
+- Kavramsal olarak iyi hedef modeller korunacak.
+- Fiziksel olarak temiz, boş bir PostgreSQL V2 DB/şeması kurulacak.
+- Eski migration geçmişi audit için korunacak; V2 ayrı ve temiz Alembic lineage kullanacak.
+- Legacy ve hedef tablolar aynı runtime model setinde yaşamayacak.
+- Production runtime’da SQLite/PostgreSQL dialect dallanması kalmayacak.
+- Eski SQLite/PostgreSQL veritabanları V2 kabul edilene kadar salt okunur geri dönüş kaynağı olacak.
+- Gerçek kullanıcı verisi eski türetilmiş DB’den kör kopyalanmayacak; sağlanan kaynak kanıtlardan yeniden üretilecek.
+- Kategori, kurum, değer birimi, rol/yetki, parser profili ve karantina kodu gibi sistem katalogları seed olarak korunacak.
+
+### 4.2 Kaynak kanıtı birinci sınıf vatandaş
+
+Bağlayıcı zincir:
+
+```text
+kaynak_dosya
+  → kaynak_isleme
+    → belge_siniflandirma
+      → kaynak_kayit
+        → ürün/kişi çözümleme
+          → mutabakat
+            → canonical islem veya domain snapshot/planı
+```
+
+- Kaynak dosya ve ham satırlar immutable olmalı.
+- Yeni parser sürümü eski sonucu sessizce ezmemeli.
+- Her finansal sonuç kaynak kaydı veya açık manuel kanıt taşımalı.
+- Dosya hash’i idempotency’nin ilk katmanıdır; belgeler arası aynı olay için ayrıca mutabakat gerekir.
+- Aynı belge içindeki aynı tarih/tutar/açıklama satırları meşru olabilir; source row ordinal korunmalıdır.
+
+### 4.3 Tam kimlikleyiciler
+
+- Tam IBAN, kart, hesap ve kredi referansı uygulama tablolarında/loglarda açık metin tutulmayacak.
+- Sunum: maskeli değer + son dört.
+- Deterministik çözümleme: gizli anahtarlı HMAC/keyed hash.
+- Anahtar repository’ye veya veritabanına düz metin olarak yazılmayacak.
+- Dosya adı tek başına ürün kimliği değildir; belge içeriğiyle doğrulanır.
+
+### 4.4 Canonical artı/eksi ve transfer semantiği
+
+- `islem` ekonomik olay başlığıdır.
+- Ürün etkisi `islem_ayagi` ile tutulur.
+- Banka hesabında varlık artışı `+`, azalış `-` gösterilir.
+- Kart görünümünde harcama `-`, iade/ödeme `+` gösterilir.
+- Transfer kaynak üründe `-`, hedef üründe `+` görünür; iki ayrı canonical işlem değildir.
+- Kart ödemesi gelir/gider değil transferdir.
+- Kredi kalan borcu veya kredi kullandırım toplamı tek seferlik gider değildir.
+- Bordro belgesi banka maaş hareketini ikinci kez gelir yapmaz.
+- Snapshot/limit/bakiye/borç bilgisi finansal işlem değildir.
+
+### 4.5 Kart hesabı ve kart ayrımı
+
+- `kart_hesabi`: borç/ekstre sözleşmesi.
+- `kart`: fiziksel/sanal, asıl/ek ve kart hamili kimliği.
+- Her `kart_ekstresi_satiri` doğrudan nullable `kart_id` taşımalı.
+- İş Bankası `SANAL KART NO`/`EK KART NO` bölüm bağlamı sonraki satırlara taşınmalı.
+- Kart bilinmiyorsa satır kaybedilmez; kart hesabına bağlı ve kalite durumu `KART_BELIRSIZ` kalır.
+- Ürün detayında kart hesabı geneli ile tekil kart filtreleri bulunmalı.
+
+### 4.6 Yükümlülük, vade, kalan ödeme ve bildirim
+
+`PlanKalemi` aylık bütçedir; yaklaşan ödeme modeli olarak kullanılmayacak.
+
+Yeni domain en az şunları içermeli:
+
+```text
+yukumluluk
+yukumluluk_donemi
+yukumluluk_islem_eslesmesi
+hatirlatma_kurali
+bildirim_teslimati
+```
+
+Desteklenecek türler:
+
+```text
+KART_EKSTRESI
+KART_TAKSITI
+KREDI_TAKSITI
+KISI_BORCU
+DUZENLI_ODEME
+DIGER
+```
+
+Durumlar:
+
+```text
+BEKLIYOR
+KISMI_ODENDI
+ODENDI
+GECIKMIS
+IPTAL
+BELIRSIZ
+```
+
+Kurallar:
+
+- Kaynaktan bilinmeyen vade/taksit uydurulmaz.
+- Asgari ödeme ve toplam ödeme ayrı alanlardır.
+- Kalan tutar doğrulanmış ödeme dağıtımlarından türetilir.
+- Tarih var ama saat yoksa vade saati uydurulmaz; bildirim saati kullanıcı kuralıdır.
+- Varsayılan zaman dilimi `Europe/Istanbul`.
+- Bildirimler occurrence + rule için idempotent/deduplicated olmalı.
+
+### 4.7 Tarih kapsamı
+
+- Global `01.01.2026` rapor başlangıcı kaldırılmalı.
+- Dashboard’un varsayılan dönemi 2026/current year olabilir; fakat domain tarihleri veriden türetilir.
+- Bordrolar 2022–2026 erişilebilir olmalı.
+- Görev/icap arşivi 2019–2021 olsa da finansal rapora girmez.
+- Her endpoint kendi domainine uygun tarih aralığı kullanmalı.
+
+### 4.8 Yatırım ve ajan/harness sınırı
+
+Yatırım için en az şu kavramlar tasarlanmalı:
+
+```text
+yatirim_hesabi
+yatirim_araci
+yatirim_islemi
+yatirim_lotu
+yatirim_pozisyon_goruntusu
+piyasa_fiyati
+```
+
+Ajan/Hermes/Harness için:
+
+```text
+ajan_baglanti_profili
+ajan_calistirma
+onerim_istegi
+onerim
+onerim_kaniti
+onerim_onayi
+```
+
+- İlk erişim salt okunur.
+- Açık kullanıcı onayı olmadan hiçbir finansal kaydı değiştiremez.
+- Öneri; veri kesim zamanı, kullanılan kanıt, model/harness sürümü ve açıklama taşımalıdır.
+- Ham belge ve tam PII ajan prompt/loglarına gönderilmez.
+- Gerçek entegrasyon Faz G ve ayrı kullanıcı onayı kapsamındadır.
+
+### 4.9 Frontend
+
+- Mevcut tasarım dili korunabilir.
+- `arayuz/index.html` içindeki CSS, state, API, feature ve component kodları ayrılmalı.
+- Framework zorunlu değildir; native ES modules yeterlidir.
+- Finansal ürün kartları tıklanabilir detay akışına dönüşmeli.
+- Kaynak kanıtı, mutabakat ve veri tazeliği görünür olmalı.
+- Mobil, erişilebilirlik ve klavye kullanımı bağlayıcı kabul kriteridir.
+
+---
+
+## 5. Minimum hedef domain/tablo envanteri
+
+Faz A’da bütün tablolar için amaç, yaşam döngüsü, PK/FK, unique/check, indeks, append-only/update politikası, audit ve PII sınıfı yazılmalıdır.
+
+### Kimlik ve denetim
+
+```text
+kisi
+kullanici
+kullanici_kimlik_saglayici
+rol
+yetki
+rol_yetki
+kullanici_rol
+denetim_olayi
+```
+
+### Kurum ve finansal ürün
+
+```text
+kurum
+kurum_birimi
+finansal_urun
+finansal_urun_sahibi
+finansal_urun_referansi
+banka_hesabi
+ek_hesap
+kart_hesabi
+kart
+kredi_sozlesmesi
+```
+
+### Kaynak, belge ve karantina
+
+```text
+kaynak_dosya
+kaynak_isleme
+belge_siniflandirma
+kaynak_kayit
+belge_karantina_nedeni
+kaynak_urun_eslesmesi
+kaynak_kisi_eslesmesi
+```
+
+### Hesap, kart ve kredi kanıtları
+
+```text
+hesap_ekstresi
+hesap_ekstresi_satiri
+hesap_bakiye_goruntusu
+ek_hesap_durum_goruntusu
+kart_ekstresi
+kart_ekstresi_satiri
+kart_durum_goruntusu
+kart_taksit_plani
+kart_taksiti
+kart_taksit_yansimasi
+kart_hesabi_odemesi
+kart_ekstresi_odeme_dagitimi
+kredi_odeme_plani
+kredi_plan_taksiti
+kredi_taksiti_bileseni
+kredi_odeme_olayi
+kredi_odeme_dagitimi
+kredi_odeme_dagitimi_bileseni
+kredi_durum_goruntusu
+```
+
+### Canonical hareket ve mutabakat
+
+```text
+islem
+islem_ayagi
+islem_bileseni
+islem_kaynagi
+mutabakat_adayi
+mutabakat_karari
+kategori
+kategori_esleme_kurali
+isyeri
+isyeri_alias
+karsi_taraf
+karsi_taraf_hesabi
+```
+
+### Kişi borcu
+
+```text
+deger_birimi
+kisi_borc_iliskisi
+kisi_borc_kullandirimi
+kisi_borc_odeme_olayi
+kisi_borc_degerleme_goruntusu
+```
+
+### Personel ve bordro
+
+```text
+personel
+istihdam
+ucret_sozlesmesi
+bordro_kaydi
+bordro_kalemi
+yan_hak_tanimi
+bordro_yan_hak
+ucret_bildirimi_kaniti
+bordro_odeme_eslesmesi
+```
+
+### Bütçe, yükümlülük ve bildirim
+
+```text
+butce_plani
+butce_kalemi
+yukumluluk
+yukumluluk_donemi
+yukumluluk_islem_eslesmesi
+hatirlatma_kurali
+bildirim_teslimati
+```
+
+### Snapshot ve rapor
+
+```text
+borc_goruntusu
+borc_goruntusu_kalemi
+borc_goruntusu_kaynagi
+net_varlik_goruntusu
+net_varlik_goruntusu_kalemi
+rapor/materialized view sözleşmeleri
+```
+
+### Yatırım ve öneri
+
+```text
+yatirim_hesabi
+yatirim_araci
+yatirim_islemi
+yatirim_lotu
+yatirim_pozisyon_goruntusu
+piyasa_fiyati
+ajan_baglanti_profili
+ajan_calistirma
+onerim_istegi
+onerim
+onerim_kaniti
+onerim_onayi
+```
+
+Faz A’da fiziksel tablo adları mevcut Türkçe adlandırma stiliyle tutarlı olmalı. Aynı kavram için hem legacy hem V2 tablo bırakılmamalıdır.
+
+---
+
+## 6. Özel kaynak dosyaları ve ortak komponent eşleşmesi
+
+Tam 81 dosyanın exact relative path, SHA-256, boyut, belge ailesi, parser, hedef komponent, validator ve gizlilik alanları özel `AKILLI_KASA_KAYNAK_KATALOGU.json` dosyasındadır. Bu JSON Git’e eklenmeyecektir.
+
+Kod içinde tekil gerçek dosya adı veya gerçek kimlikleyici hard-code etme. Aşağıdaki belge aileleri/glob sözleşmesini kullan:
+
+| Dosya ailesi | Dedektör/parser | Ortak hedef komponentler |
+|---|---|---|
+| `HALKBANK/Halkbank Ekstre - *.pdf` | `HalkbankHesapEkstresiPdfParserV2` | `banka_hesabi`, `ek_hesap`, `hesap_ekstresi`, `hesap_ekstresi_satiri`, bakiye/ek hesap snapshot, `kaynak_*`, `islem_kaynagi` |
+| `HALKBANK/TR*.png` ve başında boşluk bulunan eşdeğeri | `HalkbankHesapDurumGorselParserV1` | hesap/ek hesap durum snapshot’ı, `kaynak_*` |
+| `HALKBANK/*Tüketici*.xlsx` | `HalkbankKrediOdemePlaniXlsxParserV2` | `kredi_sozlesmesi`, revizyonlu plan, taksit/bileşen, `yukumluluk*`, `kaynak_*` |
+| `HALKBANK/*Paraf*/*_Ekstre.pdf` | `HalkbankKartEkstresiPdfParserV2` | `kart_hesabi`, `kart`, `kart_ekstresi`, satır, taksit, snapshot, `yukumluluk*`, `kaynak_*` |
+| `HALKBANK/*Paraf*/*.png` | `HalkbankKartDurumGorselParserV1` | kart durum snapshot’ı, `kaynak_*` |
+| `İŞBANK/TR*/*HesapOzeti.pdf` | `IsbankHesapEkstresiPdfParserV2` | hesap ekstresi/satırı, bakiye/ek hesap snapshot, canonical kanıt |
+| `İŞBANK/TR*.png` | `IsbankHesapDurumGorselParserV1` | hesap ve ek hesap snapshot’ı |
+| `İŞBANK/*/Dönem içi hareketler.pdf` | `IsbankKartDonemIciPdfParserV2` | kesilmemiş kart kaynak satırları, kart bağlamı, mutabakat adayları |
+| `İŞBANK/*/Kredi Kartı Hesap Özeti*.pdf` | `IsbankKartEkstresiPdfParserV2` | bölüm bağlamlı `kart_id`, ekstre/satır/taksit/yükümlülük, kaynak ve canonical kanıt |
+| `İŞBANK/*/Taksitlerim.png` | `IsbankKartTaksitGorselParserV1` | kart taksit planı/dönemleri, vade ve yaklaşan ödeme |
+| `İŞBANK/İhtiyaç Kredisi.png` | `IsbankKrediDurumGorselParserV1` | kredi durum snapshot’ı; yalnız kaynakta bilinen sonraki taksit |
+| `İŞBANK/Finansal Durumum.png` | `IsbankFinansalDurumGorselParserV1` | net varlık mutabakat snapshot’ı; canonical işlem üretmez |
+| `KISISEL_BORCLAR/*.png` | `KisiBorcuGorselParserV1` | kişi, borç ilişkisi, kullandırım, ödeme, değerleme, planlıysa yükümlülük |
+| `İş/Bordrolar/**/2022_09_Bordro.pdf` | `SisoftBordroOcrParserV1` | personel/istihdam/bordro/kalem/yan hak ve kaynak kanıtı |
+| `İş/Bordrolar/**/YYYY_MM_Bordro.pdf` | `InnovanceBordroPdfParserV2` | personel/istihdam/bordro/kalem/yan hak ve kaynak kanıtı |
+| `İş/Bordrolar/**/*_Ucret_Artisi.pdf` | `UcretArtisiBildirimParserV2` | ücret sözleşmesi/revizyon kanıtı |
+| `İş/Bordrolar/**/*_Prim*.pdf` | `PrimOzelOdulBildirimParserV2` | ücret bildirimi, bordro/banka hareketi mutabakat kanıtı |
+| görev listesi `.xls`, `Görevlendirme.rar`, `İcap Listesi.rar` | çalışma arşivi dedektörü | yalnız `kaynak_*` ve sınıflandırma; finansal canonical sonuç yok |
+
+RAR dosyaları yerel Codex ortamında `unrar`/`7z` ile yalnız güvenli geçici dizine açılabilir. Path traversal, symlink, dosya/adet/boyut limiti ve arşiv bombası koruması olmadan açma. Bunları finansal parser zincirine sokma.
+
+---
+
+## 7. Parser mimarisi sözleşmesi
+
+Faz A belgesinde aşağıdaki arayüzlerin görevleri ve tipli çıktı contract’ları yazılmalıdır:
+
+```text
+BelgeDedektoru
+BelgeMetinCikarici
+BelgeTabloCikarici
+BelgeOcrCikarici
+BelgeParseri
+AlanNormalizer
+BelgeValidatoru
+UrunCozumleyici
+KisiCozumleyici
+MutabakatMotoru
+ImportOrkestratoru
+```
+
+### Zorunlu davranışlar
+
+- PDF OCR “belgenin tümünde metin yoksa” şeklinde all-or-nothing olmamalı; sayfa bazlı fallback olmalı.
+- Metin + tablo + bounding box bilgisi gerektiğinde birlikte korunmalı.
+- XLSX başlık/kolon sözleşmesiyle okunmalı; tekil gerçek hücre koordinatı kör hard-code olmamalı.
+- Regex’ler merkezi, sürümlü registry’de bulunmalı; parser dosyalarına dağılmamalı.
+- Regex sonucu validator’dan geçmeden domain kaydı üretmemeli.
+- OCR confidence ve kritik alan confidence ayrı tutulmalı.
+- Parser sonucu karantina gerekçelerini makine okunur kodlarla vermeli.
+- Her kaynak satırında sayfa, bounding box/row ordinal ve ham alan kanıtı bulunmalı.
+- Deterministik UUIDv5/HMAC anahtarları gerçek PII’yi açığa çıkarmamalı.
+- Import ikinci koşuda sıfır yeni finansal sonuç üretmeli.
+
+Regex ve doğrulama başlangıç sözleşmesi özel `AKILLI_KASA_REGEX_VE_DOGRULAMA_KATALOGU.md` dosyasındadır. Bunu doğrula, repository terminolojisine uyarlayarak mimari belgeye aktar; gerçek değerleri kopyalama.
+
+---
+
+## 8. Kaynak ailesine özel zorunlu doğrulamalar
+
+### Hesap ekstresi
+
+- IBAN mod-97 ve ürün referans tutarlılığı,
+- açılış + hareketler = kapanış,
+- varsa her satır sonrası bakiye zinciri,
+- ek hesap limiti/bakiyesi işlem değildir,
+- kendi hesapları arası transfer çift sayılmaz.
+
+### Kart ekstresi
+
+- hesap kesim/son ödeme ve dönem tutarlılığı,
+- bölüm başlığı kart context persistence,
+- ekstre özetleri ile satırlar arasındaki fark raporu,
+- kart ödemesi/iade ayrımı,
+- orijinal taksitli alışveriş toplamı ile dönem taksidi ayrımı,
+- dönem içi belge ile sonraki ekstre örtüşme mutabakatı.
+
+### Kredi XLSX
+
+- required header set,
+- hücre türü ve tarih doğrulaması,
+- `brüt taksit ≈ finansman maliyeti + anapara`,
+- kalan anapara monoton azalır,
+- son kalan anapara sıfır,
+- özet kalan taksit adedi/toplamı ile satırların mutabakatı,
+- ayrışmayan finansman maliyeti uydurularak bölünmez.
+
+### Kişi borcu
+
+- alacaklı ve borçlu farklı kişi,
+- kişi eşleştirmesi ilk importta manuel onay kapılı,
+- kur × asıl miktar ≈ TL karşılığı,
+- kullandırım − onaylı anapara karşılığı ödemeler = kalan,
+- geçersiz tarih tahmin edilmez.
+
+### Bordro
+
+- dönem ve istihdam bağlamı,
+- kazanç − yasal kesinti − ek kesinti ≈ toplam ödenen,
+- bütün kalemler normalize satır,
+- 2022-09 için layout OCR,
+- bordro ile maaş banka hareketi ikinci kez gelir üretmez.
+
+### Snapshot
+
+- observation time zorunlu,
+- snapshot canonical işlem üretmez,
+- toplu finansal durum yalnız reconciliation check’tir,
+- eski snapshot yeni snapshot tarafından update edilmez; append-only kalır.
+
+---
+
+## 9. Faz A’da üretilecek repository belgeleri
+
+Aşağıdaki dosyaları oluştur. İsim çakışması varsa mevcut içeriği silme; yeni V2 dosyasını farklı ve açık adla oluştur.
+
+### 9.1 `belgeler/V2_MIMARI_KARARLARI.md`
+
+İçerik:
+
+- mevcut durum ve doğrulanmış problemler,
+- clean PostgreSQL V2 rebaseline kararı,
+- legacy model/migration/runtime emeklilik kararı,
+- local-first/cloud sınırı,
+- kaynak kanıt, canonical işlem, snapshot, yükümlülük, yatırım ve ajan kararları,
+- kabul edilen/reddedilen alternatifler,
+- geri dönüş koşulları,
+- hangi eski belgelerin geçersiz veya kısmen geçerli olduğu.
+
+### 9.2 `belgeler/V2_HEDEF_VERI_MODELI.md`
+
+İçerik:
+
+- bütün domain haritası,
+- Mermaid ERD’ler,
+- her tablo için amaç ve yaşam döngüsü,
+- kolon sözleşmesi,
+- PK/FK/unique/check/index,
+- append-only/update kuralları,
+- audit ve PII sınıfı,
+- `kart_ekstresi_satiri.kart_id`,
+- yükümlülük ve bildirim tabloları,
+- yatırım/öneri extension point’leri,
+- legacy → V2 eşleme tablosu.
+
+### 9.3 `belgeler/V2_KAYNAK_IMPORT_SOZLESMESI.md`
+
+İçerik:
+
+- 81 dosyalık özel manifestin yapısı,
+- dosya ailesi → detector → parser → target mapping,
+- parser/normalizer/validator contract’ları,
+- OCR/table extraction stratejisi,
+- karantina kodları,
+- idempotency ve mutabakat katmanları,
+- RAR/XLS finans dışı sınıflandırma,
+- PII redaction/log politikası,
+- sentetik golden fixture stratejisi.
+
+Tam gerçek dosya adları veya hash’leri bu Git belgesine yazma; özel katalogun yerel dosya kimliğini kullan.
+
+### 9.4 `belgeler/V2_API_VE_ARAYUZ_SOZLESMESI.md`
+
+İçerik:
+
+- `/api/v2` endpoint listesi,
+- masked örnek request/response contract’ları,
+- ürün/kart/hareket/kaynak ilişkisi,
+- yaklaşan ödeme ve takvim contract’ı,
+- domain bazlı tarih filtreleri,
+- UI bilgi mimarisi,
+- modüler frontend klasör planı,
+- desktop/mobile/a11y kriterleri,
+- ürün ve kart drilldown akışları,
+- kaynak kanıt ve tazelik görünümü.
+
+### 9.5 `belgeler/V2_GECIS_RESET_VE_GERI_DONUS_PLANI.md`
+
+İçerik:
+
+- eski DB salt okunur backup/restore,
+- ayrı V2 DB/şema ve Alembic lineage,
+- seed vs kullanıcı finansal verisi ayrımı,
+- dry-run, hata enjeksiyonu, ilk import, ikinci import,
+- invariant ve coverage raporu,
+- shadow read/parity,
+- atomik runtime cutover,
+- rollback,
+- eski DB’nin ne zaman ve hangi confirmation token ile temizlenebileceği,
+- hiçbir aşamada doğrudan production `DELETE` yapılmaması.
+
+### 9.6 `belgeler/V2_KABUL_MATRISI.md`
+
+Her gereksinim için:
+
+```text
+gereksinim_id
+kullanıcı beklentisi
+kaynak dosya ailesi
+domain/tablo
+parser/validator
+API
+UI
+zorunlu test
+kabul kanıtı
+faz
+durum
+```
+
+Matriste en az şu kullanıcı beklentileri bulunmalı:
+
+- tüm banka/kart/kredi hareketleri,
+- hareketin hangi fiziksel/sanal/ek karttan geldiği,
+- artı/eksi ürün hareket defteri,
+- toplam borç ve kalan ödeme,
+- yaklaşan ödemeler ve bildirim zamanı,
+- kredi/kart taksitleri,
+- kişi borcu zaman çizgisi,
+- bordro geçmişi,
+- yatırım extension point’i,
+- ajan/harness öneri ve onay sınırı,
+- veri kaynağı/kanıt görünürlüğü,
+- güvenli sıfırdan import.
+
+### 9.7 `belgeler/V2_MIMARI_INCELEME_KANITLARI.md`
+
+İçerik:
+
+- incelenen gerçek kod yolları,
+- legacy/target tablo ve servis çatışmaları,
+- parser açıkları,
+- API tarih kısıtları,
+- frontend tek dosya durumu,
+- mevcut test kapsamı,
+- salt okunur komut çıktılarının maskeli özeti,
+- mimari kararları destekleyen kanıtlar.
+
+Gerçek özel değer veya belge metni yazma.
+
+---
+
+## 10. API ve UI için minimum contract
+
+Faz A’da en az şu endpoint’ler tasarlanmalı:
+
+```text
+GET /api/v2/dashboard
+GET /api/v2/hareketler
+GET /api/v2/hareketler/{uuid}
+GET /api/v2/finansal-urunler
+GET /api/v2/finansal-urunler/{uuid}
+GET /api/v2/kart-hesaplari/{uuid}/hareketler
+GET /api/v2/kartlar/{uuid}/hareketler
+GET /api/v2/krediler/{uuid}
+GET /api/v2/kisi-borclari/{uuid}
+GET /api/v2/bordrolar
+GET /api/v2/bordrolar/{uuid}
+GET /api/v2/yukumluluklar
+GET /api/v2/yaklasan-odemeler
+GET /api/v2/takvim
+GET /api/v2/importlar
+GET /api/v2/importlar/{uuid}
+GET /api/v2/kaynaklar/{uuid}
+GET /api/v2/yatirimlar
+GET /api/v2/oneriler
+```
+
+Ana ekranlar:
+
+```text
+Genel Bakış
+Hareketler
+Finansal Ürünler
+Yaklaşan Ödemeler
+Kişi Borçları
+Bordrolar
+Belge ve İçe Aktarma Merkezi
+Yatırımlar (feature flag)
+Öneriler (feature flag)
+```
+
+Finansal ürün detayı:
+
+```text
+ürün özeti
+hareket defteri
+ekstreler
+kartlar ve kart filtresi
+taksitler
+yükümlülükler / yaklaşan ödeme
+ödemeler ve dağıtımlar
+snapshot geçmişi
+kaynak kanıtları
+veri tazeliği / kalite durumu
+```
+
+---
+
+## 11. V2 geçiş güvenlik kapıları
+
+Faz A planında aşağıdaki kapılar ayrı ayrı tanımlanmalı:
+
+```text
+G0  kaynak ve DB yedek/restore doğrulaması
+G1  V2 şema ve migration contract
+G2  seed katalogları
+G3  private manifest dry-run
+G4  parser/validator golden tests
+G5  ilk gerçek import
+G6  ikinci koşu sıfır yeni kayıt
+G7  domain invariant ve yetim FK kontrolü
+G8  API/UI shadow parity ve kullanıcı kabulü
+G9  runtime cutover
+G10 rollback tatbikatı
+G11 eski DB temizleme için ayrı açık onay
+```
+
+G11 dışında hiçbir aşama eski DB’yi silmez.
+
+Destructive komutlar şu tür açık token olmadan çalışmamalıdır:
+
+```text
+AKILLI_KASA_DESTRUCTIVE_CONFIRM=V2_ESKI_VERIYI_SIL_YYYYMMDD
+```
+
+Token değeri dokümana veya koda hard-code edilmez; örnek yalnız formatı gösterir.
+
+---
+
+## 12. Mimari kalite kriterleri
+
+Faz A tamamlanmış sayılmadan önce:
+
+- bütün yeni belgeler birbiriyle cross-link olmalı,
+- tek otorite/öncelik sırası tanımlanmalı,
+- mevcut `FINAL_ARCHITECTURE.md` ve PostgreSQL belgelerinin hangilerinin V2 ile değiştirileceği açık olmalı,
+- hiçbir çelişkili legacy ve V2 kural aynı anda “nihai” kalmamalı,
+- bütün hedef tabloların yaşam döngüsü belirlenmiş olmalı,
+- card/account/loan/personal debt/payroll/obligation/investment/agent ERD’leri bulunmalı,
+- artı/eksi ve transfer örnekleri sentetik değerlerle gösterilmeli,
+- kart hesabı → kart → ekstre satırı ilişkisi açık olmalı,
+- yükümlülük → dönem → ödeme eşleşmesi → kalan tutar formülü açık olmalı,
+- 2022–2026 tarih erişimi contract’a yansımış olmalı,
+- tam PII’nin hiçbir yeni repo belgesine sızmadığı kontrol edilmeli,
+- `git diff --check` temiz olmalı,
+- Markdown kod blokları kapanmış olmalı,
+- değişiklik listesi ve açık riskler raporlanmalı.
+
+Mevcut test/lint komutlarını çalıştırmak kod değiştirmeden mümkünse baseline olarak çalıştır. Harici/hesap kaynaklı CI engelini mimari işin başarısızlığı gibi göstermeden ayrı kaydet.
+
+---
+
+## 13. Faz A sonunda yapılacaklar
+
+1. Üretilen bütün belgeleri gözden geçir ve çelişki taraması yap.
+2. `AKTIF_GOREV.md` içindeki **Yapılanlar** bölümünü somut dosya/karar/kanıtlarla güncelle.
+3. **Aktif Faz** değerini otomatik olarak Faz B’ye alma. Şu durumda bırak:
+
+   ```text
+   FAZ A TAMAMLANDI — FAZ B KULLANICI ONAYI BEKLIYOR
+   ```
+
+4. Sonraki görev olarak yalnız şunu yaz:
+
+   ```text
+   Faz B: temiz PostgreSQL V2 şema, tek model seti ve migration lineage uygulaması.
+   ```
+
+5. Production kod, migration veya gerçek veri değişikliği yapmadığını açıkça doğrula.
+6. Kullanıcıya kısa ama somut sonuç ver:
+
+   - oluşturulan/değiştirilen dosyalar,
+   - kilitlenen mimari kararlar,
+   - tespit edilen kritik riskler,
+   - Faz B’ye geçiş için gereken açık kullanıcı onayı.
+
+---
+
+## 14. Sonraki fazların kapsamı — bu çalıştırmada uygulanmayacak
+
+### Faz B — V2 şema ve çekirdek
+
+- ayrı V2 PostgreSQL DB/şema,
+- ayrı Alembic lineage,
+- tek SQLAlchemy model seti,
+- constraint/index/audit/PII,
+- source, product, ledger, obligation, payroll, personal debt, investment extension tabloları,
+- migration/restore/role contract testleri.
+
+### Faz C — İçe aktarma platformu
+
+- recursive manifest,
+- detector/parser/normalizer/validator registry,
+- page-level OCR fallback,
+- quarantine ve manuel resolution,
+- sentetik golden fixture’lar,
+- tek import orchestrator.
+
+### Faz D — Gerçek kaynak parser’ları
+
+Sıra:
+
+```text
+kurum/ürün/referans
+hesap ekstresi ve snapshot
+kart ekstresi/dönem içi/taksit ekranı
+kredi XLSX ve snapshot
+kişi borcu görseli
+bordro/ücret/prim
+finans dışı arşiv sınıflandırması
+```
+
+### Faz E — Gerçek import ve cutover
+
+- backup/restore,
+- dry-run,
+- hata enjeksiyonu,
+- ilk import,
+- ikinci koşu,
+- invariant,
+- shadow read,
+- kullanıcı kabulü,
+- atomik cutover,
+- rollback.
+
+### Faz F — API ve modüler UI
+
+- `/api/v2`,
+- ürün/kart drilldown,
+- yaklaşan ödeme/takvim/hatırlatma,
+- source evidence,
+- frontend modülerleştirme,
+- responsive/a11y testleri.
+
+### Faz G — Yatırım ve ajan/harness
+
+- gerçek yatırım kaynakları,
+- pozisyon/lot/fiyat,
+- read-only öneri contract,
+- kullanıcı onayı ve audit,
+- ayrı güvenlik değerlendirmesi.
+
+---
+
+## 15. Kabul kriterleri — Faz A
+
+Faz A yalnız aşağıdaki koşulların tamamı sağlanırsa tamamdır:
+
+- [ ] Kod, migration, API, parser, script, test ve UI katmanları gerçek dosyalardan incelendi.
+- [ ] Legacy/target/dialect ayrımı tablo ve servis düzeyinde belgelendi.
+- [ ] Temiz V2 PostgreSQL rebaseline bağlayıcı karara dönüştü.
+- [ ] Bütün minimum domain/tablo envanteri kolon/lifecycle/constraint düzeyinde tanımlandı.
+- [ ] Kart ekstre satırında doğrudan kart kimliği ve section-context kuralı tanımlandı.
+- [ ] Yükümlülük, dönem, ödeme eşleşmesi, kalan tutar, hatırlatma ve bildirim modeli tanımlandı.
+- [ ] 81 özel dosya ailesinin parser ve hedef komponent eşleşmesi özel manifest üzerinden kapsandı.
+- [ ] Halkbank kredi XLSX aritmetik invariantları yazıldı.
+- [ ] İş Bankası dönem içi/ekstre overlap politikası yazıldı.
+- [ ] 2022-09 OCR bordro profili ve 2022–2026 bordro erişimi yazıldı.
+- [ ] Finans dışı XLS/RAR belgeler canonical akıştan çıkarıldı.
+- [ ] Yatırım ve ajan/harness extension point’leri güvenli sınırlarla tanımlandı.
+- [ ] V2 API/UI contract’ı ürün/kart/yükümlülük/source drilldown içeriyor.
+- [ ] Güvenli reset/import/cutover/rollback kapıları yazıldı.
+- [ ] Hiçbir gerçek PII, belge veya finansal değer Git’e eklenmedi.
+- [ ] Hiçbir production kod, migration veya gerçek veri değişikliği yapılmadı.
+- [ ] `git diff --check` temiz.
+- [ ] Faz B’ye otomatik geçilmedi.
+
+---
+
+## 16. Yapılanlar
+
+Faz A tamamlandı. Aşağıdaki çalışmalar gerçek kod, migration, parser, API,
+test ve arayüz dosyaları üzerinden yapıldı.
+
+### 16.1 Başlangıç protokolü
+
+- `AGENTS.md` okundu; repository kurallarına uyuldu.
+- Başlangıç referansı doğrulandı: `main` / `52dcbd3517b6ed67369a79b1c7a35ca4d7185d2a`.
+- `git status --short` kaydedildi. Kullanıcının mevcut değişikliklerine dokunulmadı
+  (`veriler/gelenler/README.md` silinmiş durumda bırakıldı; geri alınmadı).
+- Önceki `AKTIF_GOREV.md` (HEAD sürümü, 604 satır) bire bir arşivlendi:
+  `belgeler/arsiv/AKTIF_GOREV_2026-08-25_ONCEKI.md`.
+- Kullanıcı talimatıyla CI/CD ve push kapıları devre dışı bırakıldı:
+  `.github/workflows/ci-backend.yml.disabled`,
+  `.github/workflows/security.yml.disabled`,
+  `.githooks/pre-push.disabled`.
+- Özel katalog, regex kataloğu ve mimari inceleme dosyaları `.gitignore`
+  ile korumaya alındı; Git'e hiçbiri eklenmedi.
+
+### 16.2 Kaynak kökü salt okunur doğrulaması
+
+```text
+Beklenen : 81 dosya / 66 PDF / 11 PNG / 2 RAR / 1 XLS / 1 XLSX
+Gerçek   : 81 dosya / 66 PDF / 11 PNG / 2 RAR / 1 XLS / 1 XLSX
+SHA-256  : 81 / 81 eşleşti
+Fark     : yok
+```
+
+Envanter kapısı (G3) açılabilir durumdadır. Doğrulama sırasında macOS
+APFS'in dosya adlarını NFD, kataloğun NFC tuttuğu tespit edildi; NFC
+normalizasyonu olmadan 81 dosyanın 69'u "katalog dışı" görünüyordu
+(bulgu B-31). Bu, import sözleşmesine bağlayıcı kural M-01 olarak geçti.
+
+### 16.3 Baseline komut çıktıları (kod değiştirilmeden)
+
+```text
+ruff check .            -> All checks passed!
+ruff format --check .   -> 264 files already formatted
+mypy                    -> Success: no issues found in 25 source files
+pytest --cov            -> 205 passed, 4 skipped, 80.00% (fail_under = 80)
+alembic head            -> e2f4a6b8c901 (tek doğrusal lineage, 24 revision)
+```
+
+Harici/hesap kaynaklı CI engeli yoktur; CI kullanıcı talimatıyla kapatılmıştır.
+Ayrıca CI'ın 12 revision geride kalmış bir alembic head değerini doğruladığı
+tespit edildi (bulgu B-04) — bu, mimari işin değil süreç yapılandırmasının
+bulgusudur.
+
+### 16.4 Üretilen belgeler
+
+| Belge | Satır | İçerik |
+|---|---|---|
+| `belgeler/V2_MIMARI_KARARLARI.md` | 518 | K-01..K-11 bağlayıcı kararlar, otorite sırası, 16 alternatif karşılaştırması, 7 geri dönüş koşulu, 20 eski belge için geçerlilik durumu, R-01..R-06 açık riskler |
+| `belgeler/V2_HEDEF_VERI_MODELI.md` | 1304 | 12 domain, ~100 tablo, 8 Mermaid ERD, kolon sözleşmeleri, 5 yaşam döngüsü sınıfı, 4 PII sınıfı, 6 sentetik artı/eksi örneği, legacy -> V2 eşleme, 26 yeni tablo |
+| `belgeler/V2_KAYNAK_IMPORT_SOZLESMESI.md` | 668 | Manifest yapısı, 19 belge ailesi eşlemesi, 11 parser arayüzü, P-01..P-13 zorunlu davranışlar, merkezi regex registry, 14 karantina kodu, 4 katmanlı idempotency, RAR güvenliği, sentetik fixture stratejisi |
+| `belgeler/V2_API_VE_ARAYUZ_SOZLESMESI.md` | 733 | 19 `/api/v2` ucu, 10 maskeli sentetik contract, UI bilgi mimarisi, 4 drilldown akışı, modüler frontend planı, responsive ve a11y kabul kriterleri |
+| `belgeler/V2_GECIS_RESET_VE_GERI_DONUS_PLANI.md` | 627 | G0-G11 kapıları, destructive token kuralı, 15 hata enjeksiyonu senaryosu, beklenen kapsam dağılımı, invariant sorguları, parity, cutover, rollback, temizleme |
+| `belgeler/V2_KABUL_MATRISI.md` | 311 | 12 kullanıcı beklentisi (G-01..G-12), 20 teknik (T-01..T-20), 10 güvenlik (S-01..S-10) kalemi, faz dağılımı |
+| `belgeler/V2_MIMARI_INCELEME_KANITLARI.md` | 559 | 31 numaralandırılmış bulgu (B-01..B-31), dosya/satır referanslı |
+| `belgeler/arsiv/AKTIF_GOREV_2026-08-25_ONCEKI.md` | 604 | Önceki görev dosyasının birebir arşivi |
+
+Yedi V2 belgesi karşılıklı tam cross-link taşır ve çelişki taramasından geçmiştir.
+
+### 16.5 Kilitlenen mimari kararlar
+
+- **K-01** Temiz PostgreSQL V2 rebaseline; tek dialect, ayrı ve temiz Alembic lineage.
+- **K-02** Legacy model/migration/runtime emekliliği; 16 legacy tablo için eşleme listesi.
+- **K-03** Yerel-first sınır; cloud geçişi ayrı görev olarak kilitlendi.
+- **K-04** Kaynak kanıtı birinci sınıf; `kaynak_kayit` unique anahtarı
+  `(kaynak_isleme_id, sira_no)` olur, sayfa/bbox/bölüm bağlamı zorunlu.
+- **K-05** Canonical artı/eksi ve transfer semantiği; `islem` tutar taşımaz.
+- **K-06** `kart_ekstresi_satiri.kart_id` zorunlu; bilinmeyen kartta satır
+  kaybolmaz, `KART_BELIRSIZ` olur.
+- **K-07** Yükümlülük/dönem/eşleşme/hatırlatma/bildirim domaini; `PlanKalemi`
+  yaklaşan ödeme için kullanılmaz; kalan tutar saklanmaz, türetilir.
+- **K-08** Global 01.01.2026 rapor tabanı kaldırıldı; bordrolar 2022-2026 erişilebilir.
+- **K-09** Anahtarlı HMAC-SHA256 çözümleme; açık namespace'li `uuid5` bırakıldı.
+- **K-10** Yatırım ve ajan/harness feature flag'li, salt okunur extension point.
+- **K-11** Modüler frontend; responsive ve erişilebilirlik bağlayıcı kabul kriteri.
+
+### 16.6 Tespit edilen kritik riskler
+
+| Bulgu | Risk |
+|---|---|
+| `B-05` | Üretim kredi importu legacy tablolara yazıyor; hedef tablolar boş. Kademeli sökümü imkânsız kılar, rebaseline gerekçesidir. |
+| `B-07` | `kaynak_kayit` unique anahtarı yeni parser sürümünün satır eklemesini **şema düzeyinde** engelliyor. "Yeni sürüm eskiyi ezmemeli" kuralı bugün uygulanamaz. |
+| `B-11` | `kart_ekstresi_satiri` `kart_id` taşımıyor; "bu hareket hangi ek karttan geldi?" sorusu cevaplanamıyor. |
+| `B-13` | PDF OCR all-or-nothing (`ocr = not any(sayfalar)`); karma belgelerde taranmış sayfalar sessizce kayboluyor. |
+| `B-15` | Belgede yıl yoksa dosya adı ve dosya `mtime`'ı kullanılıyor; hem uydurma hem deterministik değil. |
+| `B-18` | Kredi taksitinde `faiz`/`kkdf`/`bsmv` `NULL` yerine `0` yazılıyor; rapor katmanı bunu gerçek değer sanıyor. |
+| `B-19` | Kredi planında hiçbir aritmetik invariant yok. |
+| `B-20` | Yeniden import taksitleri siliyor ve yeniden yazıyor; geçmiş plan revizyonu geri dönülemez kayboluyor. |
+| `B-23` | API `ge=2026` ile 2022-2026 bordro erişimini imkânsız kılıyor; 45 bordro PDF'inin çoğu hiç görüntülenemiyor. |
+| `B-26` | Anahtarlı HMAC yok; `uuid5` namespace'leri repository'de açık, kısa girdiler kaba kuvvetle çözülebilir. |
+| `B-30` | Üretim servis kodunda 9 noktada SQLite/PostgreSQL dialect dallanması. |
+| `B-31` | macOS NFD/NFC farkı, yol tabanlı idempotency kontrolünü yanıltabiliyor. |
+| `B-03` | PostgreSQL testlerinin tamamı varsayılan koşuda atlanıyor; "PostgreSQL geçişi doğrulandı" iddiası çalışmayan testlere dayanıyor. |
+| — | Manuel onaylar ve kullanıcı tercihleri kaynak kanıtlardan yeniden üretilemez; ayrı export/import mekanizması Faz C gereksinimi olarak kaydedildi. |
+
+### 16.7 Kullanıcı kararlarının belgelere yansıması
+
+- **2022 Eylül fotoğraflı bordrosu kapsam dışıdır.** Dosya `kaynak_dosya` ve
+  `belge_siniflandirma` üretir, `ice_aktarma_politikasi` değeri
+  `ICE_AKTARILMAYACAK` olur, hiçbir finansal kayıt üretmez.
+  `SisoftBordroOcrParserV1` profili şemada tanımlı kalır fakat çalıştırılmaz.
+  Bordro kapsamı 44 belge üzerinden doğrulanır; beklenen kapsam dağılımı
+  ve kabul matrisi buna göre yazıldı.
+- **CI/CD ve workflow'lar devre dışıdır.** İki GitHub workflow ve pre-push
+  hook `.disabled` uzantısına alındı.
+- **Her iş bitiminde Türkçe ASCII commit mesajıyla commit ve push yapıldı.**
+  Bu, `AKTIF_GOREV.md` 2. bölümdeki "commit/push yapma" sınırını açıkça
+  geçersiz kılan kullanıcı talimatıdır.
+
+### 16.8 Yapılmadığı doğrulananlar
+
+- Gerçek veritabanında `DELETE`, `TRUNCATE`, `DROP`, reset veya migration
+  **çalıştırılmadı**.
+- Gerçek özel belgeler mevcut uygulamaya **import edilmedi**.
+- Yeni production tablo/model/route/frontend kodu **yazılmadı**.
+- Mevcut runtime bağlantısı **değiştirilmedi**.
+- SQLite veya PostgreSQL gerçek verisi **dönüştürülmedi**.
+- Cloud/Neon/R2 kaynağı **oluşturulmadı**; özel veri cloud'a **taşınmadı**.
+- Gerçek belge, ekran görüntüsü, tam IBAN/kart/hesap/kredi referansı veya
+  finansal tutar Git'e **eklenmedi**.
+- Faz B'ye **geçilmedi**.
+
+Değişen dosyalar yalnızca: `belgeler/**`, `.github/workflows/**`,
+`.githooks/**`, `.gitignore`, `AKTIF_GOREV.md`.
+`src/**`, `migrations/**`, `tests/**`, `scripts/**`, `arayuz/**` dosyalarına
+**dokunulmadı**.
+
+---
+
+## 17. Bilinen riskler / karar gerektiren noktalar
+
+Faz A’da doğrulanıp belgelenecek başlıklar:
+
+- V2 Alembic lineage için ayrı version location mı, ayrı migration dizini mi kullanılacağı,
+- HMAC anahtarının local keychain/secret store yönetimi,
+- native ES modules ile bundle’sız frontend mi, minimal build aracı mı kullanılacağı,
+- bildirim kanalının ilk sürümde yalnız uygulama içi mi, e-posta/takvim mi olacağı,
+- otomatik yüksek güven mutabakat eşikleri,
+- gerçek cloud geçişinin tamamen ayrı görev olarak nasıl korunacağı.
+
+Bu noktalar production değişikliği gerektirmez; Faz A belgesinde seçenek, öneri ve sonuç açıkça yazılmalıdır.
+
+---
+
+## 18. Sonraki görev
+
+```text
+Faz B: temiz PostgreSQL V2 şema, tek model seti ve migration lineage uygulaması.
+```
