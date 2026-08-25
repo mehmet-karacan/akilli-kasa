@@ -288,6 +288,7 @@ class KartHesabi(Base, TamAuditMixin):
 
     __tablename__ = "kart_hesabi"
     __table_args__ = (
+        UniqueConstraint("id", "finansal_urun_id", name="uq_kart_hesabi_bilesik"),
         CheckConstraint("durum IN ('AKTIF', 'KAPALI', 'DONDURULDU')", name="durum_gecerli"),
         CheckConstraint("toplam_limit IS NULL OR toplam_limit >= 0", name="limit_negatif_degil"),
         CheckConstraint(

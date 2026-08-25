@@ -4,6 +4,7 @@ Bu modul yalniz model siniflarini V2 metadata'sina kaydeder.
 Alembic autogenerate ve sozlesme testleri bu modulu import eder.
 """
 
+from akilli_kasa.v2 import hareket as d7_hareket  # noqa: F401
 from akilli_kasa.v2 import hesap_kaniti as d4_hesap  # noqa: F401
 from akilli_kasa.v2 import kart_kaniti as d5_kart  # noqa: F401
 from akilli_kasa.v2 import kaynak as d3_kaynak  # noqa: F401
