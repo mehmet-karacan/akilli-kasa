@@ -4,7 +4,8 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from akilli_kasa.kimlik.models import Kisi
+from akilli_kasa.config import ayarlari_al
+from akilli_kasa.kimlik.models import Kisi, Kullanici
 from akilli_kasa.kisi_borcu.models import (
     DegerBirimi,
     KisiBorcDegerlemeGoruntusu,
@@ -16,6 +17,15 @@ from akilli_kasa.kisi_borcu.models import (
 
 def _kisi_adi(kisi: Kisi) -> str:
     return " ".join(parca for parca in (kisi.ad, kisi.ikinci_ad, kisi.soyad) if parca)
+
+
+def sahip_kisi_id(session: Session) -> int | None:
+    """Yerel tek kullanicinin (uygulama sahibinin) kisi kimligini dondurur."""
+
+    ayarlar = ayarlari_al()
+    return session.scalar(
+        select(Kullanici.kisi_id).where(Kullanici.kullanici_adi == ayarlar.yerel_kullanici_adi)
+    )
 
 
 def _toplam_alinan(session: Session, iliski_id: int) -> Decimal:
@@ -57,7 +67,9 @@ def _son_degerleme(session: Session, iliski_id: int) -> KisiBorcDegerlemeGoruntu
     )
 
 
-def _iliski_ozeti(session: Session, iliski: KisiBorcIliskisi) -> dict[str, object]:
+def _iliski_ozeti(
+    session: Session, iliski: KisiBorcIliskisi, *, sahip_id: int | None
+) -> dict[str, object]:
     alinan = _toplam_alinan(session, iliski.id)
     odenen = _toplam_odenen(session, iliski.id)
     kalan = max(Decimal("0"), alinan - odenen)
@@ -74,6 +86,7 @@ def _iliski_ozeti(session: Session, iliski: KisiBorcIliskisi) -> dict[str, objec
         "alacakli_kisi_id": alacakli.id,
         "borclu": _kisi_adi(borclu),
         "borclu_kisi_id": borclu.id,
+        "sahip_kisi_id": sahip_id,
         "durum": iliski.durum,
         "baslangic_tarihi": iliski.baslangic_tarihi,
         "deger_birimi": birim.kod,
@@ -97,21 +110,23 @@ def _iliski_ozeti(session: Session, iliski: KisiBorcIliskisi) -> dict[str, objec
 def kisi_borcu_ozetleri(session: Session) -> list[dict[str, object]]:
     """Acik kisi borclarini asil birim ve en son kanitli degerlemeyle dondurur."""
 
+    sahip_id = sahip_kisi_id(session)
     iliskiler = session.scalars(
         select(KisiBorcIliskisi)
         .where(KisiBorcIliskisi.durum == "ACIK")
         .order_by(KisiBorcIliskisi.baslangic_tarihi, KisiBorcIliskisi.id)
     )
-    return [_iliski_ozeti(session, iliski) for iliski in iliskiler]
+    return [_iliski_ozeti(session, iliski, sahip_id=sahip_id) for iliski in iliskiler]
 
 
 def kisi_borcu_tumu(session: Session) -> list[dict[str, object]]:
     """Durumu ne olursa olsun (ACIK/KAPANDI/IPTAL/UYUSMAZLIK) tum kisi borclarini dondurur."""
 
+    sahip_id = sahip_kisi_id(session)
     iliskiler = session.scalars(
         select(KisiBorcIliskisi).order_by(KisiBorcIliskisi.baslangic_tarihi, KisiBorcIliskisi.id)
     )
-    return [_iliski_ozeti(session, iliski) for iliski in iliskiler]
+    return [_iliski_ozeti(session, iliski, sahip_id=sahip_id) for iliski in iliskiler]
 
 
 def kisi_borcu_iliskisini_bul(session: Session, iliski_uuid: str) -> KisiBorcIliskisi:
@@ -129,7 +144,7 @@ def kisi_borcu_detayi(session: Session, iliski_uuid: str) -> dict[str, object]:
     """Bir kisi borcu iliskisinin ozeti ile tum kullandirim/odeme/degerleme kayitlarini dondurur."""
 
     iliski = kisi_borcu_iliskisini_bul(session, iliski_uuid)
-    ozet = _iliski_ozeti(session, iliski)
+    ozet = _iliski_ozeti(session, iliski, sahip_id=sahip_kisi_id(session))
     birimler = {row.id: row.kod for row in session.scalars(select(DegerBirimi))}
     kullandirimlar = session.scalars(
         select(KisiBorcKullandirimi)

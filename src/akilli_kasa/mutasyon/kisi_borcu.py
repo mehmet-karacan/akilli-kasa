@@ -20,6 +20,7 @@ from akilli_kasa.kisi_borcu.service import (
     kalan_miktar_hesapla,
     kisi_borcu_detayi,
     kisi_borcu_iliskisini_bul,
+    sahip_kisi_id,
 )
 
 DURUM_DEGERLERI = frozenset({"ACIK", "KAPANDI", "IPTAL", "UYUSMAZLIK"})
@@ -33,12 +34,14 @@ def kisiler_listele(session: Session) -> list[dict[str, object]]:
     Yeni kisi bu ekrandan eklenemez: kisi kataloguna yalniz admin script yazabilir.
     """
 
+    sahip_id = sahip_kisi_id(session)
     kisiler = session.scalars(select(Kisi).order_by(Kisi.soyad, Kisi.ad))
     return [
         {
             "id": kisi.id,
             "uuid": str(kisi.uuid),
             "ad_soyad": " ".join(p for p in (kisi.ad, kisi.ikinci_ad, kisi.soyad) if p),
+            "sahibi_mi": kisi.id == sahip_id,
         }
         for kisi in kisiler
     ]
