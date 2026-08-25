@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.postgres.local.example
+!.env.v2.local.example
 .venv/
 __pycache__/
 *.py[cod]
@@ -33,3 +34,6 @@ AKILLI_KASA_MIMARI_INCELEME.md
 AKILLI_KASA_REGEX_VE_DOGRULAMA_KATALOGU.md
 Akilli_Kasa_Tum_Bilgilerim/
 tmp/
+
+# V2 yerel baglanti ayarlari (asla commit edilmez)
+.env.v2.local

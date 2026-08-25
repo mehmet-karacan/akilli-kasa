@@ -71,7 +71,7 @@ skip_covered = true
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src/akilli_kasa/config.py", "src/akilli_kasa/db", "scripts"]
+files = ["src/akilli_kasa/config.py", "src/akilli_kasa/db", "src/akilli_kasa/v2", "scripts"]
 strict = true
 warn_unused_ignores = true
 
