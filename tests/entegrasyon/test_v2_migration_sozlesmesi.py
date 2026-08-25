@@ -373,3 +373,69 @@ def test_saati_bilinmeyen_kayit_tarih_tasir(sema: Connection) -> None:
             )
         )
     sema.rollback()
+
+
+# --- Rol sozlesmesi (G1.16-G1.19) -------------------------------------------
+
+
+def test_uygulama_rolu_immutable_tabloda_yazma_yetkisi_almaz() -> None:
+    """G1.19 - Tetikleyici IKINCI katmandir; grant ilk katmandir.
+
+    IMMUTABLE tabloda uygulama rolu UPDATE/DELETE yetkisini HIC ALMAZ.
+    """
+
+    from akilli_kasa.v2.roller import uygulama_yetkileri
+
+    for tablo_adi in immutable_tablolar():
+        yetkiler = set(uygulama_yetkileri(tablo_adi))
+        assert yetkiler == {"SELECT", "INSERT"}, f"{tablo_adi} fazla yetki tasiyor"
+
+
+def test_uygulama_rolu_append_only_tabloda_delete_almaz() -> None:
+    """G1.19 - APPEND_ONLY tabloda DELETE yetkisi hicbir zaman verilmez."""
+
+    from akilli_kasa.v2.roller import uygulama_yetkileri
+
+    for tablo_adi in append_only_tablolar():
+        yetkiler = uygulama_yetkileri(tablo_adi)
+        assert "DELETE" not in yetkiler, f"{tablo_adi} DELETE yetkisi tasiyor"
+        # Verilen UPDATE varsa yalniz izinli kolonlarda olmalidir.
+        for yetki in yetkiler:
+            if yetki.startswith("UPDATE"):
+                assert yetki.startswith("UPDATE ("), (
+                    f"{tablo_adi} tablo genisliginde UPDATE yetkisi tasiyor"
+                )
+
+
+def test_uygulama_ve_migration_rolleri_ayri_olmalidir() -> None:
+    """G1.17 - Migration rolu runtime'da kullanilmaz."""
+
+    from pydantic import ValidationError
+
+    from akilli_kasa.v2.yapilandirma import V2Ayarlar
+
+    ayni = "postgresql+psycopg://ayni_rol:parola@127.0.0.1:5432/akilli_kasa_v2"
+    with pytest.raises(ValidationError, match="ayri olmalidir"):
+        V2Ayarlar(db_url=ayni, migration_db_url=ayni)
+
+
+def test_v2_ayarlari_postgresql_disini_reddeder() -> None:
+    """K-01 - V2 yalniz PostgreSQL kullanir."""
+
+    from pydantic import ValidationError
+
+    from akilli_kasa.v2.yapilandirma import V2Ayarlar
+
+    with pytest.raises(ValidationError, match="yalniz PostgreSQL"):
+        V2Ayarlar(db_url="sqlite:///veriler/akilli_kasa.db")
+
+
+def test_yetki_matrisi_metadata_ile_tutarlidir() -> None:
+    """G1.16 - Yetki matrisi yasam dongusunden turetilir, elle yazilmaz."""
+
+    from akilli_kasa.v2.roller import beklenen_yetki_matrisi
+
+    matris = beklenen_yetki_matrisi()
+    assert set(matris) == set(Base.metadata.tables)
+    for tablo_adi in immutable_tablolar():
+        assert matris[tablo_adi] == {"SELECT", "INSERT"}
