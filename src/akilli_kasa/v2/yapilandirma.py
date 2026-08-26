@@ -53,6 +53,21 @@ class V2Ayarlar(BaseSettings):
             raise ValueError("HMAC anahtar surumu pozitif olmalidir")
         return self
 
+    def uygulama_baglantisi(self) -> str:
+        """Runtime icin kullanilacak baglanti dizesini dondur.
+
+        Migration baglantisina DUSMEZ: API'nin DDL yetkisi tasimasi icin
+        hicbir neden yoktur (G1.16, G1.17) ve sessiz bir geri dusus, o
+        ayrimi hicbir uyari vermeden ortadan kaldirirdi.
+        """
+
+        if not self.db_url:
+            raise ValueError(
+                "V2 uygulama baglantisi tanimli degil "
+                "(AKILLI_KASA_V2_DB_URL). Migration baglantisi KULLANILMAZ."
+            )
+        return self.db_url
+
     def migration_baglantisi(self) -> str:
         """Migration icin kullanilacak baglanti dizesini dondur."""
 

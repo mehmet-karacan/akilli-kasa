@@ -235,9 +235,26 @@ def puan_satiri_mi(kalan: str, konum: int) -> bool:
     return bool(_PUAN_DEGERI.search(kalan[:konum].translate(_I_KATLAMA)))
 
 
+def aciklamayi_ayikla(kalan: str, tutar_konumu: int) -> str:
+    """Satir kalanindan TUTAR KOLONLARINI at, aciklamayi birak.
+
+    Kart satirinin kalani hem isyeri adini hem de tutar kolonlarini
+    tasir. Ham kalan oldugu gibi aciklama yapilirsa kullaniciya
+    "APPLE.COM/BILL APPLE.COM/BIL IE 719,99 1,44" gorunur; oysa
+    719,99 zaten tutar alaninda, 1,44 ise puandir.
+
+    Kesme noktasi secilen tutarin konumudur: tutar kolonlari her iki
+    bankada da aciklamadan SONRA gelir. Kesince aciklama bosaliyorsa
+    ham kalan korunur; bos bir aciklama, kirli olandan kotudur.
+    """
+
+    ayiklanmis = kalan[:tutar_konumu].strip(" -\t")
+    return ayiklanmis or kalan.strip()
+
+
 def _tutari_coz(
     kalan: str, bicim: TutarBicimi, kolon: TutarKolonu = TutarKolonu.SON
-) -> tuple[Decimal, str, list[str]] | None:
+) -> tuple[Decimal, str, list[str], int] | None:
     """Satirdan tutar ve EKONOMIK YONU coz.
 
     Bicim ve kolon BELGEDEN KANITLANMIS olarak gelir; satir icerigine
@@ -271,7 +288,7 @@ def _tutari_coz(
         sonuc = tutar_normalize(secilen.group("tutar"), bicim)
         if sonuc.deger is not None:
             # Donem ici geleneginde sonek isareti dogrudan yondur.
-            return abs(sonuc.deger), secilen.group("yon"), adaylar
+            return abs(sonuc.deger), secilen.group("yon"), adaylar, secilen.start()
 
     desen = _EN_TUTAR if bicim is TutarBicimi.INGILIZCE else _TR_TUTAR
     standart = list(desen.finditer(kalan))
@@ -284,7 +301,7 @@ def _tutari_coz(
         sonuc = tutar_normalize(secilen.group(0), bicim)
         if sonuc.deger is not None:
             alacak = sonuc.deger < 0 or _onek_alacak_mi(kalan, secilen.start())
-            return abs(sonuc.deger), "+" if alacak else "-", adaylar
+            return abs(sonuc.deger), "+" if alacak else "-", adaylar, secilen.start()
 
     return None
 
@@ -503,7 +520,7 @@ class KartEkstresiPdfParserTemeli:
     """Kart ekstresi parser'lari icin ortak govde."""
 
     ad = "KartEkstresiPdfParserTemeli"
-    surum = "2.9"
+    surum = "3.0"
     belge_ailesi = "KART_EKSTRESI_PDF"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     #: Bolum basligi cok satirli mi (Halkbank) yoksa tek satirli mi (Is Bankasi)?
@@ -606,7 +623,7 @@ class KartEkstresiPdfParserTemeli:
             cozum = _tutari_coz(kalan, bicim, kolon)
             if cozum is None:
                 continue
-            tutar, yon, adaylar = cozum
+            tutar, yon, adaylar, tutar_konumu = cozum
             taksit_sirasi, toplam_taksit = _taksit_coz(kalan)
 
             sira += 1
@@ -617,7 +634,7 @@ class KartEkstresiPdfParserTemeli:
                     islem_tarihi=islem_tarihi,
                     tutar=tutar,
                     yon=yon,
-                    aciklama=kalan.strip(),
+                    aciklama=aciklamayi_ayikla(kalan, tutar_konumu),
                     ham_metin=ham,
                     baglam=aktif_baglam,
                     taksit_sirasi=taksit_sirasi,
@@ -740,7 +757,7 @@ class HalkbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Halkbank kart ekstresi parser'i. Bolum basligi IKI SATIRLIDIR."""
 
     ad = "HalkbankKartEkstresiPdfParserV2"
-    surum = "2.9"
+    surum = "3.0"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = True
 
@@ -749,7 +766,7 @@ class IsbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Is Bankasi kart ekstresi parser'i. Bolum basligi TEK SATIRLIDIR."""
 
     ad = "IsbankKartEkstresiPdfParserV2"
-    surum = "2.9"
+    surum = "3.0"
     kurum_deseni = "ISBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = False
 
@@ -763,5 +780,5 @@ class IsbankKartDonemIciPdfParserV2(IsbankKartEkstresiPdfParserV2):
     """
 
     ad = "IsbankKartDonemIciPdfParserV2"
-    surum = "2.9"
+    surum = "3.0"
     belge_ailesi = "KART_DONEM_ICI_HAREKETLER_PDF"

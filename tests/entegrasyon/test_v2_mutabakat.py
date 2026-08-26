@@ -373,3 +373,35 @@ class TestDonemIciAdaylari:
 
         rapor = _uret(oturum)
         assert rapor.kapsam["DONEM_ICI_EKSTRE"] == (0, 0, 0)  # type: ignore[attr-defined]
+
+
+class TestEskimisAdaylar:
+    """Parser surumu ilerledigi zaman aday sayisi IKIYE KATLANMAMALI."""
+
+    def test_eskimis_kaynak_kaydinin_adayi_kapatilir(self, oturum: Session) -> None:
+        _kart_odemesi_kurulumu(oturum)
+        _uret(oturum)
+        assert mutabakat_sayaclari(oturum)["mutabakat_adayi"] == 1
+
+        # Ayni dosyanin duzeltilmis surumu: yeni isleme, yeni satirlar.
+        oturum.execute(
+            text(
+                "INSERT INTO kaynak_isleme (id, kaynak_dosya_id, isleyici_adi, "
+                "isleyici_surumu, deneme_no, calistirici_turu, durum, baslama_zamani, "
+                "bitis_zamani, uretilen_kayit_sayisi, ozet_hash, uuid, "
+                "olusturulma_zamani, olusturan_kullanici_id) OVERRIDING SYSTEM VALUE "
+                "VALUES (99, 1, 'HalkbankHesapEkstresiPdfParserV2', '9.9', 1, 'TOPLU', "
+                "'TAMAMLANDI', now(), now(), 1, repeat('e',64), gen_random_uuid(), "
+                "now(), 1)"
+            )
+        )
+        oturum.flush()
+        rapor = _uret(oturum)
+
+        assert rapor.kapatilan_eskimis == 1  # type: ignore[attr-defined]
+        aday = oturum.scalar(select(MutabakatAdayi))
+        assert aday is not None
+        assert aday.durum == "REDDEDILDI"
+        # Red gerekcesi, eslesmenin yanlisligi DEGIL kanitin eskimesidir.
+        assert aday.gerekce is not None
+        assert "KANITI ESKIDIGI" in aday.gerekce

@@ -55,6 +55,7 @@ def calistir(db_url: str) -> int:
     for tur, adet in sorted(rapor.uretilen.items()):
         print(f"  {tur:22} {adet}")
     print(f"  zaten var              {rapor.zaten_var}")
+    print(f"  eskimis aday KAPATILDI {rapor.kapatilan_eskimis}")
 
     print()
     print("=== KAPSAM (sifir aday neden sifir?) ===")

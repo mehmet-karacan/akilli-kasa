@@ -81,6 +81,7 @@ class MutabakatRaporu:
 
     uretilen: dict[str, int] = field(default_factory=dict)
     zaten_var: int = 0
+    kapatilan_eskimis: int = 0
     skor_dagilimi: dict[str, int] = field(default_factory=dict)
     #: Aday turu -> (sol kayit sayisi, sag kayit sayisi, ortusen gun).
     #:
@@ -158,8 +159,45 @@ class MutabakatMotoru:
 
     sistem_kullanici_id: int
 
+    def _eskimisleri_kapat(self, session: Session) -> int:
+        """Kaynak kaydi eskimis adaylari kapat.
+
+        Parser surumu ilerledigi zaman ayni belgeden YENI kaynak
+        kayitlari uretilir; eski kayitlar yerinde kalir (APPEND_ONLY).
+        Onlara bagli adaylar da yerinde kalirsa her import sonrasi aday
+        sayisi ikiye katlanir ve kullanici ayni eslesmeyi tekrar tekrar
+        gorur.
+
+        Aday DURUM_GECISLI oldugu icin silinmez, REDDEDILDI'ye alinir
+        ve gerekcesi yazilir: reddin nedeni eslesmenin yanlisligi degil,
+        kanitinin eskimesidir ve bu ayrim gerekcede acikca durur.
+        """
+
+        guncel = select(KaynakKayit.id).where(
+            KaynakKayit.kaynak_isleme_id.in_(guncel_isleme_secimi())
+        )
+        eskimis = list(
+            session.scalars(
+                select(MutabakatAdayi).where(
+                    MutabakatAdayi.durum == "ACIK",
+                    (MutabakatAdayi.sol_kaynak_kayit_id.not_in(guncel))
+                    | (MutabakatAdayi.sag_kaynak_kayit_id.not_in(guncel)),
+                )
+            )
+        )
+        for aday in eskimis:
+            aday.durum = "REDDEDILDI"
+            aday.gerekce = (
+                "Kaynak kaydi eskimis parser surumunden; eslesme yanlis oldugu "
+                "icin degil KANITI ESKIDIGI icin kapatildi."
+            )
+        session.flush()
+        return len(eskimis)
+
     def adaylari_uret(self, session: Session) -> MutabakatRaporu:
         """Butun aday turlerini uret. Commit ETMEZ."""
+
+        kapatilan = self._eskimisleri_kapat(session)
 
         uretilen = {"DONEM_ICI_EKSTRE": 0, "KART_ODEMESI": 0}
         dagilim: dict[str, int] = defaultdict(int)
@@ -215,6 +253,7 @@ class MutabakatMotoru:
             zaten_var=zaten_var,
             skor_dagilimi=dict(dagilim),
             kapsam=kapsam,
+            kapatilan_eskimis=kapatilan,
         )
 
     def _donem_ici_eslesmeleri(self, session: Session) -> list[tuple[int, int, Decimal, str]]:

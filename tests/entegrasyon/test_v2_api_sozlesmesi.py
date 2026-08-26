@@ -1,0 +1,277 @@
+"""V2 API sozlesme testleri (API sozlesmesi bolum 1).
+
+Testler izole gecici semada calisir; uretim veritabanina DOKUNMAZ.
+Sozlesme kurallari A-01..A-10 burada DOGRULANIR, iddia edilmez.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid as uuid_modulu
+from collections.abc import Iterator
+from decimal import Decimal
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import Connection, Engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from akilli_kasa.v2 import metadata  # noqa: F401
+from akilli_kasa.v2.api.bagimliliklar import v2_oturumu
+from akilli_kasa.v2.api.uygulama import ONEK, v2_uygulamasi_olustur
+from akilli_kasa.v2.oturum import v2_engine_olustur
+from akilli_kasa.v2.temel import Base
+
+
+@pytest.fixture(scope="module")
+def engine(v2_test_url: str) -> Iterator[Engine]:
+    motor = v2_engine_olustur(v2_test_url)
+    yield motor
+    motor.dispose()
+
+
+@pytest.fixture
+def istemci(engine: Engine) -> Iterator[TestClient]:
+    ad = f"v2_api_{uuid_modulu.uuid4().hex[:12]}"
+    with engine.begin() as baglanti:
+        baglanti.execute(text(f'CREATE SCHEMA "{ad}"'))
+    try:
+        with engine.connect() as baglanti:
+            baglanti.execute(text(f'SET search_path TO "{ad}"'))
+            Base.metadata.create_all(baglanti)
+            baglanti.commit()
+            baglanti.execute(text(f'SET search_path TO "{ad}"'))
+            _veri_kur(baglanti)
+            fabrika = sessionmaker(bind=baglanti, expire_on_commit=False)
+
+            def _oturum() -> Iterator[Session]:
+                with fabrika() as oturum:
+                    oturum.execute(text(f'SET search_path TO "{ad}"'))
+                    yield oturum
+
+            uygulama: FastAPI = v2_uygulamasi_olustur()
+            uygulama.dependency_overrides[v2_oturumu] = _oturum
+            yield TestClient(uygulama)
+    finally:
+        with engine.begin() as baglanti:
+            baglanti.execute(text(f'DROP SCHEMA IF EXISTS "{ad}" CASCADE'))
+
+
+ISLEM_UUID = "11111111-1111-1111-1111-111111111111"
+IPTAL_UUID = "22222222-2222-2222-2222-222222222222"
+URUN_UUID = "33333333-3333-3333-3333-333333333333"
+
+
+def _veri_kur(baglanti: Connection) -> None:
+    """Iki islem: biri gorunur, biri IPTAL."""
+
+    baglanti.execute(
+        text(
+            "INSERT INTO kullanici (id, kullanici_adi, kullanici_turu, durum, "
+            "versiyon_no, uuid, olusturulma_zamani, olusturan_kullanici_id) "
+            "OVERRIDING SYSTEM VALUE VALUES (1, 'sistem', 'SISTEM', 'AKTIF', 1, "
+            "gen_random_uuid(), now(), 1)"
+        )
+    )
+    baglanti.execute(
+        text(
+            "INSERT INTO kurum (id, kurum_kodu, kurum_turu, durum, kisa_ad, versiyon_no, "
+            "uuid, olusturulma_zamani, olusturan_kullanici_id) OVERRIDING SYSTEM VALUE "
+            "VALUES (1, 'HALKBANK', 'BANKA', 'AKTIF', 'Halkbank', 1, gen_random_uuid(), "
+            "now(), 1)"
+        )
+    )
+    baglanti.execute(
+        text(
+            "INSERT INTO finansal_urun (id, kurum_id, urun_turu, durum, gorunen_ad, "
+            "para_birimi, versiyon_no, uuid, olusturulma_zamani, olusturan_kullanici_id) "
+            "OVERRIDING SYSTEM VALUE VALUES (1, 1, 'KART_HESABI', 'AKTIF', "
+            "'KART_HESABI *7373', 'TRY', 1, CAST(:u AS uuid), now(), 1)"
+        ),
+        {"u": URUN_UUID},
+    )
+    baglanti.execute(
+        text(
+            "INSERT INTO kaynak_dosya (id, sha256, manifest_yol_hmac, boyut_bayt, uzanti, "
+            "gorunen_ad, orijinal_ad_sifreli, saklanan_yol_sifreli, ilk_gorulme_zamani, "
+            "uuid, olusturulma_zamani, olusturan_kullanici_id) OVERRIDING SYSTEM VALUE "
+            "VALUES (1, repeat('a',64), repeat('b',64), 10, '.pdf', 'Kart [00000001]', "
+            "'\\x00', '\\x00', now(), gen_random_uuid(), now(), 1)"
+        )
+    )
+    baglanti.execute(
+        text(
+            "INSERT INTO kaynak_isleme (id, kaynak_dosya_id, isleyici_adi, isleyici_surumu, "
+            "deneme_no, calistirici_turu, durum, baslama_zamani, bitis_zamani, "
+            "uretilen_kayit_sayisi, ozet_hash, uuid, olusturulma_zamani, "
+            "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 1, "
+            "'HalkbankKartEkstresiPdfParserV2', '3.0', 1, 'TOPLU', 'TAMAMLANDI', now(), "
+            "now(), 1, repeat('c',64), gen_random_uuid(), now(), 1)"
+        )
+    )
+    baglanti.execute(
+        text(
+            "INSERT INTO belge_siniflandirma (id, kaynak_isleme_id, belge_ailesi, "
+            "dedektor_adi, dedektor_surumu, guven_skoru, ice_aktarma_politikasi, uuid, "
+            "olusturulma_zamani, olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES "
+            "(1, 1, 'KART_EKSTRESI_PDF', 'D', '1.0', 1.0, 'AUTHORITATIVE_STATEMENT_SOURCE', "
+            "gen_random_uuid(), now(), 1)"
+        )
+    )
+    baglanti.execute(
+        text(
+            "INSERT INTO kaynak_kayit (id, kaynak_isleme_id, belge_siniflandirma_id, "
+            "sira_no, sayfa_no, metin_kaynagi, ham_metin, ham_alanlar, tutar, para_birimi, "
+            "islem_tarihi, kayit_turu, uuid, olusturulma_zamani, olusturan_kullanici_id) "
+            "OVERRIDING SYSTEM VALUE VALUES (1, 1, 1, 1, 2, 'METIN_KATMANI', "
+            "'01/03/2026 ORNEK ISYERI 250,00', CAST(:a AS jsonb), 250.00, 'TRY', "
+            "DATE '2026-03-01', 'KART_EKSTRESI_SATIRI', gen_random_uuid(), now(), 1)"
+        ),
+        {"a": json.dumps({"yon": "-"})},
+    )
+    for kimlik, islem_uuid, durum in ((1, ISLEM_UUID, "TASLAK"), (2, IPTAL_UUID, "IPTAL")):
+        baglanti.execute(
+            text(
+                "INSERT INTO islem (id, olay_tarihi, olay_turu, durum, kaynak_niteligi, "
+                "aciklama, versiyon_no, uuid, olusturulma_zamani, olusturan_kullanici_id) "
+                "OVERRIDING SYSTEM VALUE VALUES (:id, DATE '2026-03-01', 'HARCAMA', :d, "
+                "'KESIN', 'ORNEK ISYERI', 1, CAST(:u AS uuid), now(), 1)"
+            ),
+            {"id": kimlik, "d": durum, "u": islem_uuid},
+        )
+        baglanti.execute(
+            text(
+                "INSERT INTO islem_ayagi (islem_id, finansal_urun_id, yon, tutar, "
+                "para_birimi, uuid, olusturulma_zamani, olusturan_kullanici_id) VALUES "
+                "(:id, 1, '-', 250.00, 'TRY', gen_random_uuid(), now(), 1)"
+            ),
+            {"id": kimlik},
+        )
+    baglanti.execute(
+        text(
+            "INSERT INTO islem_kaynagi (islem_id, kaynak_kayit_id, kanit_turu, uuid, "
+            "olusturulma_zamani, olusturan_kullanici_id) VALUES "
+            "(1, 1, 'KAYNAK_KAYIT', gen_random_uuid(), now(), 1)"
+        )
+    )
+    baglanti.commit()
+
+
+class TestGenelKurallar:
+    def test_uclar_api_v2_onekiyle_yasar(self, istemci: TestClient) -> None:
+        """Kural A-01."""
+
+        assert istemci.get(f"{ONEK}/hareketler").status_code == 200
+        # Legacy uc yuzeyi V2'de BULUNMAZ.
+        assert istemci.get("/api/v1/islemler").status_code == 404
+
+    def test_sayisal_id_api_yuzeyinde_yoktur(self, istemci: TestClient) -> None:
+        """Kural A-02 - Disariya id degil uuid verilir."""
+
+        govde = istemci.get(f"{ONEK}/hareketler").json()
+        hareket = govde["hareketler"][0]
+        assert "id" not in hareket
+        assert "id" not in hareket["ayak"]["urun"]
+        assert hareket["uuid"] == ISLEM_UUID
+
+    def test_para_string_serialize_edilir(self, istemci: TestClient) -> None:
+        """Kural A-04 - JSON float KULLANILMAZ."""
+
+        ham = istemci.get(f"{ONEK}/hareketler").text
+        govde = json.loads(ham)
+        tutar = govde["hareketler"][0]["ayak"]["tutar"]
+        assert isinstance(tutar, str)
+        assert tutar == "250.00"
+        assert Decimal(tutar) == Decimal("250.00")
+
+    def test_saat_bilinmiyorsa_uydurulmaz(self, istemci: TestClient) -> None:
+        """Kural A-05 / N-06."""
+
+        govde = istemci.get(f"{ONEK}/hareketler").json()
+        assert govde["hareketler"][0]["olay_zamani"] is None
+        assert govde["hareketler"][0]["olay_tarihi"] == "2026-03-01"
+
+    def test_listeleme_veri_tazeligi_tasir(self, istemci: TestClient) -> None:
+        """Kural A-09."""
+
+        tazelik = istemci.get(f"{ONEK}/hareketler").json()["veri_tazeligi"]
+        assert set(tazelik) >= {
+            "son_import_zamani",
+            "en_eski_kanit_tarihi",
+            "en_yeni_kanit_tarihi",
+            "acik_mutabakat_adayi",
+        }
+
+    def test_hata_makine_okunur_kod_tasir(self, istemci: TestClient) -> None:
+        """Kural A-10 - Serbest metin hata YOKTUR."""
+
+        cevap = istemci.get(f"{ONEK}/hareketler/00000000-0000-0000-0000-000000000000")
+        assert cevap.status_code == 404
+        govde = cevap.json()
+        assert govde["hata"]["kod"] == "HAREKET_BULUNAMADI"
+        assert "mesaj" in govde["hata"]
+
+
+class TestHareketDefteri:
+    def test_iptal_islem_defterde_gorunmez(self, istemci: TestClient) -> None:
+        """Eskimis surumden turemis islem SILINMEZ ama GORUNMEZ."""
+
+        uuidler = {h["uuid"] for h in istemci.get(f"{ONEK}/hareketler").json()["hareketler"]}
+        assert ISLEM_UUID in uuidler
+        assert IPTAL_UUID not in uuidler
+
+    def test_urun_filtresi_calisir(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/hareketler", params={"urun": URUN_UUID}).json()
+        assert len(govde["hareketler"]) == 1
+
+    def test_bilinmeyen_urun_hata_doner(self, istemci: TestClient) -> None:
+        cevap = istemci.get(
+            f"{ONEK}/hareketler",
+            params={"urun": "00000000-0000-0000-0000-000000000000"},
+        )
+        assert cevap.status_code == 404
+        assert cevap.json()["hata"]["kod"] == "URUN_BULUNAMADI"
+
+    def test_ters_tarih_araligi_reddedilir(self, istemci: TestClient) -> None:
+        cevap = istemci.get(
+            f"{ONEK}/hareketler", params={"baslangic": "2026-05-01", "bitis": "2026-01-01"}
+        )
+        assert cevap.status_code == 400
+        assert cevap.json()["hata"]["kod"] == "GECERSIZ_TARIH_ARALIGI"
+
+    def test_eski_donem_reddedilmez(self, istemci: TestClient) -> None:
+        """Karar K-08 - Varsayilan donem bir sunum tercihi, veri kisiti DEGIL."""
+
+        cevap = istemci.get(
+            f"{ONEK}/hareketler", params={"baslangic": "2019-01-01", "bitis": "2026-12-31"}
+        )
+        assert cevap.status_code == 200
+
+    def test_bozuk_imlec_sessizce_yok_sayilmaz(self, istemci: TestClient) -> None:
+        cevap = istemci.get(f"{ONEK}/hareketler", params={"cursor": "bozuk!!!"})
+        assert cevap.status_code == 400
+        assert cevap.json()["hata"]["kod"] == "GECERSIZ_IMLEC"
+
+    def test_imlec_sayfalamasi_ilerler(self, istemci: TestClient) -> None:
+        ilk = istemci.get(f"{ONEK}/hareketler", params={"limit": 1}).json()
+        assert len(ilk["hareketler"]) == 1
+        # Tek gorunur islem var; ikinci sayfa olmamali.
+        assert ilk["next_cursor"] is None
+
+
+class TestKanitDrilldown:
+    def test_hareket_kanitini_tasir(self, istemci: TestClient) -> None:
+        """Karar K-04 - Kanitsiz finansal kayit uretilemez."""
+
+        govde = istemci.get(f"{ONEK}/hareketler/{ISLEM_UUID}").json()
+        assert len(govde["kanitlar"]) == 1
+        kanit = govde["kanitlar"][0]
+        assert kanit["kayit_turu"] == "KART_EKSTRESI_SATIRI"
+        assert kanit["sayfa_no"] == 2
+        # Hangi parser surumunun urettigi GORUNUR olmali.
+        assert kanit["isleyici_surumu"] == "3.0"
+
+    def test_ham_metin_kanit_olarak_doner(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/hareketler/{ISLEM_UUID}").json()
+        assert "ORNEK ISYERI" in govde["kanitlar"][0]["ham_metin"]
