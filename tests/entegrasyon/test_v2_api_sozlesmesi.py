@@ -629,3 +629,109 @@ class TestBordroUclari:
         cevap = istemci.get(f"{ONEK}/bordrolar/00000000-0000-0000-0000-000000000000")
         assert cevap.status_code == 404
         assert cevap.json()["hata"]["kod"] == "BORDRO_BULUNAMADI"
+
+
+class TestKartHareketleri:
+    """Karar K-06 - Tekil kart filtresi eksik veri gosterebilir.
+
+    `kapsam_uyarisi` ZORUNLUDUR ve bos bir uyari degil bir OLCUMDUR.
+    """
+
+    def _kart_kur(self, istemci: TestClient, *, belirsiz: bool = False) -> tuple[str, str]:
+        """Kart hesabi, kart ve iki ekstre satiri kur."""
+
+        from sqlalchemy import text as sql
+
+        oturum = next(istemci.app.dependency_overrides[v2_oturumu]())
+        oturum.execute(
+            sql(
+                "INSERT INTO kart_hesabi (id, finansal_urun_id, durum, versiyon_no, uuid, "
+                "olusturulma_zamani, olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES "
+                "(1, 1, 'AKTIF', 1, gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            sql(
+                "INSERT INTO kisi (id, ad, soyad, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 'Mehmet', "
+                "'Karacan', 1, gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            sql(
+                "INSERT INTO kart (id, kart_hesabi_id, kart_hamili_kisi_id, kart_sonu, "
+                "kart_turu, kart_formu, hamil_turu, durum, gorunen_ad, versiyon_no, uuid, "
+                "olusturulma_zamani, olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES "
+                "(1, 1, 1, '7373', 'KREDI', 'FIZIKSEL', 'ASIL', 'AKTIF', 'Kart ****7373', 1, "
+                "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            sql(
+                "INSERT INTO kart_ekstresi (id, kart_hesabi_id, kaynak_dosya_id, "
+                "donem_baslangici, donem_bitisi, hesap_kesim_tarihi, son_odeme_tarihi, "
+                "para_birimi, uuid, olusturulma_zamani, olusturan_kullanici_id) OVERRIDING "
+                "SYSTEM VALUE VALUES (1, 1, 1, DATE '2026-02-01', DATE '2026-02-28', "
+                "DATE '2026-02-28', DATE '2026-03-10', 'TRY', gen_random_uuid(), now(), 1) "
+                "ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            sql(
+                "INSERT INTO kart_ekstresi_satiri (kart_ekstresi_id, kart_hesabi_id, kart_id, "
+                "kaynak_kayit_id, sira_no, islem_tarihi, satir_turu, yon, tutar, para_birimi, "
+                "kart_cozumleme_yontemi, kalite_durumu, aciklama, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) VALUES (1, 1, 1, 1, 1, DATE '2026-02-10', 'HARCAMA', "
+                "'-', 250.00, 'TRY', 'BOLUM_BAGLAMI', 'TAM', 'ORNEK ISYERI', "
+                "gen_random_uuid(), now(), 1)"
+            )
+        )
+        if belirsiz:
+            oturum.execute(
+                sql(
+                    "INSERT INTO kart_ekstresi_satiri (kart_ekstresi_id, kart_hesabi_id, "
+                    "kart_id, kaynak_kayit_id, sira_no, islem_tarihi, satir_turu, yon, tutar, "
+                    "para_birimi, kart_cozumleme_yontemi, kalite_durumu, aciklama, uuid, "
+                    "olusturulma_zamani, olusturan_kullanici_id) VALUES (1, 1, NULL, 2, 2, "
+                    "DATE '2026-02-11', 'HARCAMA', '-', 400.00, 'TRY', 'COZULEMEDI', "
+                    "'KART_BELIRSIZ', 'BELIRSIZ SATIR', gen_random_uuid(), now(), 1)"
+                )
+            )
+        oturum.commit()
+        kart_uuid = istemci.get(f"{ONEK}/kartlar").json()[0]["uuid"]
+        return URUN_UUID, kart_uuid
+
+    def test_hesap_gorunumu_belirsiz_satiri_DAHIL_eder(self, istemci: TestClient) -> None:
+        """Karti bilinmese de o hesabin harcamasidir."""
+
+        urun_uuid, _ = self._kart_kur(istemci, belirsiz=True)
+        govde = istemci.get(f"{ONEK}/kart-hesaplari/{urun_uuid}/hareketler").json()
+        assert len(govde["satirlar"]) == 2
+        assert govde["toplam"]["harcama"] == "650.00"
+        assert "DAHILDIRLER" in govde["kapsam_uyarisi"]["mesaj"]
+
+    def test_tekil_kart_gorunumu_belirsiz_satiri_GOSTERMEZ(self, istemci: TestClient) -> None:
+        _, kart_uuid = self._kart_kur(istemci, belirsiz=True)
+        govde = istemci.get(f"{ONEK}/kartlar/{kart_uuid}/hareketler").json()
+        assert len(govde["satirlar"]) == 1
+        assert govde["toplam"]["harcama"] == "250.00"
+
+    def test_kapsam_uyarisi_eksigi_OLCEREK_bildirir(self, istemci: TestClient) -> None:
+        """Bos bir uyari degil, bir olcum."""
+
+        _, kart_uuid = self._kart_kur(istemci, belirsiz=True)
+        uyari = istemci.get(f"{ONEK}/kartlar/{kart_uuid}/hareketler").json()["kapsam_uyarisi"]
+        assert uyari["kart_belirsiz_satir"] == 1
+        assert uyari["kart_belirsiz_tutar"] == "400.00"
+        assert "GORUNMEZLER" in uyari["mesaj"]
+
+    def test_belirsiz_satir_yoksa_uyari_bunu_soyler(self, istemci: TestClient) -> None:
+        _, kart_uuid = self._kart_kur(istemci)
+        uyari = istemci.get(f"{ONEK}/kartlar/{kart_uuid}/hareketler").json()["kapsam_uyarisi"]
+        assert uyari["kart_belirsiz_satir"] == 0
+        assert uyari["kart_belirsiz_tutar"] == "0.00"
+
+    def test_bilinmeyen_kart_hata_doner(self, istemci: TestClient) -> None:
+        cevap = istemci.get(f"{ONEK}/kartlar/00000000-0000-0000-0000-000000000000/hareketler")
+        assert cevap.status_code == 404
+        assert cevap.json()["hata"]["kod"] == "KAYNAK_BULUNAMADI"

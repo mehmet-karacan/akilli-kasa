@@ -25,6 +25,7 @@ from akilli_kasa.v2.api.uclar import (
     bordrolar,
     dashboard,
     hareketler,
+    kart_hareketleri,
     kartlar,
     kaynaklar,
     krediler,
@@ -55,6 +56,7 @@ def v2_uygulamasi_olustur() -> FastAPI:
     uygulama.include_router(bordrolar.router, prefix=ONEK)
     uygulama.include_router(dashboard.router, prefix=ONEK)
     uygulama.include_router(hareketler.router, prefix=ONEK)
+    uygulama.include_router(kart_hareketleri.router, prefix=ONEK)
     uygulama.include_router(kartlar.router, prefix=ONEK)
     uygulama.include_router(kaynaklar.router, prefix=ONEK)
     uygulama.include_router(krediler.router, prefix=ONEK)
