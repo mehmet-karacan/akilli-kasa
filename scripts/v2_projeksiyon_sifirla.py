@@ -67,7 +67,21 @@ TURETILMIS_TABLOLAR: frozenset[str] = frozenset(
         "kisi",
         "kart_hesabi",
         "finansal_urun",
+        "istihdam",
+        "personel",
     }
+)
+
+#: Kanittan YENIDEN URETILEMEYEN, kullanici kararindan dogan tablolar.
+#:
+#: Bunlar da silinir cunku turetilmis satirlara FK ile baglidirlar ve
+#: onlarsiz duramazlar. Ama silinmeleri BEDELSIZ DEGILDIR: bir kart
+#: atamasi ya da mutabakat karari kanittan geri getirilemez, kullanici
+#: onu yeniden vermek zorunda kalir. Betik bu bedeli SAYARAK bildirir;
+#: sessizce silmek, "her sey kanittan yeniden uretilebilir" iddiasini
+#: dogru olmadigi bir yere kadar genisletmek olurdu.
+KULLANICI_KARARI_TABLOLARI: frozenset[str] = frozenset(
+    {"kart", "kisi", "mutabakat_karari", "mutabakat_adayi"}
 )
 
 
@@ -111,6 +125,9 @@ def calistir(db_url: str) -> int:
             print(f"  NOT: semada bulunmayan tablolar atlandi: {sorted(eksik)}")
 
         onceki = {ad: baglanti.scalar(text(f"SELECT count(*) FROM {ad}")) or 0 for ad in hedefler}
+        kararlar = {
+            ad: adet for ad, adet in onceki.items() if ad in KULLANICI_KARARI_TABLOLARI and adet
+        }
 
         for ad in hedefler:
             baglanti.execute(text(f"ALTER TABLE {ad} DISABLE TRIGGER USER"))
@@ -133,6 +150,13 @@ def calistir(db_url: str) -> int:
     for ad in hedefler:
         if onceki[ad]:
             print(f"  {ad:26} silinen {onceki[ad]}")
+    if kararlar:
+        print()
+        print("=== SILINEN KULLANICI KARARLARI ===")
+        print("  Bunlar kanittan YENIDEN URETILEMEZ; yeniden verilmeleri gerekir:")
+        for ad, adet in sorted(kararlar.items()):
+            print(f"    {ad:26} {adet}")
+
     print()
     print("=== KANIT ZINCIRI (DOKUNULMADI) ===")
     for ad, adet in kanit.items():

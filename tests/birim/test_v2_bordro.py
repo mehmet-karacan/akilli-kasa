@@ -188,7 +188,18 @@ def test_guvenilmez_okuma_celiski_sayilmaz() -> None:
     assert not aritmetigi_dogrula([_kalem("KAZANC", "26500.00")], toplamlar)
 
 
-def test_bozuk_sayi_tokeni_toplam_okumasini_guvenilmez_yapar() -> None:
+def test_bozuk_token_varken_kimlik_okumayi_KURTARIR() -> None:
+    """Aritmetik kimlik, "yakinda bozuk token var" sezgisinden GUCLUDUR.
+
+    Toplam satirinda bozuk bir token ("12584,") bulunmasi, okunan
+    degerlerin yanlis oldugunu KANITLAMAZ; yalnizca supheli kilar.
+    Kimlik saglaniyorsa suphe kalkar: 26.500,00 - 4.700,00 = 21.800,00
+    dogru okundugunun kanitidir.
+
+    Eskiden token varligi tek basina okumayi guvenilmez sayiyordu ve
+    dogru okunmus bordrolari da bosa dusuruyordu.
+    """
+
     metin = (
         "ÜCRET BORDROSU\n"
         "Dönem                              09 / 2022\n"
@@ -198,8 +209,8 @@ def test_bozuk_sayi_tokeni_toplam_okumasini_guvenilmez_yapar() -> None:
     )
     sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
     assert sonuc.gecerli
-    assert sonuc.ozet_alanlari["toplam_okumasi_guvenilir"] is False
-    assert sonuc.ozet_alanlari["aritmetik_kapisi_calisti"] is False
+    assert sonuc.ozet_alanlari["toplam_okumasi_guvenilir"] is True
+    assert sonuc.ozet_alanlari["toplam_odenen"] == "21800.00"
 
 
 def test_parser_veritabanina_dokunmaz() -> None:
@@ -250,8 +261,15 @@ def test_kimlik_saglandiginda_toplam_cozulur() -> None:
     assert sonuc.guvenilir
 
 
-def test_kimlik_saglanmazsa_toplam_guvenilmez_kalir() -> None:
-    """Hicbir kombinasyon kimligi saglamazsa toplam UYDURULMAZ."""
+def test_kimlik_saglanmazsa_deger_OKUNUR_ama_guvenilmez_isaretlenir() -> None:
+    """Etiketli deger, kimlik saglanmadi diye ATILMAZ.
+
+    "Kazanclar Toplami" ve "TOPLAM ODENEN" belgede acikca etiketlidir
+    ve okunmustur. Kimligin saglanmamasi bu iki degerin yanlis oldugu
+    anlamina gelmez; kesinti KIRILIMININ belirsiz oldugu anlamina gelir.
+    Okumayi turetmeye tabi kilmak, gercek veride 10 bordronun tamamen
+    kaybolmasina yol aciyordu.
+    """
 
     metin = (
         "ÜCRET BORDROSU\n"
@@ -259,7 +277,28 @@ def test_kimlik_saglanmazsa_toplam_guvenilmez_kalir() -> None:
         "Kazançlar Toplamı   26.500,00   Yasal Kesintiler  1,00  2,00\n"
         "TOPLAM ÖDENEN   9.999,99\n"
     )
-    assert InnovanceBordroPdfParserV2()._toplamlari_kimlikle_coz([_sayfa(metin)]) is None
+    sonuc = InnovanceBordroPdfParserV2()._toplamlari_kimlikle_coz([_sayfa(metin)])
+    assert sonuc is not None
+    assert sonuc.kazanc_toplami == Decimal("26500.00")
+    assert sonuc.toplam_odenen == Decimal("9999.99")
+    assert sonuc.guvenilir is False
+
+
+def test_tutar_deseni_belgenin_gercek_yazimini_kabul_eder() -> None:
+    """Bordro sayiyi TUTARLI BICIMDE YAZMIYOR.
+
+    Ayni belgede uc farkli yazim gecer ve kati desen ikisini tutar
+    saymiyordu. Etkisi kucuk degildi: "TOPLAM ODENEN" degeri tek
+    ondalikli oldugu icin 44 bordronun HICBIRINDE okunamiyordu.
+    """
+
+    from akilli_kasa.v2.parserlar.bordro import TUTAR
+
+    for ham in ("275.044,75", "113778,15", "145.035,6", "5.354,8", "58234,38"):
+        assert TUTAR.fullmatch(ham), ham
+
+    # Ondaligi olmayan sayi hala tutar DEGILDIR.
+    assert not TUTAR.fullmatch("275044")
 
 
 def test_etiket_turkce_karakterle_bulunur() -> None:

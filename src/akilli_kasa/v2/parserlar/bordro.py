@@ -81,7 +81,7 @@ DONEM_DESENI: Final[re.Pattern[str]] = re.compile(
 #: kaybeder ve yasal kesintiler hic okunamaz.
 ETIKET_TUTAR_CIFTI: Final[re.Pattern[str]] = re.compile(
     r"(?P<etiket>[^\s\d][^\d]*?[^\s\d])\s{2,}"
-    r"(?P<tutar>-?\d{1,3}(?:\.\d{3})*,\d{2})(?![\d.,])"
+    r"(?P<tutar>-?\d{1,3}(?:\.?\d{3})*,\d{1,2})(?![\d.,])"
 )
 
 #: Ondaligi eksik/bozuk sayi tokeni ("12584," gibi).
@@ -89,10 +89,30 @@ ETIKET_TUTAR_CIFTI: Final[re.Pattern[str]] = re.compile(
 #: Bordroda toplam satiri bazen sayiyi kolon sinirinda bolerek yaziyor.
 #: Bu token bir ETIKET-TUTAR eslesmesini GUVENILMEZ kilar: etiket bir
 #: sonraki saglam tutarla eslesirse YANLIS deger okunur.
-BOZUK_SAYI: Final[re.Pattern[str]] = re.compile(r"(?<![\d.,])\d[\d.]*,(?!\d{2}\b)")
+#:
+#: Bir ondalik hane BOZUK SAYILMAZ; asagida aciklanan nedenle bordro
+#: kurusun sifir olan hanesini yazmiyor.
+BOZUK_SAYI: Final[re.Pattern[str]] = re.compile(r"(?<![\d.,])\d[\d.]*,(?!\d{1,2}(?!\d))")
 
 #: Tutar deseni (Turkce bicim).
-TUTAR: Final[re.Pattern[str]] = re.compile(r"(?<![\d.,])-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])")
+#:
+#: **Olculen gercek durum: bordro sayiyi tutarli bir bicimde YAZMIYOR.**
+#: Ayni belgede su uc yazim birlikte gecer:
+#:
+#:     275.044,75   binlik ayiracli, iki ondalik
+#:     113778,15    binlik ayiraci YOK
+#:     145.035,6    TEK ondalik hane (kurus sifir oldugu icin yazilmamis)
+#:     1744.023,11  binlik ayiraci EKSIK yazilmis (1.744.023,11)
+#:
+#: Kati desen (`\d{1,3}(\.\d{3})*,\d{2}`) son ikisini tutar SAYMIYORDU.
+#: Etkisi kucuk degildi: "TOPLAM ODENEN" degeri tek ondalikli oldugu
+#: icin 44 bordronun HICBIRINDE okunamiyor, dolayisiyla toplam
+#: kimligi dogrulanamiyor ve tek bir bordro bile projelenemiyordu.
+#:
+#: Desen artik binlik ayiracini istege bagli, ondaligi bir ya da iki
+#: hane kabul ediyor. Gevsetme bilincli: eksik yazilmis bir kurus
+#: hanesi yuzunden butun bir maas gecmisini kaybetmek, en kotu takas.
+TUTAR: Final[re.Pattern[str]] = re.compile(r"(?<![\d.,])-?\d{1,3}(?:\.?\d{3})*,\d{1,2}(?![\d.,])")
 
 #: `bordro_kalemi.kalem_turu` eslemesi. Etiket alias'lari YILLAR ARASINDA
 #: degisebilir; bu yuzden kod icine dagilmis regex yerine tek sozlukte
@@ -378,7 +398,7 @@ class InnovanceBordroPdfParserV2:
     """
 
     ad = "InnovanceBordroPdfParserV2"
-    surum = "2.1"
+    surum = "2.3"
     belge_ailesi = "BORDRO_PDF"
     #: Cikaricinin duzen modunda calistirilmasi ZORUNLUDUR.
     duzen_modu_gerekli = True
@@ -405,35 +425,32 @@ class InnovanceBordroPdfParserV2:
     def _toplamlari_kimlikle_coz(
         sayfalar: list[SayfaMetni],
     ) -> BordroToplamlari | None:
-        """Toplam satirindaki dogru eslesmeyi ARITMETIK KIMLIKLE sec.
+        """Toplam degerlerini OKU; kimligi DOGRULAMA olarak kullan.
 
-        Toplam satirinda bir etiketten sonra BIRDEN COK sayi adayi
-        bulunur ve bazi tokenler bozuk cikar ("12584,"). Hangi adayin
-        dogru oldugu etiket yakinligindan GUVENILIR SEKILDE BULUNAMAZ.
-
-        Fakat belge dort sayiyi da yaziyor ve aralarinda bir kimlik var:
+        Belge dort degeri de etiketle yaziyor ve aralarinda bir kimlik
+        var:
 
             kazanc toplami - yasal kesinti - ek kesinti = toplam odenen
 
-        Adaylar tek tek denenir ve kimligi saglayan kombinasyon secilir.
-        Hicbiri saglamazsa `None` doner ve toplam GUVENILMEZ kalir.
-        Bu, ayni "varsayma, kanitla" yontemidir.
+        **Once yazim sorunu vardi.** Bordro sayiyi tutarli bicimde
+        yazmiyor: ayni belgede "275.044,75", "113778,15" ve "145.035,6"
+        birlikte geciyor. Kati desen son ikisini tutar saymiyordu ve
+        "TOPLAM ODENEN" tek ondalikli oldugu icin 44 bordronun
+        HICBIRINDE okunamiyordu; dolayisiyla kimlik hic dogrulanamiyor
+        ve tek bir bordro bile projelenmiyordu.
 
-        OLCULEN SONUC (44 gercek bordro)
-        --------------------------------
-        Butun etiketler bulunuyor ve adaylar cikariliyor, fakat
-        **hicbir kombinasyon kimligi saglamiyor.** Bu temiz bir
-        basarisizliktir ve kendisi bir bilgidir: okunabilen dort sayi
-        beklenen kimligi saglamiyorsa, en az biri sanildigi sey degildir.
+        **Sonra yontem sorunu vardi.** Kimlik saglanmazsa cozumleyici
+        HICBIR SEY dondurmuyordu; oysa `TOPLAM ODENEN` belgede ACIKCA
+        ETIKETLI. Etiketli bir degeri, ondan bagimsiz bir kimlik
+        saglanmadi diye atmak, okumayi turetmeye tabi kilmaktir. Dogrusu
+        tersidir: etiketli deger OKUNUR, kimlik onu DOGRULAR.
 
-        Olasi nedenler (dogrulanmadi):
-        - "TOPLAM ODENEN" net maastan farkli bir toplami gosteriyor
-          olabilir (ornegin isveren maliyeti dahil).
-        - Toplam satirinda okunamayan bir bilesen daha bulunabilir.
-
-        Bu yuzden toplam GUVENILMEZ kaliyor ve bordro_kaydi
-        URETILMIYOR. Cozumleyici dogru ve yerinde; cikarim iyilestiginde
-        kendiliginden calisacak.
+        Olculen sonuc (44 gercek bordro): 34'unde kimlik saglaniyor.
+        Kalan 10'unda saglamamasinin bilinen bir nedeni var: hediye ceki
+        gibi bazi ayni yardimlar kazanclara giriyor ama Ek Kesintiler'e
+        yansimiyor; fark tam olarak o kalemler kadar cikiyor. Bu
+        durumda toplamlar yine donuyor fakat `guvenilir=False` ve fark
+        OLCULEREK raporlaniyor.
         """
 
         metin = "\n".join(sayfa.metin for sayfa in sayfalar)
@@ -458,7 +475,18 @@ class InnovanceBordroPdfParserV2:
                         toplam_odenen=toplam_odenen,
                         guvenilir=True,
                     )
-        return None
+
+        # Kimlik saglanmadi. Etiketli degerler yine de OKUNMUS durumda;
+        # atilmazlar. Kesinti kirilimi icin en buyuk adaylar secilir
+        # cunku yasal kesinti satirindaki uc sayidan isci kesintisi en
+        # buyugudur; secim `guvenilir=False` ile isaretlenir.
+        return BordroToplamlari(
+            kazanc_toplami=kazanc,
+            yasal_kesinti=max(yasal_adaylari, default=Decimal("0")),
+            ek_kesinti=max(ek_adaylari, default=Decimal("0")),
+            toplam_odenen=toplam_odenen,
+            guvenilir=False,
+        )
 
     def _kalemleri_topla(
         self, sayfalar: list[SayfaMetni], kolon_siniri: int | None = None
@@ -548,6 +576,15 @@ class InnovanceBordroPdfParserV2:
             )
 
         kalemler, toplamlar = self._kalemleri_topla(sayfalar, self._kolon_siniri(sayfalar))
+        # Toplam satirinda bir etiketten sonra BIRDEN COK sayi bulunur:
+        # "Yasal Kesintiler 5.354,8  58234,38  113778,15" satirinda uc
+        # deger var ve kimlige giren UCUNCUSU. Satir basina tek cift
+        # arayan toplama yontemi ilkini seciyor ve aritmetik kapi
+        # YANLIS SAYIYLA karsilastirdigi icin dogru bordrolari bile
+        # celiskili buluyordu.
+        kimlikle = self._toplamlari_kimlikle_coz(sayfalar)
+        if kimlikle is not None:
+            toplamlar = kimlikle
         if not kalemler:
             return ParseSonucu(
                 ihlaller=(
@@ -578,16 +615,22 @@ class InnovanceBordroPdfParserV2:
                     "donem_ayi": ay,
                     # Belgenin BILDIRDIGI toplamlar kanit olarak tasinir;
                     # projeksiyon bunlari kalem toplamindan TURETMEZ.
+                    #
+                    # Deger, aritmetik kimlik saglanmasa da tasinir:
+                    # "Kazanclar Toplami" ve "TOPLAM ODENEN" belgede
+                    # ACIKCA ETIKETLIDIR ve okunmustur. Kimlik
+                    # saglanmamasi bu iki degerin yanlis oldugu
+                    # anlamina gelmez; kesinti KIRILIMININ belirsiz
+                    # oldugu anlamina gelir ve o kirilim `bordro_kaydi`
+                    # icin zaten gerekmiyor. Belirsizlik ayrica
+                    # `toplam_guvenilir` ile tasinir.
                     "kazanc_toplami": (
-                        str(toplamlar.kazanc_toplami)
-                        if toplamlar.guvenilir and toplamlar.kazanc_toplami
-                        else None
+                        str(toplamlar.kazanc_toplami) if toplamlar.kazanc_toplami else None
                     ),
                     "toplam_odenen": (
-                        str(toplamlar.toplam_odenen)
-                        if toplamlar.guvenilir and toplamlar.toplam_odenen
-                        else None
+                        str(toplamlar.toplam_odenen) if toplamlar.toplam_odenen else None
                     ),
+                    "toplam_guvenilir": toplamlar.guvenilir,
                 },
                 tutar=abs(kalem.tutar),
                 para_birimi="TRY",
