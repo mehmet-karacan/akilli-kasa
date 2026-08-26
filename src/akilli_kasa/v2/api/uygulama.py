@@ -24,6 +24,7 @@ from akilli_kasa.v2.api.hatalar import ApiHatasi, api_hatasi_isleyici
 from akilli_kasa.v2.api.uclar import (
     dashboard,
     hareketler,
+    kartlar,
     kaynaklar,
     krediler,
     mutabakat,
@@ -52,6 +53,7 @@ def v2_uygulamasi_olustur() -> FastAPI:
     uygulama.add_exception_handler(ApiHatasi, api_hatasi_isleyici)
     uygulama.include_router(dashboard.router, prefix=ONEK)
     uygulama.include_router(hareketler.router, prefix=ONEK)
+    uygulama.include_router(kartlar.router, prefix=ONEK)
     uygulama.include_router(kaynaklar.router, prefix=ONEK)
     uygulama.include_router(krediler.router, prefix=ONEK)
     uygulama.include_router(mutabakat.router, prefix=ONEK)

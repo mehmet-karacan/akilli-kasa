@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.v2.api.tipler import VeriTazeligi
 from akilli_kasa.v2.hareket import MutabakatAdayi
+from akilli_kasa.v2.kart_kaniti import KartEkstresiSatiri
 from akilli_kasa.v2.kaynak import KaynakIsleme, KaynakKayit
 
 
@@ -30,10 +31,21 @@ def veri_tazeligi(oturum: Session) -> VeriTazeligi:
         )
         or 0
     )
+    # Karti belirsiz satir sayisi bir DETAY DEGIL: kullanicinin
+    # gordugu kart toplamlarinin ne kadarinin tekil karta
+    # atfedilebildigini soyler.
+    kart_belirsiz = (
+        oturum.scalar(
+            select(func.count())
+            .select_from(KartEkstresiSatiri)
+            .where(KartEkstresiSatiri.kalite_durumu == "KART_BELIRSIZ")
+        )
+        or 0
+    )
     return VeriTazeligi(
         son_import_zamani=son_import,
         en_eski_kanit_tarihi=en_eski,
         en_yeni_kanit_tarihi=en_yeni,
         acik_mutabakat_adayi=acik_aday,
-        kart_belirsiz_satir=0,
+        kart_belirsiz_satir=kart_belirsiz,
     )

@@ -64,6 +64,7 @@ TURETILMIS_TABLOLAR: frozenset[str] = frozenset(
         "finansal_urun_sahibi",
         "banka_hesabi",
         "kart",
+        "kisi",
         "kart_hesabi",
         "finansal_urun",
     }

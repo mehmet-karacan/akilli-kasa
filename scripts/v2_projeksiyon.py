@@ -23,6 +23,10 @@ from akilli_kasa.v2.ice_aktarma.hareket_projeksiyonu import (
     HareketProjeksiyonu,
     hareket_sayaclari,
 )
+from akilli_kasa.v2.ice_aktarma.kart_ekstresi_projeksiyonu import (
+    KartEkstresiProjeksiyonu,
+    kart_ekstresi_sayaclari,
+)
 from akilli_kasa.v2.ice_aktarma.kredi_projeksiyonu import (
     KrediProjeksiyonu,
     kredi_sayaclari,
@@ -69,6 +73,7 @@ def calistir(db_url: str) -> int:
         onceki_ekstre = ekstre_sayaclari(session)
         onceki_kredi = kredi_sayaclari(session)
         onceki_yuk = yukumluluk_sayaclari(session)
+        onceki_kart = kart_ekstresi_sayaclari(session)
 
     with fabrika() as session:
         rapor = BordroProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
@@ -92,6 +97,10 @@ def calistir(db_url: str) -> int:
         kredi_raporu = KrediProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
         session.commit()
 
+    with fabrika() as session:
+        kart_raporu = KartEkstresiProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
+        session.commit()
+
     # Yukumluluk kredi planindan turer; plan ONCE yazilmis olmali.
     with fabrika() as session:
         yuk_raporu = YukumlulukProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
@@ -104,6 +113,7 @@ def calistir(db_url: str) -> int:
         sonraki_ekstre = ekstre_sayaclari(session)
         sonraki_kredi = kredi_sayaclari(session)
         sonraki_yuk = yukumluluk_sayaclari(session)
+        sonraki_kart = kart_ekstresi_sayaclari(session)
     engine.dispose()
 
     print("=== BORDRO PROJEKSIYONU ===")
@@ -157,6 +167,20 @@ def calistir(db_url: str) -> int:
     print(f"  urunu cozulemeyen belge        {kredi_raporu.urunsuz_belge}")
 
     print()
+    print("=== KART EKSTRESI PROJEKSIYONU ===")
+    for anahtar, adet in sorted(kart_raporu.uretilen.items()):
+        print(f"  uretilen {anahtar:24} {adet}")
+    print(f"  zaten var                      {kart_raporu.zaten_var}")
+    print(f"  donemi cozulemeyen belge       {kart_raporu.donemsiz_belge}")
+    print(f"  hesabi cozulemeyen belge       {kart_raporu.hesapsiz_belge}")
+    print(f"  KART BELIRSIZ satir            {kart_raporu.kart_belirsiz_satir}")
+    if kart_raporu.kart_belirsiz_satir:
+        print()
+        print("  NOT: Karti belirsiz satirlar, kart hamili kisi cozumlemesi")
+        print("       MANUEL ONAY KAPISI oldugu icin boyle isaretlendi (V-B2).")
+        print("       /api/v2/kart-adaylari ucu atanmayi bekleyen kartlari listeler.")
+
+    print()
     print("=== YUKUMLULUK PROJEKSIYONU ===")
     for anahtar, adet in sorted(yuk_raporu.uretilen.items()):
         print(f"  uretilen {anahtar:24} {adet}")
@@ -173,6 +197,7 @@ def calistir(db_url: str) -> int:
         (onceki_ekstre, sonraki_ekstre),
         (onceki_kredi, sonraki_kredi),
         (onceki_yuk, sonraki_yuk),
+        (onceki_kart, sonraki_kart),
     ):
         for anahtar in sorted(sonra):
             artis = sonra[anahtar] - once[anahtar]

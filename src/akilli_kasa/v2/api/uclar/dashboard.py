@@ -23,6 +23,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from sqlalchemy.sql import Subquery
 
 from akilli_kasa.v2.api.bagimliliklar import v2_oturumu
 from akilli_kasa.v2.api.hatalar import ApiHatasi, HataKodu
@@ -31,7 +32,7 @@ from akilli_kasa.v2.api.tipler import Donem, Para, V2Sema, VeriTazeligi
 from akilli_kasa.v2.hareket import Islem, IslemAyagi, IslemKaynagi, MutabakatAdayi
 from akilli_kasa.v2.hesap_kaniti import HesapEkstresi
 from akilli_kasa.v2.kart_kaniti import KartEkstresi
-from akilli_kasa.v2.kurum_urun import BankaHesabi, FinansalUrun
+from akilli_kasa.v2.kurum_urun import BankaHesabi, KartHesabi
 
 router = APIRouter(tags=["dashboard"])
 
@@ -121,22 +122,21 @@ def dashboard(
 
 
 def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzeti:
-    """Varlik ve borcu PROJELENMIS ekstre bakiyelerinden hesapla.
+    """Varlik ve borcu PROJELENMIS ekstrelerden hesapla.
 
-    Bakiye bir hareket toplami DEGILDIR: hareketlerden bakiye turetmek
-    icin acilis bakiyesinin bilinmesi gerekir ve o da yalniz bakiye
-    zinciri kanitlanmis ekstrelerde vardir. Ekstresi projelenmemis bir
-    hesabin bakiyesi BILINMEZ ve sifir SAYILMAZ.
+    **Her urun icin yalnizca EN GUNCEL ekstre sayilir.** Ekstreler bir
+    zaman serisidir, birikimli bir liste degil: ayni kartin bes aylik
+    ekstresi toplanirsa borc bes kez sayilir. Ilk yazimda tam bu hata
+    yapildi ve toplam borc 236.971,83 cikti; dogrusu 161.028,51.
+
+    Bakiye bir hareket toplami da DEGILDIR: hareketlerden bakiye
+    turetmek icin acilis bakiyesi gerekir ve o da yalniz bakiye zinciri
+    kanitlanmis ekstrelerde vardir. Ekstresi olmayan hesabin bakiyesi
+    BILINMEZ ve sifir SAYILMAZ.
     """
 
-    hesap_toplam = oturum.execute(
-        select(
-            func.count(func.distinct(HesapEkstresi.banka_hesabi_id)),
-            func.coalesce(func.sum(HesapEkstresi.kapanis_bakiyesi), 0),
-        ).select_from(HesapEkstresi)
-    ).one()
-    ekstreli_hesap, varlik_toplami = hesap_toplam
-
+    ham_varlik, ekstreli_hesap = _guncel_hesap_bakiyesi(oturum)
+    varlik: Decimal | None = ham_varlik if ekstreli_hesap else None
     toplam_hesap = oturum.scalar(select(func.count()).select_from(BankaHesabi)) or 0
     if ekstreli_hesap < toplam_hesap:
         kapsam.append(
@@ -150,31 +150,30 @@ def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzet
             )
         )
 
-    kart_ekstresi_sayisi = oturum.scalar(select(func.count()).select_from(KartEkstresi)) or 0
-    borc: Decimal | None = None
-    if kart_ekstresi_sayisi:
-        borc = Decimal(
-            str(oturum.scalar(select(func.coalesce(func.sum(KartEkstresi.donem_borcu), 0))) or 0)
-        )
-    else:
-        kart_sayisi = oturum.scalar(
-            select(func.count())
-            .select_from(FinansalUrun)
-            .where(FinansalUrun.urun_turu == "KART_HESABI")
-        )
+    ham_borc, ekstreli_kart = _guncel_kart_borcu(oturum)
+    borc: Decimal | None = ham_borc if ekstreli_kart else None
+    toplam_kart = oturum.scalar(select(func.count()).select_from(KartHesabi)) or 0
+    if ekstreli_kart == 0:
         kapsam.append(
             KapsamNotu(
                 alan="toplam_borc",
                 neden=(
-                    f"{kart_sayisi} kart hesabi var ama hicbirinin ekstresi "
-                    "projelenmedi: kart ekstresi satiri bir kart kimligi ister, "
-                    "kart ise kart hamili kisisini ister ve kisi cozumlemesi "
-                    "MANUEL ONAY KAPISIDIR (dogrulama V-B2)."
+                    f"{toplam_kart} kart hesabi var ama hicbirinin ekstresi "
+                    "projelenmedi; borc BILINMEZ ve sifir sayilmaz."
+                ),
+            )
+        )
+    elif ekstreli_kart < toplam_kart:
+        kapsam.append(
+            KapsamNotu(
+                alan="toplam_borc",
+                neden=(
+                    f"{toplam_kart} kart hesabindan {ekstreli_kart} tanesinin "
+                    "ekstresi projelendi. Ekstresi olmayan kartin borcu BILINMEZ."
                 ),
             )
         )
 
-    varlik = Decimal(str(varlik_toplami or 0)) if ekstreli_hesap else None
     net = (varlik - borc) if (varlik is not None and borc is not None) else None
     if net is None:
         kapsam.append(
@@ -189,6 +188,41 @@ def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzet
         net_varlik=net,
         para_birimi="TRY",
     )
+
+
+def _guncel_hesap_bakiyesi(oturum: Session) -> tuple[Decimal, int]:
+    """Her banka hesabinin EN GUNCEL ekstre kapanis bakiyesini topla."""
+
+    alt = (
+        select(HesapEkstresi.kapanis_bakiyesi.label("deger"))
+        .distinct(HesapEkstresi.banka_hesabi_id)
+        .order_by(HesapEkstresi.banka_hesabi_id, HesapEkstresi.donem_bitisi.desc())
+        .subquery()
+    )
+    return _topla(oturum, alt)
+
+
+def _guncel_kart_borcu(oturum: Session) -> tuple[Decimal, int]:
+    """Her kart hesabinin EN GUNCEL ekstre donem borcunu topla."""
+
+    alt = (
+        select(KartEkstresi.donem_borcu.label("deger"))
+        .distinct(KartEkstresi.kart_hesabi_id)
+        .order_by(KartEkstresi.kart_hesabi_id, KartEkstresi.hesap_kesim_tarihi.desc())
+        .subquery()
+    )
+    return _topla(oturum, alt)
+
+
+def _topla(oturum: Session, alt: Subquery) -> tuple[Decimal, int]:
+    """Alt sorgudaki degerleri topla ve satir sayisini dondur."""
+
+    satirlar = oturum.execute(select(alt.c.deger)).all()
+    toplam = sum(
+        (Decimal(str(satir[0])) for satir in satirlar if satir[0] is not None),
+        Decimal("0"),
+    )
+    return toplam, len(satirlar)
 
 
 def _donemi_hesapla(oturum: Session, bas: date, bit: date) -> DonemOzeti:
