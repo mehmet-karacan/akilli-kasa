@@ -1,37 +1,109 @@
-/* Grid ve responsive kirilim noktalari.
-   RS-01: <=640px mobil, 641-1024px tablet, >1024px masaustu. */
+/* Kabuk, ust bar, gezinme seridi ve responsive kirilim noktalari.
+
+   RS-01: <=640px mobil, 641-1024px tablet, >1024px masaustu.
+
+   V1 kendi kirilimlarini 360/430/650/960'ta kuruyordu. Bu sayilar
+   TASINMADI: V2'nin kirilim sozlesmesi testle zorunludur (RS-01).
+   Tasinar olan V1'in o kirilimlarda YAPTIGI seydir. */
 
 .ust-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
-  background: var(--yuzey);
-  border-bottom: 1px solid var(--cizgi);
+  justify-content: space-between;
+  gap: 1.25rem;
+  width: min(1240px, 100% - 2.5rem);
+  margin: 0 auto;
+  padding: 1.5rem 0 0.25rem;
 }
 
 .marka {
-  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
   margin: 0;
+  font: 1.5rem/1.15 var(--baslik-yazi);
+  letter-spacing: -0.025em;
 }
 
-.gezinme {
+/* Marka isareti: V1'in koyu, yuvarlatilmis kare rozeti. */
+.marka-isareti {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  flex: 0 0 auto;
+  border-radius: 14px;
+  color: #ffffff;
+  background: var(--metin);
+  box-shadow: 0 10px 25px rgb(23 35 60 / 18%);
+  font: 700 1rem/1 var(--govde-yazi);
+}
+
+[data-theme="dark"] .marka-isareti {
+  background: #274d87;
+}
+
+.surum-rozeti {
+  font: 700 0.7rem/1 var(--govde-yazi);
+  color: var(--mavi);
+  background: var(--mavi-yumusak);
+  border-radius: 999px;
+  padding: 0.35rem 0.5rem;
+}
+
+.ust-eylemler {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+/* Gezinme: yapiskan, TEK SATIR, yatay kaydirilabilir serit.
+   V1'in 6 sekmesi kucuk ekranda 6 sutunlu izgaraya dusuyordu; V2'de
+   11 ekran var ve o izgara birebir tasinamaz. Serit hem 11 ekrani
+   tasir hem de RS-02 ile uyumludur. */
+.gezinme {
+  position: sticky;
+  top: 0.6rem;
+  z-index: 10;
+  display: flex;
+  gap: 0.3rem;
+  width: min(1240px, 100% - 2.5rem);
+  margin: 0.5rem auto 0;
+  padding: 0.32rem;
+  overflow-x: auto;
+  border: 1px solid var(--cizgi);
+  border-radius: 15px;
+  background: var(--serit-zemin);
+  box-shadow: 0 9px 28px rgb(27 49 83 / 7%);
+  backdrop-filter: blur(14px);
+  scrollbar-width: none;
+}
+
+.gezinme::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .ana {
-  padding: 1rem;
-  max-width: 1200px;
+  width: min(1240px, 100% - 2.5rem);
   margin: 0 auto;
+  padding: 1.25rem 0 4rem;
 }
 
 .kart-izgarasi {
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+/* Olcu izgarasi: V1'in dort sutunlu KPI seridi. */
+.olcu-izgarasi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.9rem 0;
 }
 
 /* RS-02: Mobilde YATAY KAYDIRMA YOK; genis tablo kendi
@@ -41,13 +113,48 @@
   -webkit-overflow-scrolling: touch;
 }
 
+@media (max-width: 1024px) {
+  .olcu-izgarasi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
+  .ust-bar,
+  .gezinme,
   .ana {
-    padding: 0.75rem;
+    width: min(1240px, 100% - 1.25rem);
+  }
+
+  .ust-bar {
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding-top: 1rem;
+  }
+
+  .marka {
+    font-size: 1.15rem;
+    gap: 0.5rem;
+  }
+
+  .marka-isareti {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+
+  .ana {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 
   .kart-izgarasi {
     grid-template-columns: 1fr;
+  }
+
+  /* V1'in kucuk ekran KPI'si: simge solda, deger altta. */
+  .olcu-izgarasi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
   /* RS-03: Hareket tablosu mobilde kart duzenine gecer. */

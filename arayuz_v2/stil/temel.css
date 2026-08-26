@@ -1,4 +1,9 @@
-/* Reset, tipografi ve erisilebilirlik temelleri. */
+/* Reset, tipografi ve erisilebilirlik temelleri.
+
+   Tipografi V1'den tasindi: baslikta serif (display), govdede sans,
+   sayilarda tek aralikli aile. Uc ailenin ayrimi V1'in karakterini
+   tasiyan asil unsurdur; tek aile kullanmak yuzeyi "varsayilan"
+   gosterir. */
 
 *,
 *::before,
@@ -8,20 +13,56 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  background: var(--zemin);
 }
 
 body {
   margin: 0;
   font: 16px/1.5 var(--govde-yazi);
   color: var(--metin);
-  background: var(--zemin);
+  background: linear-gradient(180deg, var(--zemin-ust) 0, var(--zemin-orta) 340px, var(--zemin) 100%);
+  background-attachment: fixed;
 }
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   margin: 0 0 0.5rem;
-  line-height: 1.25;
+  font-family: var(--baslik-yazi);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: 1.5rem;
+}
+
+h3 {
+  font-size: 1.15rem;
+}
+
+h4 {
+  font-size: 1rem;
+}
+
+p {
+  margin: 0 0 0.6rem;
+}
+
+ul {
+  margin: 0.5rem 0;
+  padding-left: 1.1rem;
+}
+
+li {
+  margin-bottom: 0.2rem;
+}
+
+button,
+input,
+select {
+  font: inherit;
 }
 
 /* E-02: Odak gostergesi GORUNUR. `outline: none` tek basina kullanilmaz. */
@@ -38,7 +79,8 @@ h3 {
   padding: 0.75rem 1rem;
   background: var(--vurgu);
   color: var(--vurgu-metin);
-  z-index: 10;
+  border-radius: 0 0 var(--yuvarlak-kucuk) 0;
+  z-index: 30;
 }
 
 .atlama-bagi:focus {

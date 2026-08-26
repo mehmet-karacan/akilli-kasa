@@ -314,3 +314,90 @@ def test_her_ekran_dosyasi_main_tarafindan_yuklenir() -> None:
     main = (ARAYUZ / "kod" / "main.js").read_text(encoding="utf-8")
     for yol in sorted((ARAYUZ / "kod" / "ekran").glob("*.js")):
         assert f'./ekran/{yol.name}"' in main, yol.name
+
+
+TEMA = ARAYUZ / "stil" / "tema.css"
+
+#: WCAG AA: normal boyutlu metin icin en az 4.5:1.
+AA_ESIGI = 4.5
+
+#: Olculecek on plan / arka plan token ciftleri.
+KONTRAST_CIFTLERI = [
+    ("--metin", "--yuzey"),
+    ("--metin", "--zemin"),
+    ("--ikincil-metin", "--yuzey"),
+    ("--ikincil-metin", "--zemin"),
+    ("--mavi", "--yuzey"),
+    ("--mavi", "--mavi-yumusak"),
+    ("--yesil", "--yuzey"),
+    ("--yesil", "--yesil-yumusak"),
+    ("--mercan", "--yuzey"),
+    ("--mercan", "--mercan-yumusak"),
+    ("--altin", "--yuzey"),
+    ("--mor", "--yuzey"),
+    ("--uyari-metin", "--uyari-zemin"),
+    ("--bilgi-metin", "--bilgi-zemin"),
+    ("--vurgu-metin", "--vurgu"),
+]
+
+
+def _tema_paletleri() -> dict[str, dict[str, str]]:
+    """Acik ve koyu paletleri, `var()` referanslari cozulmus halde dondur."""
+
+    metin = re.sub(r"/\*.*?\*/", "", TEMA.read_text(encoding="utf-8"), flags=re.DOTALL)
+    acik: dict[str, str] = {}
+    koyu: dict[str, str] = {}
+    for secici, govde in re.findall(r"([^{}]*)\{([^{}]*)\}", metin):
+        token_lar = dict(re.findall(r"(--[a-z-]+):\s*([^;]+);", govde))
+        if 'data-theme="dark"' in secici or ":root:not" in secici:
+            koyu.update(token_lar)
+        elif secici.strip() == ":root":
+            acik.update(token_lar)
+    # Koyu palet acik paletin uzerine biner; ezilmeyen token miras alinir.
+    return {"acik": _var_coz(acik), "koyu": _var_coz({**acik, **koyu})}
+
+
+def _var_coz(palet: dict[str, str]) -> dict[str, str]:
+    cozulmus: dict[str, str] = {}
+    for ad, ham in palet.items():
+        deger = ham.strip()
+        gorulen: set[str] = set()
+        while deger.startswith("var(") and deger not in gorulen:
+            gorulen.add(deger)
+            deger = palet.get(deger[4:-1].strip(), deger).strip()
+        cozulmus[ad] = deger
+    return cozulmus
+
+
+def _bagil_parlaklik(renk: str) -> float:
+    ham = renk.lstrip("#")
+    kanallar = []
+    for basla in (0, 2, 4):
+        deger = int(ham[basla : basla + 2], 16) / 255
+        kanallar.append(deger / 12.92 if deger <= 0.03928 else ((deger + 0.055) / 1.055) ** 2.4)
+    return 0.2126 * kanallar[0] + 0.7152 * kanallar[1] + 0.0722 * kanallar[2]
+
+
+def _kontrast(on: str, arka: str) -> float:
+    a, b = _bagil_parlaklik(on), _bagil_parlaklik(arka)
+    return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+
+
+@pytest.mark.parametrize("tema", ["acik", "koyu"])
+def test_tema_token_ciftleri_AA_saglar(tema: str) -> None:
+    """E-04 - Kontrast IDDIA edilmez, OLCULUR.
+
+    V1'in paleti tasinirken acik temada bes ton AA'yi saglamiyordu ve
+    hepsi kucuk puntolu metinde kullaniliyordu. Guzel gorunen bir renk,
+    tabloda okunmayan bir renk olabilir.
+    """
+
+    palet = _tema_paletleri()[tema]
+    dusukler = []
+    for on_ad, arka_ad in KONTRAST_CIFTLERI:
+        on, arka = palet.get(on_ad, ""), palet.get(arka_ad, "")
+        assert on.startswith("#") and arka.startswith("#"), f"{tema}: {on_ad}/{arka_ad}"
+        oran = _kontrast(on, arka)
+        if oran < AA_ESIGI:
+            dusukler.append(f"{on_ad} {on} / {arka_ad} {arka} = {oran:.2f}")
+    assert not dusukler, f"{tema} temada AA saglamayan ciftler: {dusukler}"

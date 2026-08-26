@@ -1,6 +1,6 @@
 # V1 Tasarım Dilinin V2'ye Taşınması
 
-**Durum: envanter çıkarıldı, taşıma başlamadı (2026-08-27).**
+**Durum: T1–T6 ve T7.1 tamam; kalan ekran yerleşimleri sürüyor (2026-08-27).**
 
 Bu belge yarıda kalan işi kurtarmak içindir. Her satır tek bir iştir ve
 tamamlandığında burada işaretlenir. Kontrol listesi bölüm 6'dadır.
@@ -182,53 +182,53 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 
 ### T1 — Token ve tema katmanı
 
-- [ ] T1.1 V1'in açık tema paleti `stil/tema.css` içine Türkçe token adlarıyla taşındı
-- [ ] T1.2 V1'in koyu tema paleti taşındı (`prefers-color-scheme` + `[data-theme]` birlikte)
-- [ ] T1.3 Üç font ailesi (display/body/utility) token olarak tanımlandı
-- [ ] T1.4 `--radius`, `--shadow`, soft renk çiftleri tanımlandı
-- [ ] T1.5 Gövde gradient zemini uygulandı
-- [ ] T1.6 Kontrast ölçüldü; AA sağlamayan token düzeltildi (E-04)
+- [x] T1.1 V1'in açık tema paleti `stil/tema.css` içine Türkçe token adlarıyla taşındı
+- [x] T1.2 V1'in koyu tema paleti taşındı (`prefers-color-scheme` + `[data-theme]` birlikte)
+- [x] T1.3 Üç font ailesi (display/body/utility) token olarak tanımlandı
+- [x] T1.4 `--radius`, `--shadow`, soft renk çiftleri tanımlandı
+- [x] T1.5 Gövde gradient zemini uygulandı
+- [x] T1.6 Kontrast ölçüldü; AA sağlamayan token düzeltildi (E-04)
 
 ### T2 — Kabuk ve üst bar
 
-- [ ] T2.1 `.ana` kabuk genişliği ve dolgusu V1 ölçüsüne getirildi
-- [ ] T2.2 Üst bar iki yana yaslanan düzene geçti
-- [ ] T2.3 Marka işareti (kare, yuvarlatılmış, gölgeli) eklendi
-- [ ] T2.4 Tazelik çubuğu "canlı hap" görünümüne getirildi
-- [ ] T2.5 Tema seçici eklendi (açık/koyu/sistem, `aria-pressed`, tercih kalıcı)
+- [x] T2.1 `.ana` kabuk genişliği ve dolgusu V1 ölçüsüne getirildi
+- [x] T2.2 Üst bar iki yana yaslanan düzene geçti
+- [x] T2.3 Marka işareti (kare, yuvarlatılmış, gölgeli) eklendi
+- [x] T2.4 Tazelik çubuğu "canlı hap" görünümüne getirildi
+- [x] T2.5 Tema seçici eklendi (açık/koyu/sistem, `aria-pressed`, tercih kalıcı)
 
 ### T3 — Gezinme
 
-- [ ] T3.1 Gezinme yapışkan, tek satır, yatay kaydırılabilir şeride dönüştü
-- [ ] T3.2 Kaydırma çubuğu gizlendi, blur'lu yarı saydam zemin uygulandı
-- [ ] T3.3 Bağlar hap görünümüne geçti; aktif durum `aria-current` ile taşındı
-- [ ] T3.4 Mobilde dokunma hedefi ≥44px korundu (RS-04)
+- [x] T3.1 Gezinme yapışkan, tek satır, yatay kaydırılabilir şeride dönüştü
+- [x] T3.2 Kaydırma çubuğu gizlendi, blur'lu yarı saydam zemin uygulandı
+- [x] T3.3 Bağlar hap görünümüne geçti; aktif durum `aria-current` ile taşındı
+- [x] T3.4 Mobilde dokunma hedefi ≥44px korundu (RS-04)
 
 ### T4 — Bileşen dili
 
-- [ ] T4.1 `.kart` panel yüzeyine dönüştü (radius, gölge, kenarlık)
-- [ ] T4.2 Ölçü kartı ve ızgarası eklendi (mobilde 2 sütun)
-- [ ] T4.3 Ölçü simgesi ve renk tonları (olumlu/olumsuz/nötr) eklendi
-- [ ] T4.4 Bölüm başlığı ve üst etiket desenleri eklendi
-- [ ] T4.5 Rozet ve etiket görünümü V1 diline getirildi
-- [ ] T4.6 Boş durum kesik çerçeveli desene geçti
-- [ ] T4.7 Düğme ve form alanı görünümü taşındı (odak halkası korunarak)
+- [x] T4.1 `.kart` panel yüzeyine dönüştü (radius, gölge, kenarlık)
+- [x] T4.2 Ölçü kartı ve ızgarası eklendi (mobilde 2 sütun)
+- [x] T4.3 Ölçü simgesi ve renk tonları (olumlu/olumsuz/nötr) eklendi
+- [x] T4.4 Bölüm başlığı ve üst etiket desenleri eklendi
+- [x] T4.5 Rozet ve etiket görünümü V1 diline getirildi
+- [x] T4.6 Boş durum kesik çerçeveli desene geçti
+- [x] T4.7 Düğme ve form alanı görünümü taşındı (odak halkası korunarak)
 
 ### T5 — Liste ve tablo yoğunluğu
 
-- [ ] T5.1 Hareket tablosu satır yoğunluğu ve tipografisi V1 diline getirildi
-- [ ] T5.2 Tutar sütunu utility fontla ve yön rengiyle gösterildi
-- [ ] T5.3 Mobil kart düzeni korunarak V1 satır dili uygulandı (RS-03)
+- [x] T5.1 Hareket tablosu satır yoğunluğu ve tipografisi V1 diline getirildi
+- [x] T5.2 Tutar sütunu utility fontla ve yön rengiyle gösterildi
+- [x] T5.3 Mobil kart düzeni korunarak V1 satır dili uygulandı (RS-03)
 
 ### T6 — Modal
 
-- [ ] T6.1 `<dialog>` V1 modal görünümüne getirildi (blur'lu arka plan, radius 24px)
-- [ ] T6.2 Mobilde alt sayfa (bottom sheet) davranışı eklendi
-- [ ] T6.3 Odak tuzağı ve geri verme davranışı bozulmadan korundu (E-03)
+- [x] T6.1 `<dialog>` V1 modal görünümüne getirildi (blur'lu arka plan, radius 24px)
+- [x] T6.2 Mobilde alt sayfa (bottom sheet) davranışı eklendi
+- [x] T6.3 Odak tuzağı ve geri verme davranışı bozulmadan korundu (E-03)
 
 ### T7 — Ekran yerleşimleri
 
-- [ ] T7.1 `genel-bakis` ölçü ızgarasına geçti
+- [x] T7.1 `genel-bakis` ölçü ızgarasına geçti
 - [ ] T7.2 `hareketler` filtre çubuğu + liste düzenine geçti
 - [ ] T7.3 `finansal-urunler` ürün kartı ızgarasına geçti
 - [ ] T7.4 `urun-detay` bölümlü panel düzenine geçti
@@ -243,9 +243,35 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 
 ### T8 — Kapılar
 
-- [ ] T8.1 Mevcut arayüz sözleşme testleri yeşil (F-01..F-06, RS-01..04, E-01..E-10)
-- [ ] T8.2 Kontrast için ölçülebilir bir kapı eklendi
+- [x] T8.1 Mevcut arayüz sözleşme testleri yeşil (F-01..F-06, RS-01..04, E-01..E-10)
+- [x] T8.2 Kontrast için ölçülebilir bir kapı eklendi
 - [ ] T8.3 Panelde gerçek cihazda görüldü ve kullanıcı kabul etti
+
+---
+
+## 6.1 Taşıma sırasında ortaya çıkanlar
+
+**V1'in açık teması WCAG AA'yı sağlamıyordu.** Ölçüm yapılınca beş ton
+eşiğin altında çıktı ve hepsi küçük puntolu metinde kullanılıyordu:
+`gold` beyaz üzerinde 2.48 (UI eşiği 3.0'ın bile altında), `coral` 3.55
+(tutar sütunu 11px normal metin), `muted` 4.33, `green` yumuşak zemin
+üzerinde 4.02, `violet` 4.44. Ton ve doygunluk korunarak yalnız açıklık
+düşürüldü. Koyu paletin otuz çiftinin tamamı zaten AA'ydı ve birebir
+taşındı. Kontrast artık `test_tema_token_ciftleri_AA_saglar` ile kapıda
+(T8.2).
+
+**Gezinme deseni uyarlandı.** V1'in 6 sekmesi küçük ekranda
+`repeat(6,1fr)` ızgaraya düşüyor; V2'de 11 ekran var ve o ızgara birebir
+taşınamaz. Yapışkan, tek satır, yatay kaydırılan şerit temel alındı.
+
+**Kırılım noktaları V2'nin sözleşmesinde kaldı.** V1'in 360/430/650/960
+değerleri taşınmadı; taşınan, V1'in o kırılımlarda yaptığı iştir.
+
+**`bilesen.css` 389 satır.** F-02 sınırı 400. Bir sonraki bileşen işinden
+önce dosya bölünmelidir.
+
+**Sınıf adları taşınmadı.** V1 İngilizce ve sunumsal (`.kpi`, `.panel`),
+V2 Türkçe ve semantiktir (`.olcu-karti`, `.kart`). Taşınan görünümdür.
 
 ---
 

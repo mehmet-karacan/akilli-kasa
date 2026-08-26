@@ -20,6 +20,7 @@ import { yukumluluklarCiz } from "./ekran/yukumluluklar.js";
 import { mutabakatCiz } from "./ekran/mutabakat.js";
 import { yaklasanOdemelerCiz } from "./ekran/yaklasan-odemeler.js";
 import { anaIcerigeOdaklan, duyur } from "./yardimci/erisilebilirlik.js";
+import { temayiBagla } from "./yardimci/tema.js";
 
 const VARSAYILAN_YOL = "#/genel-bakis";
 
@@ -132,6 +133,7 @@ function modaliBagla() {
 
 window.addEventListener("hashchange", yonlendir);
 window.addEventListener("DOMContentLoaded", () => {
+  temayiBagla();
   kisayollariBagla();
   modaliBagla();
   yonlendir();

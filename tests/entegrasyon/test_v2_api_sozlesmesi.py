@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import uuid as uuid_modulu
 from collections.abc import Iterator
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -438,12 +439,20 @@ class TestYaklasanOdemeler:
                 "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
             )
         )
+        # Vade tarihi PYTHON'un tarihinden turetilir, veritabaninin
+        # `CURRENT_DATE`'inden degil. Uygulama "bugun"u kendi saatinde
+        # (`date.today()`) hesaplar; veritabani baska bir zaman diliminde
+        # olabilir ve gece yarisindan sonraki birkac saatte iki taraf
+        # FARKLI gunde olur. Iki saatli bir test, gunde birkac saat
+        # yaniltici biçimde kirilir.
+        gun = int(alanlar.pop("gun"))  # type: ignore[call-overload]
+        alanlar["vade"] = date.today() + timedelta(days=gun)
         oturum.execute(
             sql(
                 "INSERT INTO yukumluluk_donemi (yukumluluk_id, vade_tarihi, "
                 "toplam_odeme_tutari, para_birimi, durum, versiyon_no, uuid, "
                 "olusturulma_zamani, olusturan_kullanici_id) VALUES (1, "
-                "CURRENT_DATE + CAST(:gun AS int), CAST(:tutar AS numeric), 'TRY', "
+                "CAST(:vade AS date), CAST(:tutar AS numeric), 'TRY', "
                 ":durum, 1, gen_random_uuid(), now(), 1)"
             ),
             alanlar,
@@ -506,8 +515,6 @@ class TestYaklasanOdemeler:
 
     def test_takvim_gunleri_gruplar(self, istemci: TestClient) -> None:
         self._vade_kur(istemci, gun=1, tutar="250.00", durum="BEKLIYOR")
-        from datetime import date, timedelta
-
         yarin = date.today() + timedelta(days=1)
         govde = istemci.get(
             f"{ONEK}/takvim", params={"ay": f"{yarin.year:04d}-{yarin.month:02d}"}

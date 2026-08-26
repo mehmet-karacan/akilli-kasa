@@ -1,21 +1,108 @@
-/* Kart, tablo, rozet, modal. */
+/* Kart, olcu karti, serit bagi, rozet, tablo, form, modal.
+
+   Bilesen dili V1'den tasindi; sinif ADLARI tasinmadi. Proje standardi
+   Turkce ve semantik adlandirmadir (`.kart`, `.buyuk-deger`), V1'inki
+   Ingilizce ve sunumsaldir (`.panel`, `.kpi`). Tasinan sey gorunumdur. */
 
 .kart {
   background: var(--yuzey);
   border: 1px solid var(--cizgi);
-  border-radius: 10px;
-  padding: 1rem;
+  border-radius: var(--yuvarlak);
+  padding: 1.4rem;
+  box-shadow: var(--golge-kart);
+  margin-bottom: 1rem;
 }
 
-.kart h3 {
-  font-size: 0.95rem;
-  color: var(--ikincil-metin);
-  font-weight: 600;
+.kart h3,
+.kart h4 {
+  margin: 0 0 0.5rem;
 }
 
 .buyuk-deger {
-  font: 600 1.6rem/1.2 var(--tek-aralik);
+  display: block;
+  margin: 0.6rem 0 0.2rem;
+  font: 650 clamp(1.25rem, 2.4vw, 1.8rem)/1.15 var(--tek-aralik);
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
+}
+
+/* Olcu karti: V1'in KPI'si. Simge + etiket + deger + yardimci metin. */
+.olcu-karti {
+  padding: 1.15rem 1.2rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 18px;
+  background: var(--yuzey);
+  box-shadow: var(--golge-kart);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.olcu-karti:hover {
+  box-shadow: var(--golge-kart-uzeri);
+}
+
+.olcu-simgesi {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 0.8rem;
+  border-radius: 11px;
+  color: var(--mavi);
+  background: var(--mavi-yumusak);
+  font: 700 0.85rem/1 var(--govde-yazi);
+}
+
+.olcu-karti.olumlu .olcu-simgesi {
+  color: var(--yesil);
+  background: var(--yesil-yumusak);
+}
+
+.olcu-karti.olumsuz .olcu-simgesi {
+  color: var(--mercan);
+  background: var(--mercan-yumusak);
+}
+
+.olcu-etiketi {
+  color: var(--ikincil-metin);
+  font: 700 0.75rem/1.2 var(--govde-yazi);
+}
+
+.olcu-notu {
+  color: var(--ikincil-metin);
+  font-size: 0.7rem;
+}
+
+/* Hesaplanamayan deger, bir SAYIYA benzemez. */
+.buyuk-deger.hesaplanamadi {
+  color: var(--ikincil-metin);
+  font: 600 0.95rem/1.3 var(--govde-yazi);
+  letter-spacing: normal;
+}
+
+.bolum-basligi h2 {
+  margin: 0 0 0.3rem;
+}
+
+.bolum-basligi p {
+  margin: 0;
+  color: var(--ikincil-metin);
+  font-size: 0.8rem;
+}
+
+/* Bolum basligi ve ust etiket. */
+.bolum-basligi {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.ust-etiket {
+  margin: 0 0 0.6rem;
+  color: var(--mavi);
+  font: 700 0.75rem/1.2 var(--govde-yazi);
+  letter-spacing: 0.02em;
 }
 
 .gezinme-bagi,
@@ -23,28 +110,90 @@
   /* RS-04: Dokunma hedefi en az 44x44 px. */
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  padding: 0 0.9rem;
-  border: 1px solid var(--cizgi);
-  border-radius: 8px;
-  background: var(--yuzey);
-  color: var(--metin);
+  flex: 0 0 auto;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ikincil-metin);
   text-decoration: none;
-  font: inherit;
+  font: 700 0.82rem/1.15 var(--govde-yazi);
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .gezinme-bagi[aria-current="page"] {
-  background: var(--vurgu);
-  color: var(--vurgu-metin);
-  border-color: var(--vurgu);
+  background: var(--mavi-yumusak);
+  color: var(--bilgi-metin);
 }
 
-.tazelik-cubugu {
-  padding: 0.5rem 1rem;
-  background: var(--bilgi-zemin);
+.dugme {
+  padding: 0 1rem;
   color: var(--bilgi-metin);
-  font-size: 0.85rem;
+  background: var(--mavi-yumusak);
+}
+
+.dugme:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Tazelik: V1'in nabizli "canli" hapi. */
+.tazelik-cubugu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--yesil);
+  border-radius: 999px;
+  background: var(--yesil-yumusak);
+  color: var(--yesil);
+  font: 700 0.7rem/1.2 var(--govde-yazi);
+}
+
+.tazelik-cubugu:empty {
+  display: none;
+}
+
+.tazelik-cubugu::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 4px rgb(20 134 101 / 12%);
+}
+
+/* Tema secici: sistem tercihi tek secenek DEGILDIR. */
+.tema-secici {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yuvarlak-kucuk);
+  background: var(--yuzey);
+}
+
+.tema-dugmesi {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  color: var(--ikincil-metin);
+  background: transparent;
+  font: 700 0.72rem/1 var(--govde-yazi);
+  cursor: pointer;
+}
+
+.tema-dugmesi[aria-pressed="true"] {
+  color: var(--bilgi-metin);
+  background: var(--mavi-yumusak);
 }
 
 table {
@@ -56,23 +205,30 @@ caption {
   text-align: left;
   padding: 0.5rem 0;
   color: var(--ikincil-metin);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
 th,
 td {
-  padding: 0.5rem;
+  padding: 0.65rem 0.5rem;
   border-bottom: 1px solid var(--cizgi);
   text-align: left;
+  font-size: 0.85rem;
 }
 
 th {
-  font-size: 0.8rem;
+  font: 700 0.72rem/1.2 var(--govde-yazi);
   color: var(--ikincil-metin);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+tbody tr:hover {
+  background: var(--zemin);
 }
 
 .sayi {
-  font-family: var(--tek-aralik);
+  font: 650 0.85rem/1.3 var(--tek-aralik);
   text-align: right;
   white-space: nowrap;
 }
@@ -88,10 +244,10 @@ th {
 /* E-05: Anlam yalniz renkle tasinmaz; rozet METIN de tasir. */
 .rozet {
   display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  border: 1px solid currentColor;
+  padding: 0.25rem 0.5rem;
+  border-radius: 8px;
+  font: 700 0.65rem/1.2 var(--govde-yazi);
+  vertical-align: middle;
 }
 
 .rozet-uyari {
@@ -107,35 +263,127 @@ th {
 .kapsam-notu {
   background: var(--uyari-zemin);
   color: var(--uyari-metin);
-  border-radius: 8px;
-  padding: 0.75rem;
-  margin: 0.5rem 0;
-  font-size: 0.9rem;
+  border-radius: var(--yuvarlak-kucuk);
+  padding: 0.8rem 0.9rem;
+  margin: 0.6rem 0;
+  font-size: 0.85rem;
 }
 
-.kanit-modali {
+/* Form alanlari. */
+label {
+  display: block;
+  margin: 0.7rem 0 0.3rem;
+  color: var(--ikincil-metin);
+  font: 700 0.72rem/1.2 var(--govde-yazi);
+}
+
+input,
+select {
+  width: 100%;
+  max-width: 22rem;
+  min-height: 44px;
+  padding: 0.6rem 0.7rem;
   border: 1px solid var(--cizgi);
-  border-radius: 12px;
+  border-radius: 10px;
+  color: var(--metin);
+  background: var(--zemin);
+  font: 600 0.9rem/1.3 var(--govde-yazi);
+}
+
+fieldset {
+  margin: 0.9rem 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yuvarlak-kucuk);
+  background: var(--zemin);
+}
+
+legend {
+  padding: 0 0.4rem;
+  color: var(--metin);
+  font: 700 0.78rem/1.2 var(--govde-yazi);
+}
+
+/* Modal: V1'in yumusak, blur'lu modali `<dialog>` uzerinde. */
+.kanit-modali {
+  border: 0;
+  border-radius: 24px;
   background: var(--yuzey);
   color: var(--metin);
-  max-width: min(680px, 92vw);
-  padding: 1rem;
+  width: min(760px, calc(100% - 2rem));
+  max-height: min(82vh, 780px);
+  padding: 1.4rem;
+  box-shadow: 0 34px 90px rgb(15 29 53 / 40%);
 }
 
 .kanit-modali::backdrop {
-  background: rgb(0 0 0 / 55%);
+  background: rgb(19 33 59 / 60%);
+  backdrop-filter: blur(7px);
 }
 
 .ham-metin {
   font-family: var(--tek-aralik);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   background: var(--zemin);
-  padding: 0.5rem;
-  border-radius: 6px;
+  padding: 0.6rem;
+  border-radius: 10px;
   overflow-wrap: anywhere;
 }
 
 .bos-durum {
+  padding: 1.6rem 1rem;
+  border: 1px dashed var(--cizgi);
+  border-radius: 14px;
   color: var(--ikincil-metin);
-  padding: 1rem 0;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .kart {
+    padding: 1.1rem;
+  }
+
+  /* V1'in kucuk ekran KPI'si: simge solda, deger asagida. */
+  .olcu-karti {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.55rem;
+    padding: 0.95rem;
+  }
+
+  .olcu-simgesi {
+    width: 30px;
+    height: 30px;
+    margin: 0;
+  }
+
+  .olcu-etiketi {
+    min-width: 0;
+  }
+
+  .buyuk-deger,
+  .olcu-notu {
+    grid-column: 1 / -1;
+  }
+
+  .olcu-karti .buyuk-deger {
+    font-size: 1.15rem;
+  }
+
+  /* Mobilde 16px altinda yazi, iOS'ta alani buyuterek sayfayi kaydirir. */
+  input,
+  select {
+    max-width: none;
+    font-size: 16px;
+  }
+
+  .kanit-modali {
+    width: 100%;
+    max-width: none;
+    max-height: 90vh;
+    margin: auto auto 0;
+    border-radius: 24px 24px 0 0;
+  }
 }

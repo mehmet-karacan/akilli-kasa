@@ -13,8 +13,21 @@
     <a class="atlama-bagi" href="#ana">Ana icerige atla</a>
 
     <header class="ust-bar">
-      <h1 class="marka">Akilli Kasa <span class="surum-rozeti">V2</span></h1>
-      <nav class="gezinme" aria-label="Ana gezinme">
+      <h1 class="marka">
+        <span class="marka-isareti" aria-hidden="true">AK</span>
+        Akilli Kasa <span class="surum-rozeti">V2</span>
+      </h1>
+      <div class="ust-eylemler">
+        <div id="tazelik" class="tazelik-cubugu" role="status" aria-live="polite"></div>
+        <div class="tema-secici" role="group" aria-label="Tema tercihi">
+          <button type="button" class="tema-dugmesi" data-tema="sistem">Sistem</button>
+          <button type="button" class="tema-dugmesi" data-tema="light">Acik</button>
+          <button type="button" class="tema-dugmesi" data-tema="dark">Koyu</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="gezinme" aria-label="Ana gezinme">
         <a class="gezinme-bagi" href="#/genel-bakis" data-ekran="genel-bakis">Genel Bakis</a>
         <a class="gezinme-bagi" href="#/hareketler" data-ekran="hareketler">Hareketler</a>
         <a class="gezinme-bagi" href="#/urunler" data-ekran="urunler">Finansal Urunler</a>
@@ -26,10 +39,7 @@
         <a class="gezinme-bagi" href="#/mutabakat" data-ekran="mutabakat">Mutabakat</a>
         <a class="gezinme-bagi" href="#/kart-atama" data-ekran="kart-atama">Kart Atama</a>
         <a class="gezinme-bagi" href="#/belgeler" data-ekran="belgeler">Belge Merkezi</a>
-      </nav>
-    </header>
-
-    <div id="tazelik" class="tazelik-cubugu" role="status" aria-live="polite"></div>
+    </nav>
 
     <main id="ana" class="ana" tabindex="-1">
       <div id="ekran" class="ekran"></div>

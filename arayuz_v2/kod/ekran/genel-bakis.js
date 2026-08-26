@@ -17,22 +17,20 @@ export async function genelBakisCiz(kap) {
   tazelikCubuguCiz(veri.veri_tazeligi);
 
   kap.textContent = "";
-  const baslik = document.createElement("h2");
   const bas = tarihBicimle(veri.donem.baslangic);
   const bit = tarihBicimle(veri.donem.bitis);
-  baslik.textContent = `Genel Bakis — ${bas} – ${bit}`;
-  kap.append(baslik);
+  kap.append(bolumBasligi("Genel Bakis", `${bas} – ${bit}`));
 
   const izgara = document.createElement("div");
-  izgara.className = "kart-izgarasi";
+  izgara.className = "olcu-izgarasi";
   const varlik = veri.varlik_ozeti;
   const donem = veri.donem_ozeti;
   izgara.append(
-    ozetKarti("Toplam Varlik", varlik.toplam_varlik, varlik.para_birimi),
-    ozetKarti("Toplam Borc", varlik.toplam_borc, varlik.para_birimi),
-    ozetKarti("Net Varlik", varlik.net_varlik, varlik.para_birimi),
-    ozetKarti("Donem Geliri", donem.donem_geliri, donem.para_birimi),
-    ozetKarti("Donem Gideri", donem.donem_gideri, donem.para_birimi),
+    olcuKarti("Toplam Varlik", varlik.toplam_varlik, varlik.para_birimi, "₺", null),
+    olcuKarti("Toplam Borc", varlik.toplam_borc, varlik.para_birimi, "!", "olumsuz"),
+    olcuKarti("Net Varlik", varlik.net_varlik, varlik.para_birimi, "=", null),
+    olcuKarti("Donem Geliri", donem.donem_geliri, donem.para_birimi, "+", "olumlu"),
+    olcuKarti("Donem Gideri", donem.donem_gideri, donem.para_birimi, "−", "olumsuz"),
   );
   kap.append(izgara);
 
@@ -52,20 +50,50 @@ export async function genelBakisCiz(kap) {
   }
 }
 
-function ozetKarti(baslik, deger, paraBirimi) {
+/** Bolum basligi: ad ustte, kapsam altta. */
+function bolumBasligi(ad, altBaslik) {
+  const bolum = document.createElement("div");
+  bolum.className = "bolum-basligi";
+  const kutu = document.createElement("div");
+  const baslik = document.createElement("h2");
+  baslik.textContent = ad;
+  const alt = document.createElement("p");
+  alt.textContent = altBaslik;
+  kutu.append(baslik, alt);
+  bolum.append(kutu);
+  return bolum;
+}
+
+/**
+ * Olcu karti.
+ *
+ * Ton, degerin ISARETINDEN degil ANLAMINDAN gelir: pozitif bir borc
+ * iyi haber degildir. Simge yalniz susleme oldugu icin ekran
+ * okuyucudan gizlenir; anlami etiket tasir (E-05).
+ */
+function olcuKarti(baslik, deger, paraBirimi, simge, ton) {
   const kart = document.createElement("section");
-  kart.className = "kart";
-  const ust = document.createElement("h3");
-  ust.textContent = baslik;
+  kart.className = ton ? `olcu-karti ${ton}` : "olcu-karti";
+
+  const isaret = document.createElement("span");
+  isaret.className = "olcu-simgesi";
+  isaret.setAttribute("aria-hidden", "true");
+  isaret.textContent = simge;
+
+  const etiket = document.createElement("p");
+  etiket.className = "olcu-etiketi";
+  etiket.textContent = baslik;
+
   const govde = document.createElement("p");
   govde.className = "buyuk-deger";
   if (deger === null || deger === undefined) {
     govde.textContent = "Hesaplanamadi";
-    govde.classList.add("bos-durum");
+    govde.classList.add("hesaplanamadi");
   } else {
     govde.textContent = paraBicimle(deger, paraBirimi);
   }
-  kart.append(ust, govde);
+
+  kart.append(isaret, etiket, govde);
   return kart;
 }
 

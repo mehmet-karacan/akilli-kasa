@@ -1,43 +1,127 @@
-/* Acik/koyu tema degiskenleri.
-   E-04: Kontrast oranlari WCAG AA hedefiyle secildi. */
+/* Tema token'lari — V1 panelinin gorsel dilinden tasindi.
+
+   V1'in KOYU paleti olculdu ve butun ciftleri WCAG AA sagliyor; birebir
+   tasindi. ACIK palette bes ton AA'yi saglamiyordu ve bunlar kucuk
+   puntolu metinde kullaniliyor:
+
+     gold   #d59a26 -> #92691a   beyaz uzerinde 2.48 idi (UI esigi 3.0)
+     coral  #df604c -> #ca3b24   3.55; tutar sutunu 11px normal metin
+     muted  #69758a -> #667186   zemin uzerinde 4.33
+     green  #148665 -> #137d5e   yumusak zemin uzerinde 4.02
+     violet #7766cc -> #7260ca   zemin uzerinde 4.44
+
+   Ton ve doygunluk korundu, yalnizca aciklik dusuruldu: renk ayni renk
+   olarak taninir ama okunur. Guzel gorunen bir gri, tabloda okunmayan
+   bir gri olabilir (E-04).
+
+   Tema secimi: `prefers-color-scheme` sistem tercihini uygular,
+   `[data-theme]` kullanicinin acik secimini uygular ve sistemi ezer. */
 
 :root {
-  --govde-yazi: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --tek-aralik: ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
 
-  --zemin: #f7f8fa;
+  --baslik-yazi: Georgia, "Times New Roman", serif;
+  --govde-yazi: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --tek-aralik: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --zemin: #f4f7fb;
+  --zemin-ust: #eef3fa;
+  --zemin-orta: #f8fafc;
   --yuzey: #ffffff;
-  --metin: #14181f;
-  --ikincil-metin: #4a5261;
-  --cizgi: #d5dae2;
-  --vurgu: #14532d;
-  --vurgu-metin: #ffffff;
-  --odak: #1d4ed8;
+  --metin: #17233c;
+  --ikincil-metin: #667186;
+  --cizgi: #dfe6ef;
 
-  --olumlu: #14532d;
-  --olumsuz: #7f1d1d;
-  --uyari-zemin: #fef3c7;
-  --uyari-metin: #713f12;
-  --bilgi-zemin: #e0e7ff;
-  --bilgi-metin: #1e3a5f;
+  --mavi: #2864dc;
+  --mavi-yumusak: #eaf0ff;
+  --yesil: #137d5e;
+  --yesil-yumusak: #e4f5ef;
+  --mercan: #ca3b24;
+  --mercan-yumusak: #fff0ec;
+  --altin: #92691a;
+  --altin-yumusak: #fdf3dd;
+  --mor: #7260ca;
+
+  --vurgu: var(--mavi);
+  --vurgu-metin: #ffffff;
+  --odak: var(--mavi);
+  --olumlu: var(--yesil);
+  --olumsuz: var(--mercan);
+
+  --uyari-zemin: var(--altin-yumusak);
+  --uyari-metin: #6d4e13;
+  --bilgi-zemin: var(--mavi-yumusak);
+  --bilgi-metin: #1d4ba8;
+
+  --yuvarlak: 22px;
+  --yuvarlak-kucuk: 12px;
+  --golge: 0 18px 50px rgb(31 49 78 / 8%);
+  --golge-kart: 0 7px 22px rgb(27 49 83 / 4%);
+  --golge-kart-uzeri: 0 13px 30px rgb(27 49 83 / 9%);
+  --serit-zemin: rgb(248 250 255 / 92%);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --zemin: #0f1319;
-    --yuzey: #171c25;
-    --metin: #eef1f6;
-    --ikincil-metin: #aab3c2;
-    --cizgi: #2b3340;
-    --vurgu: #4ade80;
-    --vurgu-metin: #06210f;
-    --odak: #93c5fd;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
 
-    --olumlu: #86efac;
-    --olumsuz: #fca5a5;
-    --uyari-zemin: #3f2d0a;
-    --uyari-metin: #fde68a;
-    --bilgi-zemin: #1e2a4a;
+    --zemin: #0b1220;
+    --zemin-ust: #0d1728;
+    --zemin-orta: #0b1220;
+    --yuzey: #111c2e;
+    --metin: #edf3ff;
+    --ikincil-metin: #9babc0;
+    --cizgi: #26364d;
+
+    --mavi: #72a2ff;
+    --mavi-yumusak: #172a4c;
+    --yesil: #49cda3;
+    --yesil-yumusak: #12382f;
+    --mercan: #ff806c;
+    --mercan-yumusak: #3b211f;
+    --altin: #f3bd4f;
+    --altin-yumusak: #3a2e12;
+    --mor: #a99aff;
+
+    --vurgu-metin: #06121f;
+    --uyari-metin: #f3d79a;
     --bilgi-metin: #c7d7ff;
+
+    --golge: 0 18px 50px rgb(0 0 0 / 28%);
+    --golge-kart: 0 7px 22px rgb(0 0 0 / 22%);
+    --golge-kart-uzeri: 0 13px 30px rgb(0 0 0 / 34%);
+    --serit-zemin: rgb(16 26 43 / 93%);
   }
+}
+
+/* Kullanicinin acik secimi sistem tercihini ezer. */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --zemin: #0b1220;
+  --zemin-ust: #0d1728;
+  --zemin-orta: #0b1220;
+  --yuzey: #111c2e;
+  --metin: #edf3ff;
+  --ikincil-metin: #9babc0;
+  --cizgi: #26364d;
+
+  --mavi: #72a2ff;
+  --mavi-yumusak: #172a4c;
+  --yesil: #49cda3;
+  --yesil-yumusak: #12382f;
+  --mercan: #ff806c;
+  --mercan-yumusak: #3b211f;
+  --altin: #f3bd4f;
+  --altin-yumusak: #3a2e12;
+  --mor: #a99aff;
+
+  --vurgu-metin: #06121f;
+  --uyari-metin: #f3d79a;
+  --bilgi-metin: #c7d7ff;
+
+  --golge: 0 18px 50px rgb(0 0 0 / 28%);
+  --golge-kart: 0 7px 22px rgb(0 0 0 / 22%);
+  --golge-kart-uzeri: 0 13px 30px rgb(0 0 0 / 34%);
+  --serit-zemin: rgb(16 26 43 / 93%);
 }
