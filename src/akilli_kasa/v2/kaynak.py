@@ -431,7 +431,13 @@ class BelgeOzeti(Base, OlusturmaAuditMixin):
 
     __tablename__ = "belge_ozeti"
     __table_args__ = (
-        UniqueConstraint("kaynak_isleme_id", name="uq_belge_ozeti_isleme"),
+        UniqueConstraint(
+            "kaynak_isleme_id",
+            "uretici",
+            "uretici_surumu",
+            name="uq_belge_ozeti_isleme_uretici_surum",
+        ),
+        CheckConstraint("uretici IN ('PARSER', 'PLATFORM')", name="uretici_gecerli"),
         tablo(YasamDongusu.APPEND_ONLY, "Belgenin satir disi bildirdigi ozet degerler"),
     )
 
@@ -439,6 +445,24 @@ class BelgeOzeti(Base, OlusturmaAuditMixin):
     kaynak_isleme_id: Mapped[int] = mapped_column(
         KIMLIK, ForeignKey("kaynak_isleme.id"), info=pii(Pii.P0)
     )
+    #: Ozeti kim uretti?
+    #:
+    #: PARSER: belgenin kendi bildirdigi degerler (bakiye, donem, asgari
+    #: odeme). Bunlar `kaynak_isleme.ozet_hash` ile determinizm kapisina
+    #: baglidir ve ancak parser surumu degisirse yeniden uretilir.
+    #:
+    #: PLATFORM: her belge ailesinde ayni sekilde cikarilan kanit (urun
+    #: referans HMAC'i gibi). Bu kanit parser'a bagli DEGILDIR ve parser
+    #: surumu degismeden de yeniden uretilebilmelidir; ayni satirda
+    #: dursaydi bunu yapmak icin sahte bir surum yukseltmesi gerekirdi.
+    uretici: Mapped[str] = mapped_column(String(20), default="PARSER", info=pii(Pii.P0))
+    #: Ozeti ureten bilesenin surumu.
+    #:
+    #: PARSER icin parser surumu, PLATFORM icin desen registry surumu.
+    #: Bu alan olmadan platform kaniti bir kez yazildiktan sonra
+    #: DUZELTILEMEZ: tablo APPEND_ONLY'dir ve desen duzeltilse bile eski
+    #: hatali kanit tek satir olarak kilitli kalir.
+    uretici_surumu: Mapped[str] = mapped_column(String(30), default="1.0", info=pii(Pii.P0))
     alanlar: Mapped[dict[str, object]] = mapped_column(JSONB, info=pii(Pii.P2))
 
 

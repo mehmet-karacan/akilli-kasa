@@ -34,6 +34,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.v2 import metadata as _metadata  # noqa: F401
 from akilli_kasa.v2.gizli_anahtar import yol_hmac_uret
+from akilli_kasa.v2.ice_aktarma.desen_registry import REGISTRY_SURUMU
 from akilli_kasa.v2.ice_aktarma.karantina import Ihlal
 from akilli_kasa.v2.ice_aktarma.manifest import ManifestKaydi
 from akilli_kasa.v2.ice_aktarma.orkestrator import ozet_hash_uret
@@ -231,7 +232,13 @@ class KaynakKanitYazicisi:
             )
         session.flush()
 
-    def _ozeti_yaz(self, session: Session, isleme: KaynakIsleme, sonuc: ParseSonucu) -> None:
+    def _ozeti_yaz(
+        self,
+        session: Session,
+        isleme: KaynakIsleme,
+        sonuc: ParseSonucu,
+        ek_ozet: dict[str, object] | None = None,
+    ) -> None:
         """Belgenin satir disi bildirdigi ozet degerleri kalicilastir.
 
         Bu degerler satirlardan TURETILEMEZ (acilis bakiyesi, donem
@@ -239,18 +246,68 @@ class KaynakKanitYazicisi:
         okumadigini kanitlayan mutabakat girdisidir. Ozet bos ise satir
         yazilmaz: bos bir JSON nesnesi "belge ozet tasimiyor" ile
         "parser ozeti okuyamadi"yi ayirt edilemez hale getirir.
+
+        `ek_ozet` PLATFORMUN urettigi alanlardir (urun referans kaniti
+        gibi) ve `ozet_hash`e KARISMAZ: o hash parser'in determinizmini
+        kanitlar ve platform alanlari oraya girerse parser hic
+        degismedigi halde ozet degisip determinizm kapisi yanlis alarm
+        verir.
         """
 
-        if not sonuc.ozet_alanlari:
-            return
+        self._ozet_satiri_yaz(
+            session,
+            isleme.id,
+            "PARSER",
+            isleme.isleyici_surumu,
+            dict(sonuc.ozet_alanlari),
+        )
+        self.platform_ozetini_yaz(session, isleme.id, ek_ozet)
+
+    def _ozet_satiri_yaz(
+        self,
+        session: Session,
+        isleme_id: int,
+        uretici: str,
+        uretici_surumu: str,
+        alanlar: dict[str, object] | None,
+    ) -> bool:
+        """Tek bir ozet satiri yaz; zaten varsa dokunma."""
+
+        if not alanlar:
+            return False
+        mevcut = session.scalar(
+            select(BelgeOzeti.id).where(
+                BelgeOzeti.kaynak_isleme_id == isleme_id,
+                BelgeOzeti.uretici == uretici,
+                BelgeOzeti.uretici_surumu == uretici_surumu,
+            )
+        )
+        if mevcut is not None:
+            return False
         session.add(
             BelgeOzeti(
-                kaynak_isleme_id=isleme.id,
-                alanlar=dict(sonuc.ozet_alanlari),
+                kaynak_isleme_id=isleme_id,
+                uretici=uretici,
+                uretici_surumu=uretici_surumu,
+                alanlar=alanlar,
                 olusturan_kullanici_id=self.sistem_kullanici_id,
             )
         )
         session.flush()
+        return True
+
+    def platform_ozetini_yaz(
+        self, session: Session, isleme_id: int, ek_ozet: dict[str, object] | None
+    ) -> bool:
+        """Platform kanitini yaz.
+
+        Bu, parser surumunden BAGIMSIZ cagrilabilir: dosya zaten
+        islenmis olsa bile platform kaniti eksikse tamamlanir. Aksi
+        halde yeni bir platform kanitini eklemek icin parser surumunu
+        sahte yere yukseltmek gerekirdi.
+        """
+
+        return self._ozet_satiri_yaz(session, isleme_id, "PLATFORM", REGISTRY_SURUMU, ek_ozet)
 
     def yaz(
         self,
@@ -261,6 +318,7 @@ class KaynakKanitYazicisi:
         parser_adi: str,
         parser_surumu: str,
         desen_surumu: str | None = None,
+        ek_ozet: dict[str, object] | None = None,
     ) -> YazmaRaporu:
         """Tek dosyanin kanit zincirini yaz.
 
@@ -280,6 +338,9 @@ class KaynakKanitYazicisi:
                         f"Ayni dosya ve parser surumu farkli ozet uretti: "
                         f"{parser_adi} {parser_surumu} ({yol_ozeti})"
                     )
+                # Dosya zaten islenmis olsa bile platform kaniti
+                # eksik olabilir; parser surumune bagli DEGILDIR.
+                self.platform_ozetini_yaz(session, mevcut_isleme.id, ek_ozet)
                 return YazmaRaporu(
                     yol_ozeti=yol_ozeti,
                     sonuc=YazmaSonucu.ZATEN_VAR,
@@ -308,7 +369,7 @@ class KaynakKanitYazicisi:
             )
 
         adet = self._kayitlari_yaz(session, isleme, siniflandirma, sonuc)
-        self._ozeti_yaz(session, isleme, sonuc)
+        self._ozeti_yaz(session, isleme, sonuc, ek_ozet)
         isleme.durum = "TAMAMLANDI"
         isleme.bitis_zamani = datetime.now(UTC)
         isleme.uretilen_kayit_sayisi = adet

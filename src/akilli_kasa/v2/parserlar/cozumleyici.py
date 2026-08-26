@@ -133,12 +133,78 @@ def metinden_kart_sonu_cikar(metin: str) -> list[str]:
     """
 
     sonuclar: list[str] = []
-    for desen_anahtari in ("CARD_MASKED", "CARD_LAST4_CONTEXT"):
-        for eslesme in desen_al(desen_anahtari).desen.finditer(metin):
-            deger = eslesme.groupdict().get("son_dort")
-            if deger and deger not in sonuclar:
-                sonuclar.append(deger)
+    # YALNIZ etiketli desen kullanilir. `CARD_MASKED` etiket aramaz ve
+    # maskeli bir IBAN'a da uyar ("TR69000120018250******0964"); hesap
+    # ekstrelerinde hesap numarasi kart numarasi sanilir.
+    for eslesme in desen_al("CARD_LAST4_CONTEXT").desen.finditer(metin):
+        deger = eslesme.groupdict().get("son_dort")
+        if deger and deger not in sonuclar:
+            sonuclar.append(deger)
     return sonuclar
+
+
+#: Belgenin KENDI urununu bildiren etiketler.
+#:
+#: Bir hesap ekstresinde onlarca IBAN gecer ama yalnizca biri BU
+#: HESABINDIR; gerisi karsi taraflarin IBAN'idir. Etiket araniyorsa
+#: ayrim yapilabilir, aranmiyorsa 146 karsi taraf IBAN'i urun kimligi
+#: adayi gorunur ve urun cozumlemesi anlamsizlasir.
+_KENDI_IBANI = re.compile(
+    r"(?i)\bIBAN\b\s*:?\s*(?P<iban>TR(?:\s?\d){24})",
+)
+
+
+def belgenin_kendi_ibani(belge_metni: str) -> str | None:
+    """Belgenin BASLIGINDA etiketle bildirilen IBAN'i bul.
+
+    Etiketsiz IBAN karsi taraf kabul edilir ve urun kimligi olarak
+    KULLANILMAZ.
+    """
+
+    eslesme = _KENDI_IBANI.search(belge_metni)
+    return eslesme.group("iban") if eslesme else None
+
+
+#: Belgenin kendi HESAP numarasini bildiren etiketler.
+_KENDI_HESABI = re.compile(
+    r"(?i)(?:hesap\s*no(?:su)?|iban)\s*:?\s*[^\n]{0,8}?(?P<sonu>[\d*#xX\s]{4,40})"
+)
+
+
+def belgenin_hesap_sonu(belge_metni: str) -> str | None:
+    """Belgenin basliginda etiketle bildirilen hesap numarasinin son dordu.
+
+    Ayni hesap bir belgede tam IBAN, digerinde maskeli olarak yazilir.
+    Tam IBAN'in HMAC'i ile maskeli olanin HMAC'i ESLESMEZ; iki belge
+    ayni hesaba ait oldugu halde ayri urun gorunur. Bu yuzden IBAN
+    kanitinin YANINDA her zaman son dort uzerinden bir hesap kaniti da
+    uretilir ve birlestirme onun uzerinden yapilabilir.
+    """
+
+    eslesme = _KENDI_HESABI.search(belge_metni)
+    if eslesme is None:
+        return None
+    rakamlar = re.sub(r"\D", "", eslesme.group("sonu"))
+    return rakamlar[-4:] if len(rakamlar) >= 4 else None
+
+
+def hesap_kaniti_uret(
+    ham_hesap_sonu: str,
+    kaynak_sistemi: str,
+    *,
+    anahtar: bytes | None = None,
+    anahtar_surumu: int = 1,
+) -> ReferansKaniti:
+    """Hesap son dordunden kanit uret."""
+
+    return referans_kaniti_uret(
+        ham_hesap_sonu,
+        "HESAP_SONU",
+        kaynak_sistemi,
+        baglam=Baglam.URUN_REFERANSI,
+        anahtar=anahtar,
+        anahtar_surumu=anahtar_surumu,
+    )
 
 
 def kart_kaniti_uret(
@@ -193,12 +259,23 @@ def belgeden_urun_coz(
     kurum_kodu = kurum_tespit_et(belge_metni)
     kanitlar: list[ReferansKaniti] = []
 
-    for ham_iban in metinden_iban_cikar(belge_metni):
+    # Yalnizca ETIKETLI, yani belgenin kendi IBAN'i urun kimligidir.
+    # Hareket aciklamalarinda gecen IBAN'lar karsi tarafindir.
+    kendi_iban = belgenin_kendi_ibani(belge_metni)
+    if kendi_iban is not None:
         kanit = iban_kaniti_uret(
-            ham_iban, kaynak_sistemi, anahtar=anahtar, anahtar_surumu=anahtar_surumu
+            kendi_iban, kaynak_sistemi, anahtar=anahtar, anahtar_surumu=anahtar_surumu
         )
         if kanit is not None:
             kanitlar.append(kanit)
+
+    hesap_sonu = belgenin_hesap_sonu(belge_metni)
+    if hesap_sonu is not None:
+        kanitlar.append(
+            hesap_kaniti_uret(
+                hesap_sonu, kaynak_sistemi, anahtar=anahtar, anahtar_surumu=anahtar_surumu
+            )
+        )
 
     for kart_sonu in metinden_kart_sonu_cikar(belge_metni):
         kanitlar.append(

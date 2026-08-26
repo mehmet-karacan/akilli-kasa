@@ -100,9 +100,9 @@ def _kanit_zinciri(session: Session, ozet: dict[str, object]) -> None:
     )
     session.execute(
         text(
-            "INSERT INTO belge_ozeti (kaynak_isleme_id, alanlar, uuid, "
-            "olusturulma_zamani, olusturan_kullanici_id) VALUES "
-            "(1, CAST(:alanlar AS jsonb), gen_random_uuid(), now(), 1)"
+            "INSERT INTO belge_ozeti (kaynak_isleme_id, uretici, uretici_surumu, "
+            "alanlar, uuid, olusturulma_zamani, olusturan_kullanici_id) VALUES "
+            "(1, 'PARSER', '2.1', CAST(:alanlar AS jsonb), gen_random_uuid(), now(), 1)"
         ),
         {"alanlar": json.dumps(ozet)},
     )

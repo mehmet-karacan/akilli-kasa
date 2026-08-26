@@ -380,6 +380,29 @@ KART_OZET_ETIKETLERI: tuple[tuple[str, str], ...] = (
     ("kalan_borc", r"Kalan\s*Hesap\s*[OÖ]zeti\s*Borcu"),
 )
 
+#: Bir onceki donemin hesap kesim tarihi.
+#:
+#: Kart ekstresi donem ARALIGINI bildirmez, yalnizca kesim tarihini
+#: bildirir. Halkbank onceki kesim tarihini onceki donem borcunun
+#: yanina parantez icinde yazar:
+#:
+#:     Bir Onceki Donem
+#:     (30/01/2026) Ekstre Borcu 1,285.91
+#:
+#: Bu, donem baslangicini TURETMENIN tek belge ici yoludur; yoksa
+#: baslangic bir onceki ekstreden ya da hic bilinemez.
+_ONCEKI_KESIM = re.compile(
+    r"(?i)Bir\s*[OÖ]nceki\s*D[oö]nem\s*(?:\n\s*)?\((?P<tarih>\d{2}[./]\d{2}[./]\d{4})\)"
+)
+
+
+def onceki_kesim_tarihi(belge_metni: str) -> str | None:
+    """Onceki donemin kesim tarihini coz. Yoksa None; TAHMIN EDILMEZ."""
+
+    eslesme = _ONCEKI_KESIM.search(belge_metni)
+    return eslesme.group("tarih") if eslesme else None
+
+
 #: Etiketten sonra gelen ilk tutar. Araya para birimi ve '*' girebilir.
 _OZET_DEGER = r"\s*:?\s*[^0-9\-]{0,12}(-?[\d.,]+[.,]\d{2})"
 
@@ -418,6 +441,7 @@ def kart_ozetini_coz(belge_metni: str, bicim: TutarBicimi) -> dict[str, object]:
         sonuc = tutar_normalize(eslesme.group(1), bicim)
         ozet[anahtar] = str(sonuc.deger) if sonuc.deger is not None else None
 
+    ozet["onceki_kesim_tarihi"] = onceki_kesim_tarihi(belge_metni)
     ozet["kimlik_dogrulandi"] = _kimligi_dogrula(ozet)
     return ozet
 
@@ -479,7 +503,7 @@ class KartEkstresiPdfParserTemeli:
     """Kart ekstresi parser'lari icin ortak govde."""
 
     ad = "KartEkstresiPdfParserTemeli"
-    surum = "2.8"
+    surum = "2.9"
     belge_ailesi = "KART_EKSTRESI_PDF"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     #: Bolum basligi cok satirli mi (Halkbank) yoksa tek satirli mi (Is Bankasi)?
@@ -716,7 +740,7 @@ class HalkbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Halkbank kart ekstresi parser'i. Bolum basligi IKI SATIRLIDIR."""
 
     ad = "HalkbankKartEkstresiPdfParserV2"
-    surum = "2.8"
+    surum = "2.9"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = True
 
@@ -725,7 +749,7 @@ class IsbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Is Bankasi kart ekstresi parser'i. Bolum basligi TEK SATIRLIDIR."""
 
     ad = "IsbankKartEkstresiPdfParserV2"
-    surum = "2.8"
+    surum = "2.9"
     kurum_deseni = "ISBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = False
 
@@ -739,5 +763,5 @@ class IsbankKartDonemIciPdfParserV2(IsbankKartEkstresiPdfParserV2):
     """
 
     ad = "IsbankKartDonemIciPdfParserV2"
-    surum = "2.8"
+    surum = "2.9"
     belge_ailesi = "KART_DONEM_ICI_HAREKETLER_PDF"

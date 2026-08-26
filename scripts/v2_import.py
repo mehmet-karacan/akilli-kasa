@@ -41,6 +41,7 @@ from akilli_kasa.v2.ice_aktarma.manifest import (
 )
 from akilli_kasa.v2.ice_aktarma.registry import VARSAYILAN_REGISTRY, KayitHatasi
 from akilli_kasa.v2.ice_aktarma.sozlesme import ParseSonucu
+from akilli_kasa.v2.ice_aktarma.urun_referansi import referans_ozeti
 from akilli_kasa.v2.ice_aktarma.yazici import (
     DeterminizmIhlali,
     KaynakKanitYazicisi,
@@ -82,24 +83,29 @@ def _sayfalari_cikar(yol: Path, duzen_modu: bool) -> tuple[list[SayfaMetni], Ihl
     return [], None
 
 
-def _dosyayi_isle(kok: Path, kayit: ManifestKaydi) -> tuple[ParseSonucu, str, str]:
-    """Tek dosyayi cozumle; parse sonucunu ve parser kimligini dondur."""
+def _dosyayi_isle(kok: Path, kayit: ManifestKaydi) -> tuple[ParseSonucu, str, str, str]:
+    """Tek dosyayi cozumle; parse sonucunu, parser kimligini ve tam metni dondur.
+
+    Tam metin PLATFORM katmaninin urun referans kanitini cikarmasi icin
+    doner; parser'in kendi ciktisina karismaz.
+    """
 
     if not kayit.finansal_mi:
         # Finans disi arsiv yalniz envanterlenir (kural A-06).
         if kayit.uzanti in {".rar", ".zip"}:
             arsiv_sonucu = arsiv_manifesti(kok / kayit.goreli_yol)
             if isinstance(arsiv_sonucu, Ihlal):
-                return ParseSonucu(ihlaller=(arsiv_sonucu,)), "ArsivEnvanterleyici", "1.0"
-        return ParseSonucu(), "FinansDisiSiniflandirici", "1.0"
+                return ParseSonucu(ihlaller=(arsiv_sonucu,)), "ArsivEnvanterleyici", "1.0", ""
+        return ParseSonucu(), "FinansDisiSiniflandirici", "1.0", ""
 
     parser = VARSAYILAN_REGISTRY.parser_al(kayit.parser_profili)
     duzen_modu = bool(getattr(parser, "duzen_modu_gerekli", False))
     sayfalar, ihlal = _sayfalari_cikar(kok / kayit.goreli_yol, duzen_modu)
     if ihlal is not None:
-        return ParseSonucu(ihlaller=(ihlal,)), parser.ad, parser.surum
+        return ParseSonucu(ihlaller=(ihlal,)), parser.ad, parser.surum, ""
 
     sonuc = parser.parse(kok / kayit.goreli_yol, sayfalar)
+    tam_metin = "\n".join(sayfa.metin for sayfa in sayfalar)
 
     try:
         validatorler = VARSAYILAN_REGISTRY.validatorleri_al(kayit.validatorler)
@@ -110,14 +116,15 @@ def _dosyayi_isle(kok: Path, kayit: ManifestKaydi) -> tuple[ParseSonucu, str, st
             ),
             parser.ad,
             parser.surum,
+            tam_metin,
         )
 
     ihlaller = list(sonuc.ihlaller)
     for validator in validatorler:
         ihlaller.extend(validator.dogrula(sonuc).ihlaller)
     if ihlaller:
-        return ParseSonucu(ihlaller=tuple(ihlaller)), parser.ad, parser.surum
-    return sonuc, parser.ad, parser.surum
+        return ParseSonucu(ihlaller=tuple(ihlaller)), parser.ad, parser.surum, tam_metin
+    return sonuc, parser.ad, parser.surum, tam_metin
 
 
 def calistir(kok: Path, manifest_yolu: Path, db_url: str) -> int:
@@ -147,7 +154,10 @@ def calistir(kok: Path, manifest_yolu: Path, db_url: str) -> int:
     karantina_kodlari: Counter[str] = Counter()
 
     for kayit in manifest:
-        sonuc, parser_adi, parser_surumu = _dosyayi_isle(kok, kayit)
+        sonuc, parser_adi, parser_surumu, tam_metin = _dosyayi_isle(kok, kayit)
+        # Urun referans kaniti PLATFORM katmanindadir: bir IBAN ya da
+        # kart son dordu her belge ailesinde ayni urunu isaret eder.
+        ek_ozet = referans_ozeti(tam_metin, parser_adi) if tam_metin else None
         if sonuc.ihlaller:
             karantina_kodlari[sonuc.ihlaller[0].kod.value] += 1
 
@@ -160,6 +170,7 @@ def calistir(kok: Path, manifest_yolu: Path, db_url: str) -> int:
                     sonuc,
                     parser_adi=parser_adi,
                     parser_surumu=parser_surumu,
+                    ek_ozet=ek_ozet,
                 )
                 session.commit()
             except DeterminizmIhlali as hata:

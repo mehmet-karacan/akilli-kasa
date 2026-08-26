@@ -26,7 +26,7 @@ from typing import Final
 
 #: Registry'nin butun surumu. Desen eklendiginde veya degistiginde artar
 #: ve `kaynak_isleme.desen_registry_surumu` alanina yazilir.
-REGISTRY_SURUMU: Final[str] = "1.0"
+REGISTRY_SURUMU: Final[str] = "1.2"
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,26 +203,32 @@ kaydet(
 
 kaydet(
     "CARD_MASKED",
-    r"(?<!\d)(?P<onek>\d{4})[\s-]*(?:\*|x|X){2,}[\s-]*(?:\*|x|X){2,}[\s-]*"
+    # En az BIR maske karakteri ZORUNLUDUR: maskesiz tam kart numarasi
+    # bu desene UYMAMALIDIR.
+    r"(?<!\d)(?P<onek>\d{4})[\s\-#*xX\d]{0,20}?[#*xX][\s\-#*xX\d]{0,20}?"
     r"(?P<son_dort>\d{4})(?!\d)",
-    "Maskeli kart numarasi; yalniz son dort saklanir.",
-    ornekler=("4506 **** **** 1234", "4506-XXXX-XXXX-1234"),
+    "Maskeli kart numarasi; yalniz son dort saklanir. Maske karakteri "
+    "bankaya gore degisir: Halkbank '#', Is Bankasi '*' kullanir ve "
+    "maskeleme kismi olabilir ('6587-83##-####-7373').",
+    ornekler=("4506 **** **** 1234", "4506-XXXX-XXXX-1234", "6587-83##-####-7373"),
     karsi_ornekler=("4506123412341234",),
     loglanabilir=False,
 )
 
 kaydet(
     "CARD_LAST4_CONTEXT",
-    r"(?:kart(?:\s+no(?:su)?)?|kartın\s+sonu)\s*[:#-]?\s*"
-    r"[\d*xX\s-]*?(?P<son_dort>\d{4})(?!\d)",
+    r"(?:kart\s*numaras[iı]|kart(?:\s+no(?:su)?)?|kartın\s+sonu)\s*[:\-]?\s*"
+    r"[\d*xX#\s\-]{0,30}?(?P<son_dort>\d{4})(?![\d*xX#\s\-]*\d)",
     "Etiket baglamiyla kart son dordu. Baglamsiz rakam dizisi KABUL EDILMEZ. "
     "On ek istege baglidir: hem maskeli tam numara hem de yalniz son dort "
-    "yazan belgeler eslesir.",
+    "yazan belgeler eslesir. Maskeli dizinin SON dort rakami alinir; ilk "
+    "dort rakam kartin BIN onekidir ve kimlik DEGILDIR.",
     bayraklar=re.IGNORECASE,
     ornekler=(
         "Kart No: **** **** **** 1234",
         "Kartın sonu: 5678",
         "Kart no 4506-XXXX-XXXX-9012",
+        "Kart Numarası : 6587-83##-####-7373",
     ),
     karsi_ornekler=("1234",),
     loglanabilir=False,
