@@ -47,7 +47,7 @@ TABLOLAR = Base.metadata.tables
 
 
 def test_sema_beklenen_tablo_sayisini_tasir() -> None:
-    assert len(TABLOLAR) == 95
+    assert len(TABLOLAR) == 96
 
 
 @pytest.mark.parametrize("tablo_adi", sorted(TABLOLAR))
@@ -324,7 +324,7 @@ def test_koruma_listeleri_metadata_ile_tutarlidir() -> None:
     """G1.9 / G1.10 - Tetikleyici listesi metadata'dan uretilir."""
 
     assert len(immutable_tablolar()) == 20
-    assert len(append_only_tablolar()) == 37
+    assert len(append_only_tablolar()) == 38
     # Hicbir tablo iki listede birden olamaz.
     assert not set(immutable_tablolar()) & set(append_only_tablolar())
     # IMMUTABLE tablolarda guncellenebilir kolon kavrami yoktur.

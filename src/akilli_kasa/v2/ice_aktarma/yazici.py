@@ -39,6 +39,7 @@ from akilli_kasa.v2.ice_aktarma.manifest import ManifestKaydi
 from akilli_kasa.v2.ice_aktarma.orkestrator import ozet_hash_uret
 from akilli_kasa.v2.ice_aktarma.sozlesme import ParseSonucu
 from akilli_kasa.v2.kaynak import (
+    BelgeOzeti,
     BelgeSiniflandirma,
     KaynakDosya,
     KaynakIsleme,
@@ -230,6 +231,27 @@ class KaynakKanitYazicisi:
             )
         session.flush()
 
+    def _ozeti_yaz(self, session: Session, isleme: KaynakIsleme, sonuc: ParseSonucu) -> None:
+        """Belgenin satir disi bildirdigi ozet degerleri kalicilastir.
+
+        Bu degerler satirlardan TURETILEMEZ (acilis bakiyesi, donem
+        araligi, asgari odeme) ve ayni zamanda parser'in dogru okuyup
+        okumadigini kanitlayan mutabakat girdisidir. Ozet bos ise satir
+        yazilmaz: bos bir JSON nesnesi "belge ozet tasimiyor" ile
+        "parser ozeti okuyamadi"yi ayirt edilemez hale getirir.
+        """
+
+        if not sonuc.ozet_alanlari:
+            return
+        session.add(
+            BelgeOzeti(
+                kaynak_isleme_id=isleme.id,
+                alanlar=dict(sonuc.ozet_alanlari),
+                olusturan_kullanici_id=self.sistem_kullanici_id,
+            )
+        )
+        session.flush()
+
     def yaz(
         self,
         session: Session,
@@ -286,6 +308,7 @@ class KaynakKanitYazicisi:
             )
 
         adet = self._kayitlari_yaz(session, isleme, siniflandirma, sonuc)
+        self._ozeti_yaz(session, isleme, sonuc)
         isleme.durum = "TAMAMLANDI"
         isleme.bitis_zamani = datetime.now(UTC)
         isleme.uretilen_kayit_sayisi = adet

@@ -411,6 +411,37 @@ class KaynakKisiEslesmesi(Base, OlusturmaAuditMixin):
     onay_zamani: Mapped[datetime | None] = mapped_column(ZAMAN, info=pii(Pii.P0))
 
 
+class BelgeOzeti(Base, OlusturmaAuditMixin):
+    """Belgenin SATIR DISI bildirdigi ozet degerler.
+
+    Bir ekstre yalnizca hareket satirlarindan ibaret degildir: acilis ve
+    kapanis bakiyesi, donem araligi, donem ici borc toplami ve asgari
+    odeme belgenin OZET bolumunde yazar. Bu degerler satirlardan
+    turetilemez ve turetilmeye calisilirsa yanlis olur (bulgu B-16,
+    bordroda olculdu).
+
+    Ayrica bu degerler bir MUTABAKAT KANITIDIR: belgenin kendi bildirdigi
+    toplam, satirlardan hesaplanan toplamla karsilastirilarak parser'in
+    dogru okuyup okumadigi kanitlanir.
+
+    Alanlar serbest bicimlidir cunku her belge ailesi farkli ozet tasir;
+    `kaynak_kayit.ham_alanlar` ile ayni yaklasim izlenir. Ham degerler
+    METIN olarak da saklanir ki cozumleme hatasi geriye izlenebilsin.
+    """
+
+    __tablename__ = "belge_ozeti"
+    __table_args__ = (
+        UniqueConstraint("kaynak_isleme_id", name="uq_belge_ozeti_isleme"),
+        tablo(YasamDongusu.APPEND_ONLY, "Belgenin satir disi bildirdigi ozet degerler"),
+    )
+
+    id: Mapped[int] = mapped_column(KIMLIK, Identity(), primary_key=True, info=pii(Pii.P0))
+    kaynak_isleme_id: Mapped[int] = mapped_column(
+        KIMLIK, ForeignKey("kaynak_isleme.id"), info=pii(Pii.P0)
+    )
+    alanlar: Mapped[dict[str, object]] = mapped_column(JSONB, info=pii(Pii.P2))
+
+
 Index("ix_kaynak_isleme_durum", KaynakIsleme.durum, KaynakIsleme.baslama_zamani)
 Index("ix_kaynak_isleme_bitis", KaynakIsleme.bitis_zamani.desc())
 Index("ix_kaynak_kayit_tutar", KaynakKayit.tutar)

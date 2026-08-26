@@ -18,6 +18,7 @@ yapilmaz ve satir sonrasi bakiye NULL kalir (hesaplanmaz).
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -89,6 +90,42 @@ def basligi_coz(sayfa_metni: str) -> EkstreBasligi:
         if etiket and deger and etiket not in alanlar:
             alanlar[etiket] = deger
     return EkstreBasligi(alanlar)
+
+
+#: Donem araligini bildiren metin. Iki banka ayni bilgiyi farkli
+#: etiketle yazar: Halkbank "Donemi", Is Bankasi "Tarih Araligi".
+#: Aradaki saat bilgisi (Is Bankasi) yok sayilir; donem GUN bazlidir.
+_DONEM_ARALIGI = re.compile(
+    r"(?i)(?:d[oö]nemi|tarih\s*aral[iı][gğ][iı])\s*:?\s*"
+    r"(?P<bas>\d{2}[./]\d{2}[./]\d{4})(?:\s+\d{2}:\d{2})?\s*-\s*"
+    r"(?P<bit>\d{2}[./]\d{2}[./]\d{4})"
+)
+
+
+def _tarihi_coz(ham: str) -> date | None:
+    """`gg.aa.yyyy` ya da `gg/aa/yyyy` tarihini coz. TAHMIN URETMEZ."""
+
+    parcalar = re.split(r"[./]", ham)
+    if len(parcalar) != 3:
+        return None
+    try:
+        return date(int(parcalar[2]), int(parcalar[1]), int(parcalar[0]))
+    except ValueError:
+        return None
+
+
+def donem_araligini_coz(belge_metni: str) -> tuple[date | None, date | None]:
+    """Belgenin bildirdigi donem araligini coz.
+
+    Donem DOSYA ADINDAN ya da hareket tarihlerinin en kucugu/en
+    buyugunden TURETILMEZ: hareketsiz bir gun araligin basinda ya da
+    sonunda olabilir ve turetilen donem belgeninkinden dar cikar.
+    """
+
+    eslesme = _DONEM_ARALIGI.search(belge_metni)
+    if eslesme is None:
+        return None, None
+    return _tarihi_coz(eslesme.group("bas")), _tarihi_coz(eslesme.group("bit"))
 
 
 def _tutarlari_bul(metin: str) -> list[Decimal]:
@@ -251,7 +288,7 @@ class HesapEkstresiPdfParserTemeli:
     """Hesap ekstresi parser'lari icin ortak govde."""
 
     ad = "HesapEkstresiPdfParserTemeli"
-    surum = "2.0"
+    surum = "2.1"
     belge_ailesi = "BANKA_HESAP_EKSTRESI_PDF"
     #: Hareket satiri desen anahtari; alt sinif belirler.
     satir_deseni = "HB_ROW_START"
@@ -321,6 +358,67 @@ class HesapEkstresiPdfParserTemeli:
                 )
         return satirlar
 
+    #: Belgenin bildirdigi guncel bakiye etiketleri (banka bazli).
+    bakiye_etiketleri: tuple[str, ...] = ("Hesap Bakiyesi", "Mevcut Bakiye")
+    #: Para birimi etiketleri.
+    para_birimi_etiketleri: tuple[str, ...] = ("Para Birimi", "Hesap Dovizi", "Doviz Cinsi")
+
+    def _ozeti_coz(
+        self,
+        tam_metin: str,
+        baslik: EkstreBasligi,
+        hareketler: list[HareketSatiri],
+        yerlesim: BakiyeYerlesimi | None,
+    ) -> dict[str, object]:
+        """Belgenin SATIR DISI bildirdigi ozet degerleri coz.
+
+        **Acilis bakiyesi hicbir hesap ekstresinde YAZMAZ.** Iki banka da
+        yalnizca guncel bakiyeyi bildirir. Sema ise `hesap_ekstresi`
+        icin acilis bakiyesini zorunlu tutar.
+
+        Acilis bakiyesi burada KANITLANMIS bakiye zincirinden turetilir:
+        kronolojik ilk hareketin satir sonrasi bakiyesinden o hareketin
+        isaretli tutari cikarilir. Bu bir tahmin degildir; zincirin
+        kendisi ayrica dogrulanmistir. Zincir kanitlanmamissa acilis
+        bakiyesi None kalir ve UYDURULMAZ.
+
+        Kapanis bakiyesi belgenin bildirdigi bakiyeyle karsilastirilir;
+        sonuc `kapanis_dogrulandi` olarak kanit halinde raporlanir.
+        """
+
+        donem_bas, donem_bit = donem_araligini_coz(tam_metin)
+        ham_bakiye = baslik.deger(*self.bakiye_etiketleri)
+        bildirilen = tutar_normalize(ham_bakiye, TutarBicimi.TURKCE).deger if ham_bakiye else None
+
+        acilis: Decimal | None = None
+        kapanis: Decimal | None = None
+        if yerlesim is not None and hareketler:
+            # Zincir yonu kanitlanmistir: ARTAN'da ilk satir en eski,
+            # AZALAN'da son satir en eskidir.
+            kronolojik = (
+                hareketler if yerlesim.yon is ZincirYonu.ARTAN else list(reversed(hareketler))
+            )
+            ilk, son = kronolojik[0], kronolojik[-1]
+            gerekli = max(yerlesim.tutar_indeksi, yerlesim.bakiye_indeksi)
+            if len(ilk.tutar_adaylari) > gerekli and len(son.tutar_adaylari) > gerekli:
+                acilis = (
+                    ilk.tutar_adaylari[yerlesim.bakiye_indeksi]
+                    - ilk.tutar_adaylari[yerlesim.tutar_indeksi]
+                )
+                kapanis = son.tutar_adaylari[yerlesim.bakiye_indeksi]
+
+        return {
+            "donem_baslangici": donem_bas.isoformat() if donem_bas else None,
+            "donem_bitisi": donem_bit.isoformat() if donem_bit else None,
+            "para_birimi": baslik.deger(*self.para_birimi_etiketleri) or "TRY",
+            "bildirilen_bakiye": str(bildirilen) if bildirilen is not None else None,
+            "acilis_bakiyesi": str(acilis) if acilis is not None else None,
+            "kapanis_bakiyesi": str(kapanis) if kapanis is not None else None,
+            "kapanis_dogrulandi": (
+                None if (kapanis is None or bildirilen is None) else kapanis == bildirilen
+            ),
+        }
+
     def parse(self, yol: Path, sayfalar: list[SayfaMetni]) -> ParseSonucu:
         """Ekstreyi cozumle. HICBIR VERITABANI ISLEMI YAPMAZ."""
 
@@ -359,6 +457,7 @@ class HesapEkstresiPdfParserTemeli:
 
         yerlesim = yerlesimi_kanitla(hareketler)
         zincir_ihlalleri = zinciri_dogrula(hareketler, yerlesim) if yerlesim is not None else []
+        ozet = self._ozeti_coz(tam_metin, baslik, hareketler, yerlesim)
         ham_satirlar: list[HamSatir] = []
 
         for hareket in hareketler:
@@ -387,6 +486,11 @@ class HesapEkstresiPdfParserTemeli:
                     ham_alanlar={
                         "tutar_adaylari": [str(x) for x in hareket.tutar_adaylari],
                         "yerlesim_kanitlandi": yerlesim is not None,
+                        # Ekonomik yon BELGEDEN gelir. `tutar` mutlak
+                        # deger olarak yazildigi icin isaret burada
+                        # korunmazsa geri kazanilamaz ve butun gelirler
+                        # gider gorunur.
+                        "yon": "-" if tutar < 0 else "+",
                         # Belgede bakiye zinciri varsa KORUNUR; yoksa None
                         # kalir ve HESAPLANMAZ (dogrulama V-H4).
                         "satir_sonrasi_bakiye": str(bakiye) if bakiye is not None else None,
@@ -403,6 +507,7 @@ class HesapEkstresiPdfParserTemeli:
         return ParseSonucu(
             satirlar=tuple(ham_satirlar),
             ozet_alanlari={
+                **ozet,
                 "baslik_alan_sayisi": len(baslik.alanlar),
                 "bakiye_zinciri_kanitlandi": yerlesim is not None,
                 "zincir_yonu": yerlesim.yon.value if yerlesim else None,
@@ -419,7 +524,7 @@ class HalkbankHesapEkstresiPdfParserV2(HesapEkstresiPdfParserTemeli):
     """Halkbank hesap ekstresi parser'i."""
 
     ad = "HalkbankHesapEkstresiPdfParserV2"
-    surum = "2.0"
+    surum = "2.1"
     satir_deseni = "HB_ROW_START"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
 
@@ -432,6 +537,6 @@ class IsbankHesapEkstresiPdfParserV2(HesapEkstresiPdfParserTemeli):
     """
 
     ad = "IsbankHesapEkstresiPdfParserV2"
-    surum = "2.0"
+    surum = "2.1"
     satir_deseni = "ISBANK_ROW_START"
     kurum_deseni = "ISBANK_ACCOUNT_DETECTOR"
