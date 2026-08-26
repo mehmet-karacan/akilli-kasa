@@ -223,3 +223,59 @@ def test_sisoft_ocr_parseri_uygulanmadi() -> None:
 @pytest.mark.parametrize("alan", ["ad", "surum", "belge_ailesi"])
 def test_parser_kimlik_alanlarini_tasir(alan: str) -> None:
     assert getattr(InnovanceBordroPdfParserV2, alan)
+
+
+# --- Toplam cozumlemesi -----------------------------------------------------
+
+
+def test_kimlik_saglandiginda_toplam_cozulur() -> None:
+    """Toplam satirindaki dogru eslesmeyi ARITMETIK KIMLIK secer.
+
+    Etiketten sonra birden cok sayi adayi bulunur; hangisinin dogru
+    oldugu etiket yakinligindan guvenilir sekilde bulunamaz.
+    """
+
+    metin = (
+        "ÜCRET BORDROSU\n"
+        "Dönem   03 / 2026\n"
+        "Normal Gün   1.000,00\n"
+        "Kazançlar Toplamı   26.500,00   Yasal Kesintiler  99999,  4.700,00  12.345,67\n"
+        "TOPLAM ÖDENEN   21.800,00\n"
+    )
+    sonuc = InnovanceBordroPdfParserV2()._toplamlari_kimlikle_coz([_sayfa(metin)])
+    assert sonuc is not None
+    assert sonuc.kazanc_toplami == Decimal("26500.00")
+    assert sonuc.yasal_kesinti == Decimal("4700.00")
+    assert sonuc.toplam_odenen == Decimal("21800.00")
+    assert sonuc.guvenilir
+
+
+def test_kimlik_saglanmazsa_toplam_guvenilmez_kalir() -> None:
+    """Hicbir kombinasyon kimligi saglamazsa toplam UYDURULMAZ."""
+
+    metin = (
+        "ÜCRET BORDROSU\n"
+        "Dönem   03 / 2026\n"
+        "Kazançlar Toplamı   26.500,00   Yasal Kesintiler  1,00  2,00\n"
+        "TOPLAM ÖDENEN   9.999,99\n"
+    )
+    assert InnovanceBordroPdfParserV2()._toplamlari_kimlikle_coz([_sayfa(metin)]) is None
+
+
+def test_etiket_turkce_karakterle_bulunur() -> None:
+    """Etiket sozlugu ASCII katlanmis; ham metin Turkce karakter tasir.
+
+    ASCII desenle ham metinde arama YAPILAMAZ.
+    """
+
+    from akilli_kasa.v2.parserlar.bordro import _ham_konum_bul
+
+    assert _ham_konum_bul("Kazançlar Toplamı  1.000,00", "kazanclar toplami") > 0
+    assert _ham_konum_bul("TOPLAM ÖDENEN  1.000,00", "toplam odenen") > 0
+    assert _ham_konum_bul("Yasal Kesintiler 1,00", "yasal kesintiler") > 0
+
+
+def test_bulunmayan_etiket_negatif_doner() -> None:
+    from akilli_kasa.v2.parserlar.bordro import _ham_konum_bul
+
+    assert _ham_konum_bul("Alakasiz metin", "kazanclar toplami") == -1

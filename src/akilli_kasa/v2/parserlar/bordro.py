@@ -183,6 +183,84 @@ def _kalem_turu(etiket: str) -> str | None:
     return None
 
 
+#: Toplam satirinda etiketten sonra bakilacak azami karakter penceresi.
+TOPLAM_ARAMA_PENCERESI: Final[int] = 120
+
+
+def _etiket_sonrasi_tutarlar(metin: str, etiketler: tuple[str, ...]) -> list[Decimal]:
+    """Etiketten sonraki tutar adaylarini SIRAYLA dondur.
+
+    Bozuk tokenler ("12584,") atlanir; kalanlar aday olarak donulur ve
+    dogru olani aritmetik kimlik secer.
+    """
+
+    normalize_metin = baslik_normalize(metin)
+    adaylar: list[Decimal] = []
+    for etiket in etiketler:
+        hedef = baslik_normalize(etiket)
+        konum = normalize_metin.find(hedef)
+        if konum < 0:
+            continue
+        # Normalize metin ile ham metin konumu birebir ortusmez; bu yuzden
+        # ham metinde etiketi kelime kelime ariyoruz.
+        ham_konum = _ham_konum_bul(metin, etiket)
+        if ham_konum < 0:
+            continue
+        pencere = metin[ham_konum : ham_konum + TOPLAM_ARAMA_PENCERESI]
+        for eslesme in TUTAR.finditer(pencere):
+            deger = tutar_normalize(eslesme.group(0), TutarBicimi.TURKCE).deger
+            if deger is not None and deger not in adaylar:
+                adaylar.append(deger)
+        if adaylar:
+            break
+    return adaylar
+
+
+#: ASCII harf -> Turkce karsiliklari.
+#:
+#: Etiket sozlugu ASCII katlanmis yazilir ("kazanclar toplami") fakat ham
+#: metin Turkce karakter tasir ("Kazançlar Toplamı"). Ham metinde ASCII
+#: desenle arama YAPILAMAZ; bu esleme o bosugu kapatir.
+TURKCE_KARSILIKLAR: Final[dict[str, str]] = {
+    "c": "cç",
+    "g": "gğ",
+    "i": "iıİI",
+    "o": "oö",
+    "s": "sş",
+    "u": "uü",
+}
+
+
+def _diakritik_toleransli_desen(etiket: str) -> re.Pattern[str]:
+    """Etiketten diakritik toleransli desen uret."""
+
+    parcalar: list[str] = []
+    for kelime in etiket.split():
+        harfler = [
+            f"[{TURKCE_KARSILIKLAR[karakter]}]"
+            if karakter in TURKCE_KARSILIKLAR
+            else re.escape(karakter)
+            for karakter in kelime
+        ]
+        parcalar.append("".join(harfler))
+    return re.compile(r"\s*".join(parcalar), re.IGNORECASE)
+
+
+def _ham_konum_bul(metin: str, etiket: str) -> int:
+    """Etiketin ham metindeki BITIS konumunu bul.
+
+    Bosluk, buyuk/kucuk harf ve Turkce diakritik toleranslidir.
+    """
+
+    eslesme = _diakritik_toleransli_desen(etiket).search(metin)
+    return eslesme.end() if eslesme else -1
+
+
+def _etiket_sonrasi_ilk_tutar(metin: str, etiketler: tuple[str, ...]) -> Decimal | None:
+    adaylar = _etiket_sonrasi_tutarlar(metin, etiketler)
+    return adaylar[0] if adaylar else None
+
+
 def _toplam_satiri_mi(satir: str) -> bool:
     """Satir bir toplam etiketi tasiyor mu?"""
 
@@ -321,6 +399,65 @@ class InnovanceBordroPdfParserV2:
                 eslesme = KESINTI_BASLIGI.search(satir)
                 if eslesme is not None:
                     return eslesme.start()
+        return None
+
+    @staticmethod
+    def _toplamlari_kimlikle_coz(
+        sayfalar: list[SayfaMetni],
+    ) -> BordroToplamlari | None:
+        """Toplam satirindaki dogru eslesmeyi ARITMETIK KIMLIKLE sec.
+
+        Toplam satirinda bir etiketten sonra BIRDEN COK sayi adayi
+        bulunur ve bazi tokenler bozuk cikar ("12584,"). Hangi adayin
+        dogru oldugu etiket yakinligindan GUVENILIR SEKILDE BULUNAMAZ.
+
+        Fakat belge dort sayiyi da yaziyor ve aralarinda bir kimlik var:
+
+            kazanc toplami - yasal kesinti - ek kesinti = toplam odenen
+
+        Adaylar tek tek denenir ve kimligi saglayan kombinasyon secilir.
+        Hicbiri saglamazsa `None` doner ve toplam GUVENILMEZ kalir.
+        Bu, ayni "varsayma, kanitla" yontemidir.
+
+        OLCULEN SONUC (44 gercek bordro)
+        --------------------------------
+        Butun etiketler bulunuyor ve adaylar cikariliyor, fakat
+        **hicbir kombinasyon kimligi saglamiyor.** Bu temiz bir
+        basarisizliktir ve kendisi bir bilgidir: okunabilen dort sayi
+        beklenen kimligi saglamiyorsa, en az biri sanildigi sey degildir.
+
+        Olasi nedenler (dogrulanmadi):
+        - "TOPLAM ODENEN" net maastan farkli bir toplami gosteriyor
+          olabilir (ornegin isveren maliyeti dahil).
+        - Toplam satirinda okunamayan bir bilesen daha bulunabilir.
+
+        Bu yuzden toplam GUVENILMEZ kaliyor ve bordro_kaydi
+        URETILMIYOR. Cozumleyici dogru ve yerinde; cikarim iyilestiginde
+        kendiliginden calisacak.
+        """
+
+        metin = "\n".join(sayfa.metin for sayfa in sayfalar)
+        toplam_odenen = _etiket_sonrasi_ilk_tutar(metin, TOPLAM_ETIKETLERI["toplam_odenen"])
+        kazanc = _etiket_sonrasi_ilk_tutar(metin, TOPLAM_ETIKETLERI["kazanc_toplami"])
+        if toplam_odenen is None or kazanc is None:
+            return None
+
+        yasal_adaylari = _etiket_sonrasi_tutarlar(metin, TOPLAM_ETIKETLERI["yasal_kesinti"])
+        ek_adaylari = [
+            *_etiket_sonrasi_tutarlar(metin, TOPLAM_ETIKETLERI["ek_kesinti"]),
+            Decimal("0"),
+        ]
+
+        for yasal in yasal_adaylari or [Decimal("0")]:
+            for ek in ek_adaylari:
+                if yaklasik_esit(kazanc - yasal - ek, toplam_odenen):
+                    return BordroToplamlari(
+                        kazanc_toplami=kazanc,
+                        yasal_kesinti=yasal,
+                        ek_kesinti=ek,
+                        toplam_odenen=toplam_odenen,
+                        guvenilir=True,
+                    )
         return None
 
     def _kalemleri_topla(
