@@ -15,9 +15,17 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from akilli_kasa.v2.ice_aktarma.hareket_projeksiyonu import (
+    HareketProjeksiyonu,
+    hareket_sayaclari,
+)
 from akilli_kasa.v2.ice_aktarma.projeksiyon import (
     BordroProjeksiyonu,
     domain_sayaclari,
+)
+from akilli_kasa.v2.ice_aktarma.urun_projeksiyonu import (
+    UrunProjeksiyonu,
+    urun_sayaclari,
 )
 from akilli_kasa.v2.kimlik import Kullanici
 from akilli_kasa.v2.oturum import v2_engine_olustur, v2_oturum_fabrikasi
@@ -44,13 +52,27 @@ def calistir(db_url: str) -> int:
     with fabrika() as session:
         sistem_id = _sistem_kullanicisi(session)
         onceki = domain_sayaclari(session)
+        onceki_urun = urun_sayaclari(session)
+        onceki_hareket = hareket_sayaclari(session)
 
     with fabrika() as session:
         rapor = BordroProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
         session.commit()
 
+    # Urun hareketten ONCE projelenir: her islem ayagi bir finansal
+    # urune baglanmak zorundadir.
+    with fabrika() as session:
+        urun_raporu = UrunProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
+        session.commit()
+
+    with fabrika() as session:
+        hareket_raporu = HareketProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
+        session.commit()
+
     with fabrika() as session:
         sonraki = domain_sayaclari(session)
+        sonraki_urun = urun_sayaclari(session)
+        sonraki_hareket = hareket_sayaclari(session)
     engine.dispose()
 
     print("=== BORDRO PROJEKSIYONU ===")
@@ -66,12 +88,32 @@ def calistir(db_url: str) -> int:
         print("       kaynak kaniti olarak yazilmis durumda ve kaybolmadi.")
 
     print()
+    print("=== URUN PROJEKSIYONU ===")
+    for anahtar, adet in sorted(urun_raporu.uretilen.items()):
+        print(f"  uretilen {anahtar:20} {adet}")
+    print(f"  zaten var                  {urun_raporu.zaten_var}")
+    print(f"  urun uretmeyen dosya       {urun_raporu.urunsuz_dosya}")
+
+    print()
+    print("=== HAREKET PROJEKSIYONU ===")
+    for anahtar, adet in sorted(hareket_raporu.uretilen.items()):
+        print(f"  uretilen {anahtar:20} {adet}")
+    print(f"  zaten var kaynak kayit     {hareket_raporu.zaten_var}")
+    print(f"  urunu cozulemeyen kayit    {hareket_raporu.urunsuz_kayit}")
+    print(f"  tutarsiz kayit             {hareket_raporu.tutarsiz_kayit}")
+
+    print()
     print("=== DOMAIN SAYACLARI ===")
     yeni_toplam = 0
-    for anahtar in sorted(sonraki):
-        artis = sonraki[anahtar] - onceki[anahtar]
-        yeni_toplam += artis
-        print(f"  {anahtar:16} {sonraki[anahtar]:6}  (+{artis})")
+    for once, sonra in (
+        (onceki, sonraki),
+        (onceki_urun, sonraki_urun),
+        (onceki_hareket, sonraki_hareket),
+    ):
+        for anahtar in sorted(sonra):
+            artis = sonra[anahtar] - once[anahtar]
+            yeni_toplam += artis
+            print(f"  {anahtar:16} {sonra[anahtar]:6}  (+{artis})")
 
     print()
     print(f"Idempotency kontrolu: bu kosuda yeni domain satiri = {yeni_toplam}")

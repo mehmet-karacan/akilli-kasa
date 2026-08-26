@@ -21,10 +21,13 @@ from akilli_kasa.v2.parserlar.kart_ekstresi import (
     SANAL,
     HalkbankKartEkstresiPdfParserV2,
     IsbankKartEkstresiPdfParserV2,
+    TutarKolonu,
+    _tutari_coz,
     ana_karti_coz,
     bicimi_kanitla,
     halkbank_baglami_coz,
     isbank_baglami_coz,
+    tutar_kolonunu_kanitla,
 )
 
 
@@ -264,3 +267,40 @@ def test_parser_veritabanina_dokunmaz() -> None:
 @pytest.mark.parametrize("parser", [HalkbankKartEkstresiPdfParserV2, IsbankKartEkstresiPdfParserV2])
 def test_parser_kimlik_alanlarini_tasir(parser: type) -> None:
     assert parser.ad and parser.surum and parser.belge_ailesi
+
+
+class TestTutarKolonuKaniti:
+    """Hangi sayi kolonunun PARA oldugu belgeden kanitlanir.
+
+    Olculen gercek durum: Halkbank kart ekstresi satirlarinin sonunda
+    ParafPara puani vardir ve son sayi alinirsa tutar 0.00 okunur.
+    """
+
+    def test_puan_kolonu_varsa_para_ilk_sayidir(self) -> None:
+        baslik = "İşlemTarihi Açıklama TUTAR(TL)KALANBORÇ(TL) /TAKSİT ParafPara"
+        assert tutar_kolonunu_kanitla([baslik]) is TutarKolonu.ILK
+
+    def test_puan_kolonu_yoksa_para_son_sayidir(self) -> None:
+        baslik = "Tarih Açıklama Tutar"
+        assert tutar_kolonunu_kanitla([baslik]) is TutarKolonu.SON
+
+    def test_baslik_yoksa_onceki_davranis_korunur(self) -> None:
+        assert tutar_kolonunu_kanitla(["rastgele metin"]) is TutarKolonu.SON
+
+    def test_puan_basligi_tutardan_once_gelirse_son_secilir(self) -> None:
+        # Puan kolonu basta ise son sayi hala tutardir; kolon secimi
+        # baslik SIRASINA bakar, puan kelimesinin varligina degil.
+        assert tutar_kolonunu_kanitla(["ParafPara Açıklama Tutar"]) is TutarKolonu.SON
+
+    def test_ilk_kolon_secimi_puani_tutar_saymaz(self) -> None:
+        # Gercek Halkbank satiri: 1.250,00 TL harcama, 0.00 ParafPara.
+        kalan = "MERCAN BALIK MANAV ANKARA 1,250.00  0.00"
+        cozum = _tutari_coz(kalan, TutarBicimi.INGILIZCE, TutarKolonu.ILK)
+        assert cozum is not None
+        assert cozum[0] == Decimal("1250.00")
+
+    def test_son_kolon_secimi_eski_davranisi_korur(self) -> None:
+        kalan = "ALISVERIS 476.99"
+        cozum = _tutari_coz(kalan, TutarBicimi.INGILIZCE, TutarKolonu.SON)
+        assert cozum is not None
+        assert cozum[0] == Decimal("476.99")

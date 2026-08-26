@@ -102,3 +102,37 @@ def kayitli_profiller() -> tuple[str, ...]:
     gecici = IceAktarmaRegistry()
     parserlari_kaydet(gecici)
     return gecici.kayitli_parser_profilleri()
+
+
+#: Parser profili -> kurum kodu eslemesi.
+#:
+#: Kanitin kaynagi profile gore FARKLIDIR ve bu ayrim onemlidir:
+#:
+#: - Metin tabanli profiller (PDF, XLSX) belgeyi ancak kendi kurum
+#:   dedektoru deseni BELGE METNINDE eslestiginde kabul eder
+#:   (`kurum_deseni`, kural P-02). Orada kurum belgenin kendi metnidir.
+#: - Ekran goruntusu profillerinde belge metni kurum tasimayabilir;
+#:   orada kurum, insan tarafindan kuratorlenen ozel kaynak
+#:   katalogundan gelir. Bu da kanittir ama ZAYIF kanittir; kod hicbir
+#:   durumda dosya adindan veya klasor adindan kurum TURETMEZ.
+#:
+#: `None`, kurumun bir banka olmadigi ya da belgenin kurum tasimadigi
+#: anlamina gelir ve TAHMIN EDILMEZ.
+PROFIL_KURUM: dict[str, str | None] = {
+    "HalkbankHesapEkstresiPdfParserV2": "HALKBANK",
+    "IsbankHesapEkstresiPdfParserV2": "ISBANK",
+    "HalkbankKartEkstresiPdfParserV2": "HALKBANK",
+    "IsbankKartEkstresiPdfParserV2": "ISBANK",
+    "IsbankKartDonemIciPdfParserV2": "ISBANK",
+    "HalkbankKrediOdemePlaniXlsxParserV2": "HALKBANK",
+    "InnovanceBordroPdfParserV2": None,
+    "UcretArtisiBildirimParserV2": None,
+    "PrimOzelOdulBildirimParserV2": None,
+    "HalkbankHesapDurumGorselParserV1": "HALKBANK",
+    "IsbankHesapDurumGorselParserV1": "ISBANK",
+    "HalkbankKartDurumGorselParserV1": "HALKBANK",
+    "IsbankKrediDurumGorselParserV1": "ISBANK",
+    "IsbankFinansalDurumGorselParserV1": "ISBANK",
+    "IsbankKartTaksitGorselParserV1": "ISBANK",
+    "KisiBorcuGorselParserV1": None,
+}

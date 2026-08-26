@@ -378,7 +378,7 @@ class InnovanceBordroPdfParserV2:
     """
 
     ad = "InnovanceBordroPdfParserV2"
-    surum = "2.0"
+    surum = "2.1"
     belge_ailesi = "BORDRO_PDF"
     #: Cikaricinin duzen modunda calistirilmasi ZORUNLUDUR.
     duzen_modu_gerekli = True

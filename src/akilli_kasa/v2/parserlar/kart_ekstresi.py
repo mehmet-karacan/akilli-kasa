@@ -26,6 +26,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 from pathlib import Path
 from typing import Final
 
@@ -150,29 +151,78 @@ _EN_TUTAR = re.compile(r"(?<![\d.,])-?\d{1,3}(?:,\d{3})*\.\d{2}(?![\d.,])")
 _TR_TUTAR = re.compile(r"(?<![\d.,])-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])")
 
 
-def _tutari_coz(kalan: str, bicim: TutarBicimi) -> tuple[Decimal, str, list[str]] | None:
+class TutarKolonu(StrEnum):
+    """Satirdaki hangi sayi kolonunun PARA oldugu."""
+
+    ILK = "ILK"
+    SON = "SON"
+
+
+#: Para OLMAYAN, sayi tasiyan kolon basliklari (sadakat programlari).
+#:
+#: Bunlar bir tutar gibi bicimlenir ('0.00', '1.32') ama TL DEGILDIR.
+#: Kolon secimi yapilmazsa parser bu puanlari tutar sanir.
+_PUAN_KOLONU = re.compile(r"(?i)parafpara|maxipuan|bonus\s*puan|\bmil\b|\bpuan\b")
+
+#: Para tasiyan kolon basligi.
+_TUTAR_KOLONU = re.compile(r"(?i)tutar")
+
+
+def tutar_kolonunu_kanitla(satirlar: list[str]) -> TutarKolonu:
+    """Hangi sayi kolonunun TL tutari oldugunu BELGENIN BASLIGINDAN kanitla.
+
+    **Olculen gercek durum: Halkbank kart ekstresi satirlarinin sonunda
+    ParafPara puani vardir.** Basligi soyle yazar:
+
+        IslemTarihi Aciklama TUTAR(TL)KALANBORC(TL) /TAKSIT ParafPara
+
+    Satirdaki son sayi alinirsa tutar degil PUAN okunur; olculen sonuc
+    Halkbank kart satirlarinin %90'inda tutarin 0.00 cikmasidir. Is
+    Bankasi ekstresinde boyle bir kolon yoktur ve tutar sondadir.
+
+    Karar belgenin kendi baslik satirina dayanir: tutar basligi puan
+    basligindan ONCE geliyorsa para ILK sayidir. Baslik bulunamazsa
+    onceki kanitlanmis davranis (SON) korunur; TAHMIN URETILMEZ.
+    """
+
+    for satir in satirlar:
+        puan = _PUAN_KOLONU.search(satir)
+        if puan is None:
+            continue
+        tutar = _TUTAR_KOLONU.search(satir)
+        if tutar is not None and tutar.start() < puan.start():
+            return TutarKolonu.ILK
+    return TutarKolonu.SON
+
+
+def _tutari_coz(
+    kalan: str, bicim: TutarBicimi, kolon: TutarKolonu = TutarKolonu.SON
+) -> tuple[Decimal, str, list[str]] | None:
     """Satirdan tutar ve yonu coz.
 
     Bicim BELGEDEN KANITLANMIS olarak gelir; satir icerigine bakilarak
-    tahmin EDILMEZ (kural N-03).
+    tahmin EDILMEZ (kural N-03). `kolon` da ayni sekilde belgenin
+    basligindan kanitlanir (bkz. `tutar_kolonunu_kanitla`).
 
     Isaret ONDE veya ARKADA olabilir: Is Bankasi kart belgeleri tutari
     '476.99-' seklinde sonek isaretiyle yazar.
     """
 
+    secim = 0 if kolon is TutarKolonu.ILK else -1
+
     sonekli = list(desen_al("SONEK_ISARETLI_TUTAR").desen.finditer(kalan))
     if sonekli:
-        son = sonekli[-1]
+        secilen = sonekli[secim]
         adaylar = [eslesme.group(0) for eslesme in sonekli]
-        sonuc = tutar_normalize(son.group("tutar"), bicim)
+        sonuc = tutar_normalize(secilen.group("tutar"), bicim)
         if sonuc.deger is not None:
-            return abs(sonuc.deger), son.group("yon"), adaylar
+            return abs(sonuc.deger), secilen.group("yon"), adaylar
 
     desen = _EN_TUTAR if bicim is TutarBicimi.INGILIZCE else _TR_TUTAR
     standart = list(desen.finditer(kalan))
     if standart:
         adaylar = [eslesme.group(0) for eslesme in standart]
-        sonuc = tutar_normalize(standart[-1].group(0), bicim)
+        sonuc = tutar_normalize(standart[secim].group(0), bicim)
         if sonuc.deger is not None:
             yon = "-" if sonuc.deger < 0 else "+"
             return abs(sonuc.deger), yon, adaylar
@@ -239,7 +289,7 @@ class KartEkstresiPdfParserTemeli:
     """Kart ekstresi parser'lari icin ortak govde."""
 
     ad = "KartEkstresiPdfParserTemeli"
-    surum = "2.0"
+    surum = "2.1"
     belge_ailesi = "KART_EKSTRESI_PDF"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     #: Bolum basligi cok satirli mi (Halkbank) yoksa tek satirli mi (Is Bankasi)?
@@ -269,6 +319,7 @@ class KartEkstresiPdfParserTemeli:
             (sayfa.sayfa_no, satir) for sayfa in sayfalar for satir in sayfa.satirlar
         ]
         bicim = bicimi_kanitla([satir for _, satir in duz])
+        kolon = tutar_kolonunu_kanitla([satir for _, satir in duz])
 
         for indeks, (sayfa_no, ham) in enumerate(duz):
             devam = duz[indeks + 1][1] if indeks + 1 < len(duz) else None
@@ -289,7 +340,7 @@ class KartEkstresiPdfParserTemeli:
                 continue
 
             kalan = gruplar.get("kalan") or ""
-            cozum = _tutari_coz(kalan, bicim)
+            cozum = _tutari_coz(kalan, bicim, kolon)
             if cozum is None:
                 continue
             tutar, yon, adaylar = cozum
@@ -423,7 +474,7 @@ class HalkbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Halkbank kart ekstresi parser'i. Bolum basligi IKI SATIRLIDIR."""
 
     ad = "HalkbankKartEkstresiPdfParserV2"
-    surum = "2.0"
+    surum = "2.1"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = True
 
@@ -432,7 +483,7 @@ class IsbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Is Bankasi kart ekstresi parser'i. Bolum basligi TEK SATIRLIDIR."""
 
     ad = "IsbankKartEkstresiPdfParserV2"
-    surum = "2.0"
+    surum = "2.1"
     kurum_deseni = "ISBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = False
 
@@ -446,5 +497,5 @@ class IsbankKartDonemIciPdfParserV2(IsbankKartEkstresiPdfParserV2):
     """
 
     ad = "IsbankKartDonemIciPdfParserV2"
-    surum = "2.0"
+    surum = "2.1"
     belge_ailesi = "KART_DONEM_ICI_HAREKETLER_PDF"
