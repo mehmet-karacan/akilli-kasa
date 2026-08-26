@@ -15,6 +15,7 @@ import { urunDetayCiz } from "./ekran/urun-detay.js";
 import { bordrolarCiz } from "./ekran/bordrolar.js";
 import { kartAtamaCiz } from "./ekran/kart-atama.js";
 import { kartHareketleriCiz } from "./ekran/kart-hareketleri.js";
+import { kisiBorclariCiz } from "./ekran/kisi-borclari.js";
 import { yukumluluklarCiz } from "./ekran/yukumluluklar.js";
 import { mutabakatCiz } from "./ekran/mutabakat.js";
 import { yaklasanOdemelerCiz } from "./ekran/yaklasan-odemeler.js";
@@ -31,6 +32,7 @@ const GIT_KISAYOLLARI = {
   o: "#/bordrolar",
   t: "#/kart-hareketleri",
   l: "#/yukumluluklar",
+  i: "#/kisi-borclari",
   m: "#/mutabakat",
   k: "#/kart-atama",
   b: "#/belgeler",
@@ -62,6 +64,8 @@ async function yonlendir() {
       await kartHareketleriCiz(kap);
     } else if (yol.startsWith("#/yukumluluklar")) {
       await yukumluluklarCiz(kap);
+    } else if (yol.startsWith("#/kisi-borclari")) {
+      await kisiBorclariCiz(kap);
     } else if (yol.startsWith("#/mutabakat")) {
       await mutabakatCiz(kap);
     } else if (yol.startsWith("#/kart-atama")) {

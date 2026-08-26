@@ -255,3 +255,62 @@ class TestKlavyeKisayollari:
 
         main = (ARAYUZ / "kod" / "main.js").read_text(encoding="utf-8")
         assert 'hedef.tagName === "INPUT"' in main
+
+
+def _arayuz_uc_yollari() -> set[str]:
+    """`api/uclar.js` icinde tanimli /api/v2 yollari.
+
+    Sablon degiskenleri `{}` ile duzlestirilir; boylece JS tarafindaki
+    `${encodeURIComponent(uuid)}` ile OpenAPI tarafindaki `{uuid}` ayni
+    yol olarak karsilastirilabilir.
+    """
+
+    metin = (ARAYUZ / "kod" / "api" / "uclar.js").read_text(encoding="utf-8")
+    metin = metin.replace("${TABAN}", "")
+    metin = re.sub(r"\$\{encodeURIComponent\([^)]*\)\}", "{}", metin)
+    bulunanlar = re.finditer(r"[\"'`](/[^\"'`]*)[\"'`]", metin)
+    return {"/api/v2" + eslesme.group(1) for eslesme in bulunanlar}
+
+
+def test_her_api_ucunun_arayuz_tanimi_vardir(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """API'de olup arayuzde TANIMSIZ kalan uc, kullaniciya hic ulasmaz.
+
+    Kisi borcu uclari tam olarak boyle bir donem gecirdi: uclar yazildi,
+    arayuz tarafi yoktu ve eksiklik ancak elle bakinca goruldu. Bu test
+    o boslugu bir sonraki seferde kapiya cevirir.
+    """
+
+    from fastapi import FastAPI
+
+    from akilli_kasa.v2_baglama import DB_ANAHTARI, v2_yuzeyini_bagla
+
+    monkeypatch.setenv(DB_ANAHTARI, "postgresql+psycopg://x:y@127.0.0.1:5432/z")
+    uygulama = FastAPI()
+    v2_yuzeyini_bagla(uygulama)
+
+    tanimli = _arayuz_uc_yollari()
+    eksik = sorted(
+        yol
+        for yol in uygulama.openapi().get("paths", {})
+        if re.sub(r"\{[^}]*\}", "{}", yol) not in tanimli
+    )
+    assert not eksik, f"arayuzde tanimsiz uclar: {eksik}"
+
+
+def test_gezinme_bagi_yonlendirmede_karsiligi_olan_yola_gider() -> None:
+    """Menude gorunen ama yonlendirilmeyen bag, bos ekran demektir."""
+
+    main = (ARAYUZ / "kod" / "main.js").read_text(encoding="utf-8")
+    html = INDEX.read_text(encoding="utf-8")
+    baglar = re.findall(r'class="gezinme-bagi" href="(#/[^"]+)"', html)
+    assert baglar
+    for bag in baglar:
+        assert bag in main, bag
+
+
+def test_her_ekran_dosyasi_main_tarafindan_yuklenir() -> None:
+    """Yuklenmeyen ekran dosyasi olu koddur; kullanici onu goremez."""
+
+    main = (ARAYUZ / "kod" / "main.js").read_text(encoding="utf-8")
+    for yol in sorted((ARAYUZ / "kod" / "ekran").glob("*.js")):
+        assert f'./ekran/{yol.name}"' in main, yol.name

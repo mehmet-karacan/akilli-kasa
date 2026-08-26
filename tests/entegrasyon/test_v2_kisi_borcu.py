@@ -11,17 +11,20 @@ from collections.abc import Iterator
 from decimal import Decimal
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Connection, Engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from akilli_kasa.v2 import metadata  # noqa: F401
+from akilli_kasa.v2.api.bagimliliklar import v2_oturumu, yazma_oturumu
+from akilli_kasa.v2.api.uygulama import ONEK, v2_uygulamasi_olustur
 from akilli_kasa.v2.ice_aktarma.kisi_borcu_projeksiyonu import (
     BorcAtamaHatasi,
     KisiBorcuAtamasi,
     borc_adaylari,
     kisi_borcu_sayaclari,
 )
-from akilli_kasa.v2.kimlik import DenetimOlayi
+from akilli_kasa.v2.kimlik import DenetimOlayi, Kisi
 from akilli_kasa.v2.kisi_borcu import KisiBorcKullandirimi
 from akilli_kasa.v2.oturum import v2_engine_olustur
 from akilli_kasa.v2.temel import Base
@@ -72,6 +75,10 @@ def _temel_veri(baglanti: Connection) -> None:
             ),
             {"id": kimlik, "ad": ad, "soyad": soyad},
         )
+    # Kimlikler ELLE verildi; sira ilerletilmezse normal yoldan acilan
+    # ilk kisi ayni id'yi ister ve cakisir. Atama ucu tam olarak o
+    # yoldan kisi acar.
+    baglanti.execute(text("ALTER TABLE kisi ALTER COLUMN id RESTART WITH 3"))
     baglanti.execute(
         text(
             "INSERT INTO deger_birimi (id, birim_kodu, ad, birim_turu, ondalik_basamak, "
@@ -239,3 +246,102 @@ class TestBorcAtamasi:
                 borclu_kisi_id=1,
                 deger_birimi_kodu="XYZ",
             )
+
+
+@pytest.fixture
+def istemci(oturum: Session) -> Iterator[TestClient]:
+    """Uclari EKRANIN kullandigi oturumun uzerine bagla."""
+
+    def _oturum() -> Iterator[Session]:
+        yield oturum
+
+    uygulama = v2_uygulamasi_olustur()
+    uygulama.dependency_overrides[v2_oturumu] = _oturum
+    uygulama.dependency_overrides[yazma_oturumu] = _oturum
+    with TestClient(uygulama) as client:
+        yield client
+
+
+class TestUclar:
+    """Kisi Borclari ekraninin yaptigi UC cagri.
+
+    Ekran bu uclara alan ADIYLA baglidir; bir alan yeniden
+    adlandirilirsa ekran sessizce bos gosterir. Bu yuzden sozlesme
+    HTTP duzeyinde de sinanir.
+    """
+
+    def test_aday_listesi_ekranin_okudugu_alanlari_doner(
+        self, istemci: TestClient, oturum: Session
+    ) -> None:
+        _olay_ekle(oturum, 1, "2022-04-01", "13000.00", "886.44", "14.6609")
+
+        cevap = istemci.get(f"{ONEK}/kisi-borcu-adaylari")
+
+        assert cevap.status_code == 200
+        govde = cevap.json()
+        assert govde["atanmamis_borc"] == 1
+        assert govde["kapi_notu"]
+        aday = govde["adaylar"][0]
+        for alan in (
+            "kaynak_gorunen_ad",
+            "olay_sayisi",
+            "ilk_olay",
+            "son_olay",
+            "doviz_birimi",
+            "toplam_asil_miktar",
+            "toplam_try",
+            "atanmis_mi",
+        ):
+            assert alan in aday, alan
+
+    def test_yeni_kisiyle_atama_ekrandan_yapilabilir(
+        self, istemci: TestClient, oturum: Session
+    ) -> None:
+        _olay_ekle(oturum, 1, "2022-04-01", "13000.00", "886.44", "14.6609")
+        aday = istemci.get(f"{ONEK}/kisi-borcu-adaylari").json()["adaylar"][0]
+
+        cevap = istemci.post(
+            f"{ONEK}/kisi-borclari",
+            json={
+                "kaynak_gorunen_ad": aday["kaynak_gorunen_ad"],
+                "deger_birimi": aday["doviz_birimi"],
+                "aciklama": None,
+                "alacakli_ad": "Ayse",
+                "alacakli_soyad": "Yilmaz",
+                "borclu_ad": "Veli",
+                "borclu_soyad": "Demir",
+            },
+        )
+
+        assert cevap.status_code == 200, cevap.text
+        borc = cevap.json()
+        assert borc["alacakli"]["gorunen_ad"] == "Ayse Yilmaz"
+        assert borc["borclu"]["gorunen_ad"] == "Veli Demir"
+        assert borc["toplam_try"] == "13000.00"
+
+        liste = istemci.get(f"{ONEK}/kisi-borclari").json()
+        assert len(liste) == 1
+        assert len(liste[0]["kullandirimlar"]) == 1
+
+    def test_ayni_kisi_iki_taraf_secilirse_hata_sozlesmesi_doner(
+        self, istemci: TestClient, oturum: Session
+    ) -> None:
+        """Ekran mevcut kisiyi UUID ile secer; ayni kisi iki tarafta olamaz."""
+
+        _olay_ekle(oturum, 1, "2022-04-01", "13000.00", "886.44", "14.6609")
+        aday = istemci.get(f"{ONEK}/kisi-borcu-adaylari").json()["adaylar"][0]
+        kisi_uuid = str(oturum.scalars(select(Kisi.uuid).order_by(Kisi.id)).first())
+
+        cevap = istemci.post(
+            f"{ONEK}/kisi-borclari",
+            json={
+                "kaynak_gorunen_ad": aday["kaynak_gorunen_ad"],
+                "deger_birimi": aday["doviz_birimi"],
+                "alacakli_kisi_uuid": kisi_uuid,
+                "borclu_kisi_uuid": kisi_uuid,
+            },
+        )
+
+        # A-10: hata govdesi kod tasir; ekran onu oldugu gibi gosterir.
+        assert cevap.status_code == 409
+        assert cevap.json()["hata"]["kod"] == "GECERSIZ_KARAR"

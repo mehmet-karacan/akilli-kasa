@@ -30,6 +30,10 @@ export const UCLAR = {
   bordrolar: (sorgu) => yolKur("/bordrolar", sorgu),
   bordro: (uuid) => `${TABAN}/bordrolar/${encodeURIComponent(uuid)}`,
   yukumluluklar: (sorgu) => yolKur("/yukumluluklar", sorgu),
+  kisiBorclari: () => `${TABAN}/kisi-borclari`,
+  kisiBorcu: (uuid) => `${TABAN}/kisi-borclari/${encodeURIComponent(uuid)}`,
+  kisiBorcuAdaylari: () => `${TABAN}/kisi-borcu-adaylari`,
+  borcAta: () => `${TABAN}/kisi-borclari`,
 };
 
 function yolKur(yol, sorgu) {

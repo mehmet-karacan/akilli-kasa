@@ -28,6 +28,20 @@ export function paraBicimle(deger, paraBirimi = "TRY") {
   return `${isaret}${gruplu}${ONDALIK_AYIRACI}${ondalik}${simge}`;
 }
 
+/**
+ * Oran/kur stringini Turkce ondalik ayiraciyla goster.
+ *
+ * Para DEGILDIR: birim eklenmez ve basamak SAYISI KISALTILMAZ. Bir kur
+ * yuvarlanirsa "doviz x kur = TRY" kimligi ekranda saglanmiyor gibi
+ * gorunur; oysa saglanan kimlik belgedeki tam kurla kurulmustur.
+ */
+export function oranBicimle(deger) {
+  if (deger === null || deger === undefined || deger === "") {
+    return "—";
+  }
+  return String(deger).replace(".", ONDALIK_AYIRACI);
+}
+
 /** ISO tarihi gg.aa.yyyy olarak goster. */
 export function tarihBicimle(iso) {
   if (!iso) {
