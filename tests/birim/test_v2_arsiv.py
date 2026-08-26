@@ -167,3 +167,92 @@ def test_yedi_zip_baslik_blogu_uye_sayilmaz() -> None:
 
 def test_ayirici_yoksa_uye_uretilmez() -> None:
     assert _yedi_zip_listesini_coz("Path = /arsiv.rar\nType = Rar5\n") == []
+
+
+def test_rar_araci_yoksa_karantina_uretilir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """7z bulunamazsa envanter cikarilmaz ve belge SESSIZCE BOS GECILMEZ."""
+
+    from akilli_kasa.v2.ice_aktarma import arsiv
+
+    monkeypatch.setattr(arsiv, "_yedi_zip_yolu", lambda: None)
+    yol = tmp_path / "arsiv.rar"
+    yol.write_bytes(b"Rar!")
+    sonuc = arsiv.rar_manifesti(yol)
+    assert isinstance(sonuc, Ihlal)
+    assert sonuc.kod is KarantinaKodu.DESTEKLENMEYEN_ARSIV
+    assert "7z" in sonuc.mesaj
+
+
+def test_listelenemez_rar_karantina_uretir(tmp_path: Path) -> None:
+    """Bozuk RAR istisna sizdirmadan karantinaya gider."""
+
+    yol = tmp_path / "bozuk.rar"
+    yol.write_bytes(b"bu bir rar degil")
+    sonuc = arsiv_manifesti(yol)
+    assert isinstance(sonuc, Ihlal)
+    assert sonuc.kod is KarantinaKodu.KAYNAK_DOSYA_BOZUK
+
+
+def test_arsiv_manifesti_zip_yonlendirir(tmp_path: Path) -> None:
+    yol = _zip_yaz(tmp_path / "a.zip", {"belge.txt": b"veri"})
+    sonuc = arsiv_manifesti(yol)
+    assert isinstance(sonuc, ArsivManifesti)
+    assert sonuc.uye_sayisi == 1
+
+
+def test_yedi_zip_yolu_bulunur_veya_none() -> None:
+    """Arac cozumlemesi ortam bagimlidir; her iki sonuc da gecerlidir."""
+
+    from akilli_kasa.v2.ice_aktarma.arsiv import _yedi_zip_yolu
+
+    yol = _yedi_zip_yolu()
+    assert yol is None or Path(yol).is_file()
+
+
+def test_dizin_uyeleri_sayilmaz(tmp_path: Path) -> None:
+    yol = tmp_path / "dizinli.zip"
+    with zipfile.ZipFile(yol, "w") as arsiv:
+        arsiv.writestr("dizin/", b"")
+        arsiv.writestr("dizin/belge.txt", b"veri")
+    sonuc = zip_manifesti(yol)
+    assert isinstance(sonuc, ArsivManifesti)
+    assert sonuc.uye_sayisi == 1
+
+
+def test_tekil_uye_boyut_siniri_uygulanir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A-04 - Tekil uye boyut siniri. Sinir dusurulerek test edilir."""
+
+    from akilli_kasa.v2.ice_aktarma import arsiv
+
+    monkeypatch.setattr(arsiv, "AZAMI_UYE_BAYTI", 10)
+    yol = _zip_yaz(tmp_path / "buyuk.zip", {"buyuk.txt": b"x" * 100})
+    sonuc = arsiv.zip_manifesti(yol)
+    assert isinstance(sonuc, Ihlal)
+    assert "Uye boyutu" in sonuc.mesaj
+
+
+def test_toplam_acilim_boyut_siniri_uygulanir(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A-04 - Toplam acilim boyutu siniri."""
+
+    from akilli_kasa.v2.ice_aktarma import arsiv
+
+    monkeypatch.setattr(arsiv, "AZAMI_TOPLAM_BAYT", 50)
+    monkeypatch.setattr(arsiv, "AZAMI_SIKISTIRMA_ORANI", 10_000)
+    yol = _zip_yaz(
+        tmp_path / "toplam.zip",
+        {f"d{sira}.txt": b"y" * 40 for sira in range(5)},
+    )
+    sonuc = arsiv.zip_manifesti(yol)
+    assert isinstance(sonuc, Ihlal)
+    assert "Toplam acilim" in sonuc.mesaj
+
+
+def test_ayirici_sonrasi_eksik_blok_atlanir() -> None:
+    """Son blok eksiksizse uye uretir; `Path` yoksa atlanir."""
+
+    cikti = "----------\nSize = 100\nAttributes = A\n"
+    assert _yedi_zip_listesini_coz(cikti) == []

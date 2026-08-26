@@ -256,3 +256,48 @@ def test_ocr_araci_eksikse_belge_bozuk_sayilmaz(
 
     with pytest.raises(OcrAraciEksik, match="poppler"):
         PdfSayfaCikarici(ocr_etkin=True).sayfalari_cikar(yol)
+
+
+def test_gorsel_cikarici_ocr_ile_okur(tmp_path: Path) -> None:
+    """Gorsel yolu poppler GEREKTIRMEZ; OCR dogrudan PIL uzerinden calisir."""
+
+    from akilli_kasa.v2.ice_aktarma.cikarici import GorselCikarici
+
+    yol = uretici.ocr_dostu_gorsel(
+        tmp_path / "durum.png",
+        ["ORNEK BANKA KART DURUMU", "Kalan Borc: 4.310,00 TL"],
+    )
+    sayfalar = GorselCikarici().sayfalari_cikar(yol)
+
+    assert len(sayfalar) == 1
+    sayfa = sayfalar[0]
+    assert sayfa.kaynak is MetinKaynagi.OCR
+    assert sayfa.ocr_guveni is not None
+    assert sayfa.kelime_kutulari
+    assert "ORNEK" in sayfa.metin.upper()
+
+
+def test_gorsel_cikaricidan_capa_okunur(tmp_path: Path) -> None:
+    """Uctan uca: gercek OCR ciktisindan capa tabanli deger okuma."""
+
+    from akilli_kasa.v2.ice_aktarma.cikarici import GorselCikarici
+
+    yol = uretici.ocr_dostu_gorsel(
+        tmp_path / "durum.png",
+        ["ORNEK BANKA KART DURUMU", "Kalan Borc: 4.310,00 TL"],
+    )
+    sayfa = GorselCikarici().sayfalari_cikar(yol)[0]
+    assert capaya_gore_deger(sayfa.kelime_kutulari, "Kalan Borc") == "4.310,00 TL"
+
+
+@pytest.mark.parametrize("uzanti", [".png", ".JPG", ".tiff", ".webp"])
+def test_gorsel_cikarici_uzantilari_tanir(uzanti: str, tmp_path: Path) -> None:
+    from akilli_kasa.v2.ice_aktarma.cikarici import GorselCikarici
+
+    assert GorselCikarici().destekler_mi(tmp_path / f"g{uzanti}")
+
+
+def test_gorsel_cikarici_pdf_reddeder(tmp_path: Path) -> None:
+    from akilli_kasa.v2.ice_aktarma.cikarici import GorselCikarici
+
+    assert not GorselCikarici().destekler_mi(tmp_path / "belge.pdf")

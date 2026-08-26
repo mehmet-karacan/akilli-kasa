@@ -326,3 +326,83 @@ def test_rapor_dry_run_isaretini_tasir(tmp_path: Path) -> None:
     metin = rapor_metni(orkestrator.dry_run([_kayit()], GECERLI_KARSILASTIRMA))
     assert "DRY-RUN" in metin
     assert "yazma yok" in metin
+
+
+def test_bozuk_arsiv_finans_disi_belgede_karantina_uretir(tmp_path: Path) -> None:
+    """Finans disi arsiv bile envanterlenemezse karantinaya gider."""
+
+    kok = tmp_path / "kaynak"
+    kok.mkdir()
+    (kok / "arsiv.rar").write_bytes(b"bu bir rar degil")
+
+    kayit = _kayit(
+        "arsiv.rar",
+        politika="NON_FINANCIAL_ARCHIVE",
+        belge_ailesi="CALISMA_ICAP_ARSIVI_RAR",
+        uzanti=".rar",
+        parser_profili="RarCalismaArsiviEnvanterleyiciV1",
+    )
+    orkestrator = ImportOrkestratoru(kok=kok, registry=IceAktarmaRegistry())
+    rapor = orkestrator.dry_run([kayit], GECERLI_KARSILASTIRMA)
+
+    assert rapor.dosya_raporlari[0].sonuc is DosyaSonucu.KARANTINA
+    assert rapor.karantina_dosya == 1
+
+
+def test_gecerli_arsiv_atlanir(tmp_path: Path) -> None:
+    """Envanterlenebilen finans disi arsiv ATLANDI olarak raporlanir."""
+
+    import zipfile
+
+    kok = tmp_path / "kaynak"
+    kok.mkdir()
+    with zipfile.ZipFile(kok / "arsiv.zip", "w") as arsiv:
+        arsiv.writestr("gorev.xls", b"veri")
+
+    kayit = _kayit(
+        "arsiv.zip",
+        politika="NON_FINANCIAL_ARCHIVE",
+        belge_ailesi="CALISMA_ICAP_ARSIVI_RAR",
+        uzanti=".zip",
+        parser_profili="RarCalismaArsiviEnvanterleyiciV1",
+    )
+    orkestrator = ImportOrkestratoru(kok=kok, registry=IceAktarmaRegistry())
+    rapor = orkestrator.dry_run([kayit], GECERLI_KARSILASTIRMA)
+    assert rapor.dosya_raporlari[0].sonuc is DosyaSonucu.ATLANDI
+
+
+def test_desteklenmeyen_uzanti_cikarici_bulamaz(tmp_path: Path) -> None:
+    """Cikaricisi olmayan tur icin parser bos sayfa listesiyle cagrilir."""
+
+    kok = tmp_path / "kaynak"
+    kok.mkdir()
+    (kok / "plan.xlsx").write_bytes(b"veri")
+
+    parser = _SahteParser()
+    registry = IceAktarmaRegistry()
+    registry.parser_kaydet("XlsxParserV1", parser)  # type: ignore[arg-type]
+
+    kayit = _kayit(
+        "plan.xlsx",
+        uzanti=".xlsx",
+        belge_ailesi="KREDI_ODEME_PLANI_XLSX",
+        parser_profili="XlsxParserV1",
+    )
+    orkestrator = ImportOrkestratoru(kok=kok, registry=registry)
+    rapor = orkestrator.dry_run([kayit], GECERLI_KARSILASTIRMA)
+
+    assert parser.cagri_sayisi == 1
+    assert rapor.dosya_raporlari[0].sonuc is DosyaSonucu.ISLENDI
+
+
+def test_kapsam_raporu_sayaclari_tutarli(tmp_path: Path) -> None:
+    kayitlar = [
+        _kayit("a.pdf"),
+        _kayit("b.xls", politika="NON_FINANCIAL_ARCHIVE", uzanti=".xls"),
+    ]
+    orkestrator = ImportOrkestratoru(kok=tmp_path, registry=IceAktarmaRegistry())
+    rapor = orkestrator.dry_run(kayitlar, GECERLI_KARSILASTIRMA)
+    ozet = rapor.ozet()
+    assert ozet["manifest_dosya_sayisi"] == 2
+    assert ozet["atlanan_dosya"] + ozet["parser_bekleyen"] == 2
+    assert rapor.zaten_var == 0

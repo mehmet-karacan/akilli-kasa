@@ -249,3 +249,53 @@ def test_bilinmeyen_validator_kodu_sessizce_atlanmaz() -> None:
     registry.validator_kaydet(SatirButunlugu())  # type: ignore[arg-type]
     with pytest.raises(KayitHatasi, match="Validator kodu kayitli degil"):
         registry.validatorleri_al(("satir_butunlugu", "olmayan_validator"))
+
+
+class _SahteDedektor:
+    ad = "SahteDedektor"
+    surum = "1.0"
+
+    def siniflandir(self, yol: object, sayfalar: object) -> object:  # pragma: no cover
+        return None
+
+
+def test_registry_dedektor_cozer() -> None:
+    registry = IceAktarmaRegistry()
+    registry.dedektor_kaydet("BelgeAilesiDedektoruV1", _SahteDedektor())  # type: ignore[arg-type]
+    assert registry.dedektor_al("BelgeAilesiDedektoruV1").ad == "SahteDedektor"
+
+
+def test_kayitli_olmayan_dedektor_reddedilir() -> None:
+    with pytest.raises(KayitHatasi, match="Dedektor profili kayitli degil"):
+        IceAktarmaRegistry().dedektor_al("Olmayan")
+
+
+def test_ayni_dedektor_iki_kez_kaydedilemez() -> None:
+    registry = IceAktarmaRegistry()
+    registry.dedektor_kaydet("D1", _SahteDedektor())  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="zaten kayitli"):
+        registry.dedektor_kaydet("D1", _SahteDedektor())  # type: ignore[arg-type]
+
+
+def test_ayni_validator_kodu_iki_kez_kaydedilemez() -> None:
+    registry = IceAktarmaRegistry()
+    registry.validator_kaydet(SatirButunlugu())  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="zaten kayitli"):
+        registry.validator_kaydet(SatirButunlugu())  # type: ignore[arg-type]
+
+
+def test_registry_kayitlari_listeler() -> None:
+    registry = IceAktarmaRegistry()
+    registry.parser_kaydet("P2", _SahteParser())  # type: ignore[arg-type]
+    registry.parser_kaydet("P1", _SahteParser())  # type: ignore[arg-type]
+    registry.validator_kaydet(SatirButunlugu())  # type: ignore[arg-type]
+    assert registry.kayitli_parser_profilleri() == ("P1", "P2")
+    assert registry.kayitli_validator_kodlari() == ("satir_butunlugu",)
+
+
+def test_bildirilen_validatorler_sirayla_cozulur() -> None:
+    registry = IceAktarmaRegistry()
+    registry.validator_kaydet(SatirButunlugu())  # type: ignore[arg-type]
+    registry.validator_kaydet(TutarParaBirimiButunlugu())  # type: ignore[arg-type]
+    cozulen = registry.validatorleri_al(("tutar_para_birimi", "satir_butunlugu"))
+    assert [v.kod for v in cozulen] == ["tutar_para_birimi", "satir_butunlugu"]
