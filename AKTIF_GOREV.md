@@ -2,7 +2,7 @@
 
 ## Durum
 
-**FAZ D TAMAMLANDI — FAZ E DEVAM EDIYOR**
+**FAZ E DEVAM EDIYOR — domain projeksiyonu ve mutabakat motoru tamam**
 
 ## Repository
 
@@ -1331,11 +1331,69 @@ tam olarak işi.
 Bulgu B-07 regresyonu doğrulandı: yeni parser sürümü yeni işleme açıyor,
 eski satırlar korunuyor, aynı dosya iki kez kaydedilmiyor.
 
-### 21.3 Faz E'de kalan
+### 21.3 Domain projeksiyonu
 
-- Domain projeksiyonu (`islem`, `islem_ayagi`, `bordro_kaydi`,
-  `kart_ekstresi_satiri` ...) — kanıt zinciri yazıldı, domain henüz boş.
-- Mutabakat motoru (dönem içi ↔ ekstre örtüşmesi, bordro ↔ banka hareketi).
+Kanıt zinciri önce yazılır, domain sonra türetilir. Gerçek veride üretilen:
+
+```text
+finansal_urun            11   (referans HMAC'i ile birlestirildi)
+finansal_urun_referansi   9
+banka_hesabi              3   kart_hesabi 6
+islem / islem_ayagi     827 / 827   islem_kaynagi 827
+hesap_ekstresi            1   hesap_ekstresi_satiri 259
+kredi_sozlesmesi          1   kredi_odeme_plani 1
+kredi_plan_taksiti       23   kredi_taksiti_bileseni 46
+mutabakat_adayi          28   (hepsi ACIK; otomatik onay kapali)
+```
+
+İkinci koşu sıfır yeni satır üretiyor: projeksiyon idempotent.
+
+### 21.4 Mutabakat sırasında ortaya çıkan gerçek hatalar
+
+Mutabakat, parser'ların sessizce yanlış okuduğu dört şeyi açığa çıkardı.
+Hepsi düzeltildi ve gerçek belgelerle kanıtlandı:
+
+1. **Halkbank kart parser'ı ParafPara puanını tutar sanıyordu.** Satırın
+   son sayısı alınıyordu; belge başlığı `TUTAR(TL) ... ParafPara` diyor.
+   Kart toplamı 385 TL'den 34.671,10 TL'ye çıktı.
+2. **Sarkan satırlar düşüyordu.** Halkbank kart hareketlerinin çoğu iki
+   satıra yayılır; beş ekstrede 41 hareketin yalnızca 15'i okunuyordu.
+3. **Yön her belgede yanlıştı.** Aynı bankanın iki belgesi zıt işaret
+   geleneği kullanıyor: ekstrede öndeki `+` alacak, dönem içi
+   hareketlerde sonek `-` normal harcama. Düz "eksi ise gider" kuralı
+   belgelerin yarısında ters sonuç veriyor.
+4. **Biçim kanıtı puanlar yüzünden tersine dönüyordu.** Bir dönem içi
+   belgesinde her satır iki Türkçe biçimli puan ve tek İngilizce biçimli
+   tutar taşıdığı için parser bütün tutarların yerine puan okuyordu.
+
+Sonuç: mutabakatı yapılabilen sekiz kart belgesinin yedisinde
+`önceki borç + harcama − alacak = dönem borcu` kimliği kuruşu kuruşuna
+sağlıyor. Kalan bir belgede 487,05 fark var; tek satırla açıklanamadı ve
+mutabakat bayrağı `False` olarak duruyor, **gizlenmiyor**.
+
+### 21.5 Kanıttan yeniden üretilebilirlik
+
+`scripts/v2_projeksiyon_sifirla.py` türetilmiş canonical katmanı silip
+kanıttan yeniden üretir; kaynak zincirine dokunmaz ve açık onay ister.
+Mimarinin "canonical katman türetilmiştir" iddiası burada sınanıyor ve
+sağlanıyor: 11 ürün, 827 işlem, 259 ekstre satırı ve 23 kredi taksidinin
+tamamı sıfırdan yeniden üretildi.
+
+### 21.6 Faz E'de kalan ve NEDEN kalan
+
+- **Bordro projeksiyonu** — 44 bordronun hiçbirinde toplam satırının
+  aritmetik kimliği sağlanmıyor; en az bir okunan sayı göründüğü şey
+  değil. Net maaş UYDURULMUYOR, kalemler kaynak kanıtı olarak duruyor.
+- **Kart ekstresi projeksiyonu** — `kart_ekstresi_satiri` bir kart
+  kimliği ister, `kart` ise kart hamili kişisini ister ve kişi
+  çözümlemesi MANUEL ONAY KAPISIDIR (doğrulama V-B2). Otomatik kişi
+  üretmek o kapıyı sessizce atlamak olurdu.
+- **Mutabakat eşiği** — adaylar üretildi ve skor dağılımı ölçüldü
+  (0.95: 21, 0.60: 7). Eşik seçmek ve onaylamak ayrı bir karardır
+  (risk R-05) ve kullanıcı kabulü gerektirir.
+- **Taranmış PDF OCR'ı** — poppler kurulu değil; 66 PDF için sayfa
+  görüntüsü üretilemiyor. `OcrAraciEksik` import'u eyleme dönük bir
+  mesajla durduruyor, belgeleri "bozuk" diye yanlış etiketlemiyor.
 - G8 shadow parity ve kullanıcı kabulü.
 - G9 cutover, G10 rollback tatbikatı.
 
@@ -1344,6 +1402,7 @@ eski satırlar korunuyor, aynı dosya iki kez kaydedilmiyor.
 ## 22. Sonraki görev
 
 ```text
-Faz E devami: domain projeksiyonu ve mutabakat motoru,
-ardindan G8 parity, G9 cutover, G10 rollback tatbikati.
+Faz E kapanisi: G8 shadow parity olcumu ve kullanici kabulu,
+ardindan G9 cutover, G10 rollback tatbikati.
+Sonra Faz F (/api/v2 ve moduler arayuz).
 ```
