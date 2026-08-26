@@ -243,6 +243,28 @@ def yerlesimi_kanitla(satirlar: list[HareketSatiri]) -> BakiyeYerlesimi | None:
     return en_iyi
 
 
+#: Zincir celiskisinin belgeyi karantinaya atacagi oran.
+#:
+#: **Olculen gercek durum: 173 hareketlik bir Is Bankasi ekstresinde 5
+#: satir zincirle celisiyor ve butun belge karantinaya atiliyordu.**
+#: 168 saglam hareket, %3'luk bir tutarsizlik yuzunden kayboluyordu.
+#:
+#: Birkac celiski gercek dunyaya aittir: ayni gun icindeki siralama,
+#: duzeltme kaydi, bankanin kendi ara toplami. Cok sayida celiski ise
+#: baska bir sey soyler -- kolon yerlesimi yanlis kanitlanmistir ve
+#: okunan sayilar sanildigi sey degildir.
+#:
+#: Bu yuzden karantina karari SAYIYA degil ORANA baglidir. Esigin
+#: altinda kalan celiskiler satir duzeyinde isaretlenir; belge islenir.
+ZINCIR_KARANTINA_ORANI: Final[float] = 0.20
+
+
+def zincir_ihlali_satirlari(ihlaller: list[Ihlal]) -> set[int]:
+    """Zincirle celisen satir numaralarini dondur."""
+
+    return {ihlal.satir_no for ihlal in ihlaller if ihlal.satir_no is not None}
+
+
 def zinciri_dogrula(satirlar: list[HareketSatiri], yerlesim: BakiyeYerlesimi) -> list[Ihlal]:
     """Kanitlanmis yerlesim altinda zinciri satir satir dogrula (V-H4).
 
@@ -288,7 +310,7 @@ class HesapEkstresiPdfParserTemeli:
     """Hesap ekstresi parser'lari icin ortak govde."""
 
     ad = "HesapEkstresiPdfParserTemeli"
-    surum = "2.1"
+    surum = "2.2"
     belge_ailesi = "BANKA_HESAP_EKSTRESI_PDF"
     #: Hareket satiri desen anahtari; alt sinif belirler.
     satir_deseni = "HB_ROW_START"
@@ -457,6 +479,12 @@ class HesapEkstresiPdfParserTemeli:
 
         yerlesim = yerlesimi_kanitla(hareketler)
         zincir_ihlalleri = zinciri_dogrula(hareketler, yerlesim) if yerlesim is not None else []
+        # Celiski ORANI esigin altindaysa belge islenir ve celisen
+        # satirlar tek tek isaretlenir; 168 saglam hareket 5 celiski
+        # yuzunden kaybolmaz.
+        celisen_satirlar = zincir_ihlali_satirlari(zincir_ihlalleri)
+        celiski_orani = len(celisen_satirlar) / len(hareketler) if hareketler else 0.0
+        belge_karantinada = celiski_orani > ZINCIR_KARANTINA_ORANI
         ozet = self._ozeti_coz(tam_metin, baslik, hareketler, yerlesim)
         ham_satirlar: list[HamSatir] = []
 
@@ -494,6 +522,10 @@ class HesapEkstresiPdfParserTemeli:
                         # Belgede bakiye zinciri varsa KORUNUR; yoksa None
                         # kalir ve HESAPLANMAZ (dogrulama V-H4).
                         "satir_sonrasi_bakiye": str(bakiye) if bakiye is not None else None,
+                        # Bu satir bakiye zinciriyle CELISIYOR mu?
+                        # Celiski satirin atilmasi demek degildir; ham
+                        # kanit korunur ve isaret projeksiyona tasinir.
+                        "bakiye_zinciri_celisiyor": hareket.sira_no in celisen_satirlar,
                         "aciklama_ham": hareket.aciklama,
                     },
                     islem_tarihi=hareket.islem_tarihi,
@@ -513,10 +545,15 @@ class HesapEkstresiPdfParserTemeli:
                 "zincir_yonu": yerlesim.yon.value if yerlesim else None,
                 "zincir_dogrulama_orani": (round(yerlesim.oran, 4) if yerlesim else None),
                 "zincir_ihlali": len(zincir_ihlalleri),
+                "zincir_celisen_satir": len(celisen_satirlar),
+                "zincir_celiski_orani": round(celiski_orani, 4),
                 "hareket_sayisi": len(ham_satirlar),
                 "sayfa_sayisi": len(sayfalar),
             },
-            ihlaller=tuple(zincir_ihlalleri),
+            # Ihlal listesi YALNIZCA belge karantinaya gidiyorsa
+            # doldurulur; aksi halde celiski satir duzeyinde tasinir ve
+            # belgenin tamami kaybolmaz.
+            ihlaller=tuple(zincir_ihlalleri) if belge_karantinada else (),
         )
 
 
@@ -524,7 +561,7 @@ class HalkbankHesapEkstresiPdfParserV2(HesapEkstresiPdfParserTemeli):
     """Halkbank hesap ekstresi parser'i."""
 
     ad = "HalkbankHesapEkstresiPdfParserV2"
-    surum = "2.1"
+    surum = "2.2"
     satir_deseni = "HB_ROW_START"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
 
@@ -537,6 +574,6 @@ class IsbankHesapEkstresiPdfParserV2(HesapEkstresiPdfParserTemeli):
     """
 
     ad = "IsbankHesapEkstresiPdfParserV2"
-    surum = "2.1"
+    surum = "2.2"
     satir_deseni = "ISBANK_ROW_START"
     kurum_deseni = "ISBANK_ACCOUNT_DETECTOR"

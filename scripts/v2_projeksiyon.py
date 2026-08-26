@@ -149,7 +149,7 @@ def calistir(db_url: str) -> int:
     for anahtar, adet in sorted(ekstre_raporu.uretilen.items()):
         print(f"  uretilen {anahtar:24} {adet}")
     print(f"  zaten var                      {ekstre_raporu.zaten_var}")
-    print(f"  bakiye zinciri kanitsiz belge  {ekstre_raporu.bakiyesiz_belge}")
+    print(f"  bakiye zinciri kanitsiz/celiskili {ekstre_raporu.bakiyesiz_belge}")
     print(f"  donemi okunamayan belge        {ekstre_raporu.donemsiz_belge}")
     print(f"  hesabi cozulemeyen belge       {ekstre_raporu.hesapsiz_belge}")
     if ekstre_raporu.bakiyesiz_belge:

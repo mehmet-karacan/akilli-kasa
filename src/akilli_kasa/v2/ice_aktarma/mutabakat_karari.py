@@ -35,9 +35,13 @@ from akilli_kasa.v2.hareket import (
     MutabakatKarari,
 )
 from akilli_kasa.v2.kimlik import DenetimOlayi
+from akilli_kasa.v2.personel import BordroKalemi, BordroOdemeEslesmesi
 
 #: Onaylanmis eslesmeden dogan olay turu.
 TRANSFER = "TRANSFER"
+
+#: Bordro-banka aday turu; transfer URETMEZ.
+BORDRO_BANKA = "BORDRO_BANKA"
 
 #: Denetim olayi turleri.
 OLAY_ONAY = "MUTABAKAT_ADAYI_ONAYLANDI"
@@ -97,7 +101,16 @@ class MutabakatKarariUygulayici:
         uretilen: str | None = None
         iptal = 0
         if karar == "ONAYLANDI":
-            uretilen, iptal = self._transferi_yaz(session, aday)
+            # Onayin ANLAMI aday turune gore degisir. Kart odemesinin
+            # iki ayagi tek bir transferdir; bordro ise bir transfer
+            # DEGILDIR: bordro odenecek tutari bildirir, banka girisi
+            # o odemenin gerceklestigini gosterir ve ikisi ayri
+            # nesnelerdir. Ikisini transfer gibi birlestirmek, bordroyu
+            # bir hesap gibi ele almak olurdu.
+            if aday.aday_turu == BORDRO_BANKA:
+                self._bordro_odemesini_bagla(session, aday)
+            else:
+                uretilen, iptal = self._transferi_yaz(session, aday)
 
         session.add(
             DenetimOlayi(
@@ -123,6 +136,46 @@ class MutabakatKarariUygulayici:
             uretilen_islem_uuid=uretilen,
             iptal_edilen_islem=iptal,
         )
+
+    def _bordro_odemesini_bagla(self, session: Session, aday: MutabakatAdayi) -> None:
+        """Bordro donemini, bankadaki maas girisiyle BAGLA.
+
+        Transfer uretilmez ve hicbir islem IPTAL edilmez: bordro
+        kaydi ile banka islemi ayri nesnelerdir ve ikisi de dogrudur.
+        Kurulan sey aralarindaki KANIT BAGIDIR.
+        """
+
+        bordro_id = session.scalar(
+            select(BordroKalemi.bordro_kaydi_id).where(
+                BordroKalemi.kaynak_kayit_id == aday.sol_kaynak_kayit_id
+            )
+        )
+        banka = self._islemi_bul(session, aday.sag_kaynak_kayit_id)
+        if bordro_id is None or banka is None:
+            raise KararHatasi("Bordro kaydi ya da banka islemi bulunamadi; baglanti kurulamaz.")
+        islem, ayak = banka
+
+        mevcut = session.scalar(
+            select(BordroOdemeEslesmesi.id).where(
+                BordroOdemeEslesmesi.bordro_kaydi_id == bordro_id,
+                BordroOdemeEslesmesi.islem_id == islem.id,
+            )
+        )
+        if mevcut is None:
+            session.add(
+                BordroOdemeEslesmesi(
+                    bordro_kaydi_id=bordro_id,
+                    islem_id=islem.id,
+                    eslesen_tutar=ayak.tutar,
+                    eslesme_yontemi="MANUEL_ONAY",
+                    eslesme_durumu="ONAYLANDI",
+                    olusturan_kullanici_id=self.kullanici_id,
+                )
+            )
+        # Kaynagi artik BILINEN bir gelir: genel gelir degil maas.
+        islem.olay_turu = "GELIR"
+        islem.durum = "ONAYLI"
+        session.flush()
 
     def _transferi_yaz(self, session: Session, aday: MutabakatAdayi) -> tuple[str | None, int]:
         """Iki tek ayakli islemi, iki ayakli bir TRANSFER'e birlestir."""

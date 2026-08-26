@@ -298,3 +298,94 @@ class TestMutabakatKarari:
         with pytest.raises(Exception, match="(?i)immutable|degistirilemez|update"):
             oturum.execute(text("UPDATE mutabakat_karari SET karar = 'REDDEDILDI'"))
             oturum.flush()
+
+
+class TestBordroBankaKarari:
+    """Bordro bir TRANSFER DEGILDIR.
+
+    Bordro odenecek tutari bildirir, banka girisi o odemenin
+    gerceklestigini gosterir; ikisi ayri nesnelerdir ve ikisi de
+    dogrudur. Transfer gibi birlestirmek, bordroyu bir hesap gibi ele
+    almak olurdu.
+    """
+
+    def _kur(self, oturum: Session) -> MutabakatAdayi:
+        _islem_kur(oturum, 1, 1, "+", "537.00")
+        oturum.execute(
+            text(
+                "INSERT INTO kisi (id, ad, soyad, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 'Mehmet', "
+                "'Karacan', 1, gen_random_uuid(), now(), 1)"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO personel (id, kisi_id, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 1, 1, "
+                "gen_random_uuid(), now(), 1)"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO istihdam (id, personel_id, kurum_id, durum, baslangic_tarihi, "
+                "versiyon_no, uuid, olusturulma_zamani, olusturan_kullanici_id) OVERRIDING "
+                "SYSTEM VALUE VALUES (1, 1, 1, 'AKTIF', DATE '2022-11-14', 1, "
+                "gen_random_uuid(), now(), 1)"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO bordro_kaydi (id, istihdam_id, kaynak_dosya_id, donem_yili, "
+                "donem_ayi, brut_kazanc, net_odenen, para_birimi, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 1, 1, 2026, 1, "
+                "1000.00, 537.00, 'TRY', gen_random_uuid(), now(), 1)"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO bordro_kalemi (bordro_kaydi_id, kaynak_kayit_id, sira_no, "
+                "kalem_turu, kalem_adi, tutar, para_birimi, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) VALUES (1, 2, 1, 'KAZANC', 'Aylik', 537.00, 'TRY', "
+                "gen_random_uuid(), now(), 1)"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO mutabakat_adayi (id, sol_kaynak_kayit_id, sag_kaynak_kayit_id, "
+                "aday_turu, skor, durum, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 2, 1, "
+                "'BORDRO_BANKA', 0.95, 'ACIK', 1, gen_random_uuid(), now(), 1)"
+            )
+        )
+        oturum.flush()
+        aday = oturum.scalar(select(MutabakatAdayi))
+        assert aday is not None
+        return aday
+
+    def test_transfer_uretmez_ve_islem_iptal_etmez(self, oturum: Session) -> None:
+        aday = self._kur(oturum)
+        sonuc = MutabakatKarariUygulayici(kullanici_id=1).uygula(oturum, aday, "ONAYLANDI")
+        oturum.flush()
+
+        assert sonuc.uretilen_islem_uuid is None
+        assert sonuc.iptal_edilen_islem == 0
+        assert oturum.scalar(select(Islem).where(Islem.olay_turu == "TRANSFER")) is None
+        # Banka islemi yerinde ve ONAYLI kaldi.
+        islem = oturum.get(Islem, 1)
+        assert islem is not None
+        assert islem.durum == "ONAYLI"
+
+    def test_bordro_ile_islem_arasinda_kanit_bagi_kurulur(self, oturum: Session) -> None:
+        aday = self._kur(oturum)
+        MutabakatKarariUygulayici(kullanici_id=1).uygula(oturum, aday, "ONAYLANDI")
+        oturum.flush()
+
+        bag = oturum.execute(
+            text(
+                "SELECT bordro_kaydi_id, islem_id, eslesen_tutar, eslesme_durumu "
+                "FROM bordro_odeme_eslesmesi"
+            )
+        ).one_or_none()
+        assert bag is not None
+        assert bag[0] == 1
+        assert bag[3] == "ONAYLANDI"

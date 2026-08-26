@@ -157,6 +157,26 @@ class HesapEkstresiProjeksiyonu:
                 bakiyesiz += 1
                 continue
 
+            celisen = int(alanlar.get("zincir_celisen_satir") or 0)
+            if celisen:
+                # **Zinciri celisen belgenin acilis/kapanis bakiyesi
+                # TURETILEMEZ.** Acilis, kronolojik ilk satirin
+                # bakiyesinden geri hesaplanir ve kapanis son satirdan
+                # okunur; aradaki zincir kopuksa bu iki ucun arasindaki
+                # satirlarin neti farki KAPATMAZ (invariant I-H1).
+                #
+                # Olculen gercek durum: bir Is Bankasi hesabinin IKI
+                # bakiyesi var (vadesiz ve ek hesap/KMH) ve hareketlerin
+                # bir kismi ek hesabi hareketlendiriyor. Tek zincirli
+                # model bu hesaba UYMUYOR; fark 79.662,80 cikiyor.
+                #
+                # Ekstre BASLIGI projelenmez ama satirlar KAYBOLMAZ:
+                # kaynak kaydi olarak duruyorlar ve canonical `islem`
+                # olarak zaten projeleniyorlar. Kaybedilen tek sey,
+                # dogrulanamayan bir acilis/kapanis iddiasidir.
+                bakiyesiz += 1
+                continue
+
             urun_id = urun_haritasi.get(dosya_id)
             hesap_id = hesap_haritasi.get(urun_id) if urun_id is not None else None
             if hesap_id is None:

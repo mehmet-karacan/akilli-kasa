@@ -22,7 +22,9 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from collections import Counter
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import Engine, create_engine, text
@@ -288,6 +290,54 @@ def _bicimle(deger: Decimal) -> str:
     return f"{deger:,.2f}" if deger != deger.to_integral_value() else f"{int(deger):,}"
 
 
+@dataclass(frozen=True, slots=True)
+class HareketKaybi:
+    """Legacy'de olup V2 kanitinda karsiligi olmayan hareketler."""
+
+    legacy_toplam: int
+    karsiligi_yok: int
+    aylara_gore: dict[str, int]
+
+
+def _hareket_kaybi(eski: Engine, yeni: Engine, tablo: str) -> HareketKaybi:
+    """Legacy hareketlerinin V2 kanitinda karsiligi var mi?
+
+    **Asil risk olcusu budur, dosya sayisi degil.** Ayni belge yeniden
+    indirildiginde farkli bayt uretir ve farkli bir sha256'ya sahip
+    olur; dosya kumelerini karsilastirmak bu yuzden kaybi OLDUGUNDAN
+    BUYUK gosterir. Kaybin gercek olcusu, legacy'de gorulen bir
+    hareketin V2 kanit zincirinde karsiliginin bulunup bulunmadigidir.
+
+    Karsilastirma (tarih, mutlak tutar) uzerinden ve COKLUK KORUNARAK
+    yapilir: ayni gun ayni tutarli iki harcama gercekten olur ve
+    kumeye cevirmek bunlari tek sayardi.
+    """
+
+    with eski.connect() as baglanti:
+        legacy = baglanti.execute(text(f"SELECT islem_zamani::date, abs(tutar) FROM {tablo}")).all()
+    with yeni.connect() as baglanti:
+        v2_satirlari = baglanti.execute(
+            text(
+                "SELECT islem_tarihi, abs(tutar) FROM kaynak_kayit "
+                "WHERE tutar IS NOT NULL AND islem_tarihi IS NOT NULL"
+            )
+        ).all()
+
+    havuz = Counter((str(tarih), str(tutar)) for tarih, tutar in v2_satirlari)
+    eksik: list[date] = []
+    for tarih, tutar in legacy:
+        anahtar = (str(tarih), str(tutar))
+        if havuz.get(anahtar, 0) > 0:
+            havuz[anahtar] -= 1
+        else:
+            eksik.append(tarih)
+    return HareketKaybi(
+        legacy_toplam=len(legacy),
+        karsiligi_yok=len(eksik),
+        aylara_gore=dict(sorted(Counter(f"{t.year}-{t.month:02d}" for t in eksik).items())),
+    )
+
+
 def calistir(eski_url: str, v2_url: str) -> int:
     eski = create_engine(eski_url)
     yeni = v2_engine_olustur(v2_url)
@@ -345,12 +395,28 @@ def calistir(eski_url: str, v2_url: str) -> int:
     print(f"  YALNIZ legacy'de        {ortusme.yalniz_eskide}")
     print(f"  yalniz V2'de            {ortusme.yalniz_v2de}")
 
+    print()
+    print("=== OLCULEN HAREKET KAYBI (asil risk) ===")
+    toplam_kayip = 0
+    for tablo, ad in (
+        ("hesap_ekstresi_satiri", "hesap hareketi"),
+        ("kart_ekstresi_satiri", "kart hareketi"),
+    ):
+        kayip = _hareket_kaybi(eski, yeni, tablo)
+        toplam_kayip += kayip.karsiligi_yok
+        print(
+            f"  {ad:16} legacy={kayip.legacy_toplam:5} "
+            f"V2 kanitinda karsiligi YOK={kayip.karsiligi_yok}"
+        )
+        if kayip.aylara_gore:
+            print(f"      aylara gore: {kayip.aylara_gore}")
+
     eski.dispose()
     yeni.dispose()
 
-    if ortusme.yalniz_eskide:
+    if toplam_kayip:
         aciklanmayan.append(
-            f"Legacy'de islenmis {ortusme.yalniz_eskide} dosya mevcut kaynak kokunde YOK"
+            f"Legacy'de gorulen {toplam_kayip} hareketin V2 kanitinda karsiligi YOK"
         )
 
     print()
@@ -359,10 +425,11 @@ def calistir(eski_url: str, v2_url: str) -> int:
         for ad in aciklanmayan:
             print(f"  - {ad}")
         print()
-        print("  Kaynak dosya farki icin karar gerekiyor: legacy'de islenmis")
-        print("  ama mevcut kaynak kokunde bulunmayan dosyalarin verisi V2'de")
-        print("  YENIDEN URETILEMEZ. Ya o dosyalar koke eklenecek ya da")
-        print("  kaybi acikca kabul edilecek. Bu karar otomatiklestirilemez.")
+        print("  Karsiligi olmayan hareketler, kaynak kokunde BULUNMAYAN")
+        print("  belgelerden gelir ve V2'de yeniden uretilemez. Ya o belgeler")
+        print("  koke eklenecek ya da kayip acikca kabul edilecek. Dosya kumesi")
+        print("  farki tek basina yaniltir: ayni belge yeniden indirildiginde")
+        print("  farkli sha256 uretir ve kaybi oldugundan buyuk gosterir.")
         return 1
 
     print("SONUC: Butun farklar aciklandi (G8.4).")
