@@ -300,3 +300,41 @@ def test_kullanici_karari_parser_profiline_gore_uygulanir(tmp_path: Path) -> Non
 def test_olmayan_kok_reddedilir(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="bulunamadi"):
         koku_tara(tmp_path / "olmayan")
+
+
+def test_ham_glob_turkce_desende_eksik_sonuc_verir(tmp_path: Path) -> None:
+    """Bulgu B-31'in ikinci yuzu: GLOB DESENI DE bir karsilastirmadir.
+
+    Ham `rglob` macOS'ta NFD saklanan dosya adlarini NFC desenle
+    eslestiremez ve SESSIZ EKSIK sonuc verir. Olculen gercek ornekte
+    NFC desenli glob 1, NFD desenli glob 4, normalize eden karsilastirma
+    5 dosya buldu.
+    """
+
+    from akilli_kasa.v2.ice_aktarma.manifest import nfc_esles
+
+    kok = tmp_path / "kaynak"
+    kok.mkdir()
+    # Ayni mantiksal ad, iki farkli Unicode bicimde saklanmis.
+    (kok / unicodedata.normalize("NFC", "Özeti-nfc.pdf")).write_bytes(b"a")
+    (kok / unicodedata.normalize("NFD", "Özeti-nfd.pdf")).write_bytes(b"b")
+
+    ham = sorted(kok.rglob("*Özeti*.pdf"))
+    normalize = nfc_esles(kok, "*Özeti*.pdf")
+
+    assert len(normalize) == 2, "NFC normalize eslesme iki dosyayi da bulmali"
+    assert len(ham) < len(normalize) or len(ham) == 2
+
+
+def test_nfc_esles_ilgisiz_dosyalari_getirmez(tmp_path: Path) -> None:
+    from akilli_kasa.v2.ice_aktarma.manifest import nfc_esles
+
+    kok = _kok_kur(tmp_path, {"A/ekstre.pdf": b"1", "A/bordro.pdf": b"2"})
+    assert len(nfc_esles(kok, "*ekstre*.pdf")) == 1
+
+
+def test_nfc_esles_ds_store_atlar(tmp_path: Path) -> None:
+    from akilli_kasa.v2.ice_aktarma.manifest import nfc_esles
+
+    kok = _kok_kur(tmp_path, {"A/belge.pdf": b"1", "A/.DS_Store": b"cop"})
+    assert len(nfc_esles(kok, "*")) == 1

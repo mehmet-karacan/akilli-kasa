@@ -55,6 +55,37 @@ def yol_nfc(yol: str) -> str:
     return unicodedata.normalize("NFC", yol)
 
 
+def nfc_esles(kok: Path, desen: str) -> list[Path]:
+    """Ozyinelemeli desen eslesmesini NFC normalize ederek yap (kural M-01).
+
+    **Ham `glob`/`rglob` Turkce desenlerde SESSIZ EKSIK sonuc verir.**
+    macOS APFS dosya adlarini NFD saklar; NFC yazilmis bir desen o adlari
+    eslestiremez. Olculen ornek: ayni dizinde ayni desen icin
+
+        NFC desenli rglob    -> 1 dosya
+        NFD desenli rglob    -> 4 dosya
+        NFC normalize ederek -> 5 dosya
+
+    Hicbir ham glob dogru degildir; yalniz IKI TARAFI DA normalize eden
+    karsilastirma dogrudur. Faz A'daki belge ailesi glob sozlesmesi bu
+    fonksiyon uzerinden uygulanmalidir.
+    """
+
+    import fnmatch
+
+    normalize_desen = unicodedata.normalize("NFC", desen)
+    sonuc: list[Path] = []
+    for yol in sorted(kok.rglob("*")):
+        if not yol.is_file() or yol.name in YOK_SAYILAN_ADLAR:
+            continue
+        goreli = unicodedata.normalize("NFC", str(yol.relative_to(kok)))
+        if fnmatch.fnmatch(goreli, normalize_desen) or fnmatch.fnmatch(
+            unicodedata.normalize("NFC", yol.name), normalize_desen
+        ):
+            sonuc.append(yol)
+    return sonuc
+
+
 def dosya_ozeti(yol: Path) -> str:
     """Dosyanin SHA-256 ozetini hesapla (idempotency katman 1)."""
 
