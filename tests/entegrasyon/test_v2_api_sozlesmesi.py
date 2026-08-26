@@ -275,3 +275,129 @@ class TestKanitDrilldown:
     def test_ham_metin_kanit_olarak_doner(self, istemci: TestClient) -> None:
         govde = istemci.get(f"{ONEK}/hareketler/{ISLEM_UUID}").json()
         assert "ORNEK ISYERI" in govde["kanitlar"][0]["ham_metin"]
+
+
+DOSYA_UUID_SORGUSU = "SELECT uuid FROM kaynak_dosya LIMIT 1"
+
+
+class TestUrunUclari:
+    def test_urun_listesi_hareket_sayisi_tasir(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/finansal-urunler").json()
+        assert len(govde["urunler"]) == 1
+        urun = govde["urunler"][0]
+        assert urun["uuid"] == URUN_UUID
+        # IPTAL islem sayilmaz.
+        assert urun["hareket_sayisi"] == 1
+
+    def test_urun_detayi_maskeli_referans_doner(self, istemci: TestClient) -> None:
+        """Karar K-09 - Tam referans HICBIR cevapta yer almaz."""
+
+        govde = istemci.get(f"{ONEK}/finansal-urunler/{URUN_UUID}").json()
+        assert govde["gorunen_ad"] == "KART_HESABI *7373"
+        for referans in govde["referanslar"]:
+            assert set(referans) == {"referans_turu", "referans_sonu"}
+            assert len(referans["referans_sonu"]) == 4
+
+    def test_urun_detayi_iptal_islemi_saymaz(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/finansal-urunler/{URUN_UUID}").json()
+        ozet = govde["hareket_ozeti"]
+        assert ozet["hareket_sayisi"] == 1
+        assert ozet["cikis_toplami"] == "250.00"
+
+    def test_bilinmeyen_urun_detayi_hata_doner(self, istemci: TestClient) -> None:
+        cevap = istemci.get(f"{ONEK}/finansal-urunler/00000000-0000-0000-0000-000000000000")
+        assert cevap.status_code == 404
+        assert cevap.json()["hata"]["kod"] == "URUN_BULUNAMADI"
+
+
+class TestKaynakUclari:
+    def _dosya_uuid(self, istemci: TestClient) -> str:
+        govde = istemci.get(f"{ONEK}/importlar").json()
+        assert govde["importlar"]
+        return govde["importlar"][0]["uuid"]
+
+    def test_import_listesi_durum_dagilimi_tasir(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/importlar").json()
+        assert govde["toplam"] == 1
+        assert govde["durum_dagilimi"] == {"TAMAMLANDI": 1}
+        assert govde["importlar"][0]["belge_ailesi"] == "KART_EKSTRESI_PDF"
+
+    def test_import_durum_filtresi_calisir(self, istemci: TestClient) -> None:
+        bos = istemci.get(f"{ONEK}/importlar", params={"durum": "KARANTINA"}).json()
+        assert bos["importlar"] == []
+        # Toplam ve dagilim FILTREDEN ETKILENMEZ; kapsam gizlenmez.
+        assert bos["toplam"] == 1
+
+    def test_kaynak_detayi_gercek_dosya_adi_tasimaz(self, istemci: TestClient) -> None:
+        """Kural A-06 - P3 alanlar HICBIR cevapta yer almaz."""
+
+        import_govdesi = istemci.get(f"{ONEK}/importlar").json()
+        assert import_govdesi["importlar"]
+        # Dosya uuid'ini dogrudan sorgudan al.
+        from sqlalchemy import text as sql
+
+        oturum = next(istemci.app.dependency_overrides[v2_oturumu]())
+        dosya_uuid = oturum.execute(sql(DOSYA_UUID_SORGUSU)).scalar()
+
+        govde = istemci.get(f"{ONEK}/kaynaklar/{dosya_uuid}").json()
+        assert govde["gorunen_ad"] == "Kart [00000001]"
+        metin = json.dumps(govde)
+        assert "orijinal_ad" not in metin
+        assert "saklanan_yol" not in metin
+        # Tam sha256 de bir kimlikleyicidir; yalniz onod doner.
+        assert len(govde["icerik_ozeti_onodu"]) == 12
+
+    def test_kaynak_detayi_guncel_islemeyi_isaretler(self, istemci: TestClient) -> None:
+        """Kanit zinciri APPEND_ONLY; hangi kosu canonical akista, gorunur."""
+
+        from sqlalchemy import text as sql
+
+        oturum = next(istemci.app.dependency_overrides[v2_oturumu]())
+        dosya_uuid = oturum.execute(sql(DOSYA_UUID_SORGUSU)).scalar()
+
+        govde = istemci.get(f"{ONEK}/kaynaklar/{dosya_uuid}").json()
+        guncel = [i for i in govde["islemeler"] if i["guncel_mi"]]
+        assert len(guncel) == 1
+        assert guncel[0]["isleyici_surumu"] == "3.0"
+
+    def test_bilinmeyen_kaynak_hata_doner(self, istemci: TestClient) -> None:
+        cevap = istemci.get(f"{ONEK}/kaynaklar/00000000-0000-0000-0000-000000000000")
+        assert cevap.status_code == 404
+        assert cevap.json()["hata"]["kod"] == "KAYNAK_BULUNAMADI"
+
+
+class TestDashboard:
+    def test_hesaplanamayan_deger_null_doner_ve_gerekce_tasir(self, istemci: TestClient) -> None:
+        """Eksik veriden toplam UYDURULMAZ; neden hesaplanamadigi soylenir."""
+
+        govde = istemci.get(f"{ONEK}/dashboard").json()
+        assert govde["varlik_ozeti"]["toplam_borc"] is None
+        assert govde["varlik_ozeti"]["net_varlik"] is None
+        alanlar = {not_u["alan"] for not_u in govde["kapsam"]}
+        assert {"toplam_borc", "net_varlik"} <= alanlar
+        for not_u in govde["kapsam"]:
+            assert not_u["neden"]
+
+    def test_iptal_islem_donem_ozetine_girmez(self, istemci: TestClient) -> None:
+        govde = istemci.get(
+            f"{ONEK}/dashboard",
+            params={"donem_baslangici": "2026-01-01", "donem_bitisi": "2026-12-31"},
+        ).json()
+        assert govde["donem_ozeti"]["donem_gideri"] == "250.00"
+
+    def test_ters_donem_reddedilir(self, istemci: TestClient) -> None:
+        cevap = istemci.get(
+            f"{ONEK}/dashboard",
+            params={"donem_baslangici": "2026-12-01", "donem_bitisi": "2026-01-01"},
+        )
+        assert cevap.status_code == 400
+        assert cevap.json()["hata"]["kod"] == "GECERSIZ_TARIH_ARALIGI"
+
+    def test_eski_donem_reddedilmez(self, istemci: TestClient) -> None:
+        """Karar K-08."""
+
+        cevap = istemci.get(
+            f"{ONEK}/dashboard",
+            params={"donem_baslangici": "2019-01-01", "donem_bitisi": "2019-12-31"},
+        )
+        assert cevap.status_code == 200

@@ -14,7 +14,13 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from akilli_kasa.v2.api.hatalar import ApiHatasi, api_hatasi_isleyici
-from akilli_kasa.v2.api.uclar import hareketler
+from akilli_kasa.v2.api.uclar import (
+    dashboard,
+    hareketler,
+    kaynaklar,
+    krediler,
+    urunler,
+)
 
 #: API yuzey oneki.
 ONEK = "/api/v2"
@@ -32,7 +38,11 @@ def v2_uygulamasi_olustur() -> FastAPI:
         ),
     )
     uygulama.add_exception_handler(ApiHatasi, api_hatasi_isleyici)
+    uygulama.include_router(dashboard.router, prefix=ONEK)
     uygulama.include_router(hareketler.router, prefix=ONEK)
+    uygulama.include_router(kaynaklar.router, prefix=ONEK)
+    uygulama.include_router(krediler.router, prefix=ONEK)
+    uygulama.include_router(urunler.router, prefix=ONEK)
     return uygulama
 
 

@@ -1,0 +1,259 @@
+"""Genel bakis ucu (API sozlesmesi 3.1).
+
+**Bu ucun en onemli ozelligi, HESAPLAYAMADIGINI SOYLEMESIDIR.**
+
+Bir ozet ekrani hesaplanamayan bir degeri sifir gostererek ya da eksik
+veriden bir toplam uydurarak "calisiyor" gorunebilir; finans ekraninda
+bu, sessizce yanlis bilgi vermektir. Bu yuzden her ozet alani `null`
+olabilir ve `kapsam` blogu hangi degerin NEDEN hesaplanamadigini
+soyler.
+
+Ayrica donem gideri, mutabakati henuz ONAYLANMAMIS transfer adaylarini
+icerir ve bu etki ayrica raporlanir: kart borcu odemesi bir gider degil
+transferdir, ama iki ayagi birlestirilene kadar tek yonlu bir cikis
+olarak durur (invariant I-C2).
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from akilli_kasa.v2.api.bagimliliklar import v2_oturumu
+from akilli_kasa.v2.api.hatalar import ApiHatasi, HataKodu
+from akilli_kasa.v2.api.tazelik import veri_tazeligi
+from akilli_kasa.v2.api.tipler import Donem, Para, V2Sema, VeriTazeligi
+from akilli_kasa.v2.hareket import Islem, IslemAyagi, IslemKaynagi, MutabakatAdayi
+from akilli_kasa.v2.hesap_kaniti import HesapEkstresi
+from akilli_kasa.v2.kart_kaniti import KartEkstresi
+from akilli_kasa.v2.kurum_urun import BankaHesabi, FinansalUrun
+
+router = APIRouter(tags=["dashboard"])
+
+GIZLI_DURUMLAR = ("IPTAL",)
+
+#: Transfer olarak yeniden siniflandirilmayi bekleyen aday turu.
+TRANSFER_ADAY_TURU = "KART_ODEMESI"
+
+
+class DonemOzeti(V2Sema):
+    """Donem gelir/gider ozeti.
+
+    `transferler_dahil` alani bir uyari degil bir OLCUMDUR: onaylanmamis
+    transfer adaylari gideri sisirir ve bunun buyuklugu bilinir.
+    """
+
+    donem_geliri: Para
+    donem_gideri: Para
+    para_birimi: str
+    transfer_adayi_sayisi: int
+    transfer_adayi_tutari: Para
+
+
+class VarlikOzeti(V2Sema):
+    """Varlik ve borc ozeti. Hesaplanamayan deger `null` doner."""
+
+    toplam_varlik: Para | None
+    toplam_borc: Para | None
+    net_varlik: Para | None
+    para_birimi: str
+
+
+class KapsamNotu(V2Sema):
+    """Hesaplanamayan bir degerin gerekcesi."""
+
+    alan: str
+    neden: str
+
+
+class DashboardCevabi(V2Sema):
+    """Genel bakis cevabi."""
+
+    donem: Donem
+    varlik_ozeti: VarlikOzeti
+    donem_ozeti: DonemOzeti
+    kapsam: tuple[KapsamNotu, ...]
+    veri_tazeligi: VeriTazeligi
+
+
+def _yil_araligi(bugun: date) -> tuple[date, date]:
+    return date(bugun.year, 1, 1), date(bugun.year, 12, 31)
+
+
+@router.get("/dashboard", response_model=DashboardCevabi)
+def dashboard(
+    oturum: Annotated[Session, Depends(v2_oturumu)],
+    donem_baslangici: Annotated[date | None, Query()] = None,
+    donem_bitisi: Annotated[date | None, Query()] = None,
+) -> DashboardCevabi:
+    """Genel bakis ozetini dondur.
+
+    Varsayilan donem icinde bulunulan yildir; bu bir SUNUM TERCIHIDIR
+    ve daha eski bir donem istenirse istek reddedilmez (karar K-08).
+    """
+
+    varsayilan_bas, varsayilan_bit = _yil_araligi(date.today())
+    bas = donem_baslangici or varsayilan_bas
+    bit = donem_bitisi or varsayilan_bit
+    if bit < bas:
+        raise ApiHatasi(
+            HataKodu.GECERSIZ_TARIH_ARALIGI,
+            "Bitis tarihi baslangictan once olamaz.",
+            durum_kodu=400,
+        )
+
+    kapsam: list[KapsamNotu] = []
+    varlik = _varliklari_hesapla(oturum, kapsam)
+    donem = _donemi_hesapla(oturum, bas, bit)
+
+    return DashboardCevabi(
+        donem=Donem(baslangic=bas, bitis=bit),
+        varlik_ozeti=varlik,
+        donem_ozeti=donem,
+        kapsam=tuple(kapsam),
+        veri_tazeligi=veri_tazeligi(oturum),
+    )
+
+
+def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzeti:
+    """Varlik ve borcu PROJELENMIS ekstre bakiyelerinden hesapla.
+
+    Bakiye bir hareket toplami DEGILDIR: hareketlerden bakiye turetmek
+    icin acilis bakiyesinin bilinmesi gerekir ve o da yalniz bakiye
+    zinciri kanitlanmis ekstrelerde vardir. Ekstresi projelenmemis bir
+    hesabin bakiyesi BILINMEZ ve sifir SAYILMAZ.
+    """
+
+    hesap_toplam = oturum.execute(
+        select(
+            func.count(func.distinct(HesapEkstresi.banka_hesabi_id)),
+            func.coalesce(func.sum(HesapEkstresi.kapanis_bakiyesi), 0),
+        ).select_from(HesapEkstresi)
+    ).one()
+    ekstreli_hesap, varlik_toplami = hesap_toplam
+
+    toplam_hesap = oturum.scalar(select(func.count()).select_from(BankaHesabi)) or 0
+    if ekstreli_hesap < toplam_hesap:
+        kapsam.append(
+            KapsamNotu(
+                alan="toplam_varlik",
+                neden=(
+                    f"{toplam_hesap} banka hesabindan {ekstreli_hesap} tanesinin "
+                    "bakiye zinciri kanitlanmis ekstresi var. Ekstresi olmayan "
+                    "hesabin bakiyesi BILINMEZ ve sifir sayilmaz."
+                ),
+            )
+        )
+
+    kart_ekstresi_sayisi = oturum.scalar(select(func.count()).select_from(KartEkstresi)) or 0
+    borc: Decimal | None = None
+    if kart_ekstresi_sayisi:
+        borc = Decimal(
+            str(oturum.scalar(select(func.coalesce(func.sum(KartEkstresi.donem_borcu), 0))) or 0)
+        )
+    else:
+        kart_sayisi = oturum.scalar(
+            select(func.count())
+            .select_from(FinansalUrun)
+            .where(FinansalUrun.urun_turu == "KART_HESABI")
+        )
+        kapsam.append(
+            KapsamNotu(
+                alan="toplam_borc",
+                neden=(
+                    f"{kart_sayisi} kart hesabi var ama hicbirinin ekstresi "
+                    "projelenmedi: kart ekstresi satiri bir kart kimligi ister, "
+                    "kart ise kart hamili kisisini ister ve kisi cozumlemesi "
+                    "MANUEL ONAY KAPISIDIR (dogrulama V-B2)."
+                ),
+            )
+        )
+
+    varlik = Decimal(str(varlik_toplami or 0)) if ekstreli_hesap else None
+    net = (varlik - borc) if (varlik is not None and borc is not None) else None
+    if net is None:
+        kapsam.append(
+            KapsamNotu(
+                alan="net_varlik",
+                neden="Varlik ya da borc bilinmeden net varlik HESAPLANAMAZ.",
+            )
+        )
+    return VarlikOzeti(
+        toplam_varlik=varlik,
+        toplam_borc=borc,
+        net_varlik=net,
+        para_birimi="TRY",
+    )
+
+
+def _donemi_hesapla(oturum: Session, bas: date, bit: date) -> DonemOzeti:
+    """Donem gelir ve giderini hesapla.
+
+    Transferler K-05 geregi gelir/gidere GIRMEZ. Ama bir kart borcu
+    odemesi, karsi ayagi baska belgede oldugu icin henuz TRANSFER
+    etiketi tasimaz; tek yonlu bir cikis olarak durur ve gideri sisirir.
+    Bu etkinin BUYUKLUGU olculur ve raporlanir; gizlenmez.
+    """
+
+    def toplam(yon: str) -> Decimal:
+        deger = oturum.scalar(
+            select(func.coalesce(func.sum(IslemAyagi.tutar), 0))
+            .join(Islem, Islem.id == IslemAyagi.islem_id)
+            .where(
+                IslemAyagi.yon == yon,
+                Islem.durum.not_in(GIZLI_DURUMLAR),
+                Islem.olay_turu != "TRANSFER",
+                Islem.olay_tarihi >= bas,
+                Islem.olay_tarihi <= bit,
+            )
+        )
+        return Decimal(str(deger or 0))
+
+    aday_sayisi = (
+        oturum.scalar(
+            select(func.count())
+            .select_from(MutabakatAdayi)
+            .where(
+                MutabakatAdayi.durum == "ACIK",
+                MutabakatAdayi.aday_turu == TRANSFER_ADAY_TURU,
+            )
+        )
+        or 0
+    )
+    aday_tutari = _aday_tutari(oturum, bas, bit)
+
+    return DonemOzeti(
+        donem_geliri=toplam("+"),
+        donem_gideri=toplam("-"),
+        para_birimi="TRY",
+        transfer_adayi_sayisi=aday_sayisi,
+        transfer_adayi_tutari=aday_tutari,
+    )
+
+
+def _aday_tutari(oturum: Session, bas: date, bit: date) -> Decimal:
+    """Onaylanmamis transfer adaylarinin donem icindeki cikis tutari."""
+
+    deger = oturum.scalar(
+        select(func.coalesce(func.sum(IslemAyagi.tutar), 0))
+        .join(Islem, Islem.id == IslemAyagi.islem_id)
+        .join(IslemKaynagi, IslemKaynagi.islem_id == Islem.id)
+        .join(
+            MutabakatAdayi,
+            MutabakatAdayi.sol_kaynak_kayit_id == IslemKaynagi.kaynak_kayit_id,
+        )
+        .where(
+            MutabakatAdayi.durum == "ACIK",
+            MutabakatAdayi.aday_turu == TRANSFER_ADAY_TURU,
+            IslemAyagi.yon == "-",
+            Islem.durum.not_in(GIZLI_DURUMLAR),
+            Islem.olay_tarihi >= bas,
+            Islem.olay_tarihi <= bit,
+        )
+    )
+    return Decimal(str(deger or 0))
