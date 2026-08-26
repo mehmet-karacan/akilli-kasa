@@ -15,6 +15,10 @@ import sys
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from akilli_kasa.v2.ice_aktarma.ekstre_projeksiyonu import (
+    HesapEkstresiProjeksiyonu,
+    ekstre_sayaclari,
+)
 from akilli_kasa.v2.ice_aktarma.hareket_projeksiyonu import (
     HareketProjeksiyonu,
     hareket_sayaclari,
@@ -54,6 +58,7 @@ def calistir(db_url: str) -> int:
         onceki = domain_sayaclari(session)
         onceki_urun = urun_sayaclari(session)
         onceki_hareket = hareket_sayaclari(session)
+        onceki_ekstre = ekstre_sayaclari(session)
 
     with fabrika() as session:
         rapor = BordroProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
@@ -70,9 +75,14 @@ def calistir(db_url: str) -> int:
         session.commit()
 
     with fabrika() as session:
+        ekstre_raporu = HesapEkstresiProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
+        session.commit()
+
+    with fabrika() as session:
         sonraki = domain_sayaclari(session)
         sonraki_urun = urun_sayaclari(session)
         sonraki_hareket = hareket_sayaclari(session)
+        sonraki_ekstre = ekstre_sayaclari(session)
     engine.dispose()
 
     print("=== BORDRO PROJEKSIYONU ===")
@@ -104,12 +114,27 @@ def calistir(db_url: str) -> int:
     print(f"  eskimis islem IPTAL        {hareket_raporu.iptal_edilen}")
 
     print()
+    print("=== HESAP EKSTRESI PROJEKSIYONU ===")
+    for anahtar, adet in sorted(ekstre_raporu.uretilen.items()):
+        print(f"  uretilen {anahtar:24} {adet}")
+    print(f"  zaten var                      {ekstre_raporu.zaten_var}")
+    print(f"  bakiye zinciri kanitsiz belge  {ekstre_raporu.bakiyesiz_belge}")
+    print(f"  donemi okunamayan belge        {ekstre_raporu.donemsiz_belge}")
+    print(f"  hesabi cozulemeyen belge       {ekstre_raporu.hesapsiz_belge}")
+    if ekstre_raporu.bakiyesiz_belge:
+        print()
+        print("  NOT: Bakiye zinciri kanitlanamayan ekstreler PROJELENMEDI.")
+        print("       Acilis bakiyesi uydurulmadi; satirlar kaynak kaniti")
+        print("       olarak yerinde duruyor ve kaybolmadi.")
+
+    print()
     print("=== DOMAIN SAYACLARI ===")
     yeni_toplam = 0
     for once, sonra in (
         (onceki, sonraki),
         (onceki_urun, sonraki_urun),
         (onceki_hareket, sonraki_hareket),
+        (onceki_ekstre, sonraki_ekstre),
     ):
         for anahtar in sorted(sonra):
             artis = sonra[anahtar] - once[anahtar]

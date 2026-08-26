@@ -167,6 +167,26 @@ KANIT_KONTROLLERI: tuple[Kontrol, ...] = (
         "JOIN yukumluluk y ON y.id = d.yukumluluk_id "
         "WHERE d.kaynak_kayit_id IS NULL AND y.kaynak_kayit_id IS NULL",
     ),
+    Kontrol(
+        "I-H1",
+        "Ekstre satirlarinin neti acilis/kapanis farkina esit degil",
+        # Bu, ekstre projeksiyonunun TEK GERCEK DOGRULAMASIDIR: acilis
+        # bakiyesi bakiye zincirinden turetilir, kapanis belgenin
+        # bildirdigi bakiyeyle karsilastirilir ve aradaki butun
+        # satirlarin isaretli toplami bu farki KAPATMAK ZORUNDADIR.
+        # Yon cozumlemesi ya da bir satirin dusmesi durumunda burasi
+        # sifir olmaz.
+        """
+        SELECT count(*) FROM (
+            SELECT he.id
+            FROM hesap_ekstresi he
+            JOIN hesap_ekstresi_satiri s ON s.hesap_ekstresi_id = he.id
+            GROUP BY he.id, he.acilis_bakiyesi, he.kapanis_bakiyesi
+            HAVING sum(CASE WHEN s.yon = '+' THEN s.tutar ELSE -s.tutar END)
+                   <> he.kapanis_bakiyesi - he.acilis_bakiyesi
+        ) AS tutarsiz
+        """,
+    ),
 )
 
 #: Kaynak zinciri butunlugu (Faz E'ye ozel).
