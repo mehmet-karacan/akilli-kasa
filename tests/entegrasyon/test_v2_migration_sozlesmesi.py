@@ -439,3 +439,38 @@ def test_yetki_matrisi_metadata_ile_tutarlidir() -> None:
     assert set(matris) == set(Base.metadata.tables)
     for tablo_adi in immutable_tablolar():
         assert matris[tablo_adi] == {"SELECT", "INSERT"}
+
+
+# --- G7 invariant kontrolleri -----------------------------------------------
+
+
+def test_invariant_kontrolleri_gecerli_sql_uretir(sema: Connection) -> None:
+    """G7 - Butun invariant sorgulari calisabilmelidir.
+
+    Sorgu yazim hatasi kontrolun SESSIZCE ATLANMASINA yol acar; bu test
+    her sorgunun gercekten calistigini dogrular.
+    """
+
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    from v2_invariant_kontrolu import KONTROL_GRUPLARI
+
+    for _grup, kontroller in KONTROL_GRUPLARI:
+        for kontrol in kontroller:
+            sonuc = sema.execute(text(kontrol.sorgu)).scalar_one()
+            assert sonuc == 0, f"{kontrol.kimlik} bos semada sifir dondurmeli"
+
+
+def test_invariant_kontrolleri_kanit_kapsamini_icerir() -> None:
+    """G7.6 mimarinin temel ilkesinin sinamasidir ve ATLANAMAZ."""
+
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    from v2_invariant_kontrolu import KANIT_KONTROLLERI
+
+    kimlikler = {kontrol.kimlik for kontrol in KANIT_KONTROLLERI}
+    assert {"G7.6", "G7.7", "G7.8"} <= kimlikler
