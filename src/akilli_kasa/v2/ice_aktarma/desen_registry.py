@@ -299,3 +299,91 @@ def kayitli_anahtarlar() -> tuple[str, ...]:
     """Kayitli desen anahtarlarini sirali dondur."""
 
     return tuple(sorted(_DESENLER))
+
+
+# --- Kuruma ozel desenler (Faz D) -------------------------------------------
+#
+# Bu desenler kurum belgelerinin YAPISINI tanimlar; gercek deger icermez.
+
+kaydet(
+    "HALKBANK_ACCOUNT_DETECTOR",
+    r"(?:HALKBANK|T\.\s*HALK\s*BANKASI)",
+    "Halkbank hesap ekstresi kurum capasi.",
+    bayraklar=re.IGNORECASE | re.DOTALL,
+    ornekler=("HALKBANK", "T. HALK BANKASI"),
+    karsi_ornekler=("ORNEK BANKA",),
+)
+
+kaydet(
+    "ISBANK_ACCOUNT_DETECTOR",
+    r"(?:TÜRKİYE\s*İŞ\s*BANKASI|İŞBANK|ISBANK)",
+    "Is Bankasi hesap ekstresi kurum capasi.",
+    bayraklar=re.IGNORECASE | re.DOTALL,
+    ornekler=("TÜRKİYE İŞ BANKASI", "İŞBANK"),
+    karsi_ornekler=("ORNEK BANKA",),
+)
+
+kaydet(
+    "ETIKETLI_ALAN",
+    r"^\s*(?P<etiket>[^:\n]{2,60}?)\s*:\s*(?P<deger>.*?)\s*$",
+    "Belge basligindaki 'Etiket : Deger' satiri. Halkbank ve Is Bankasi "
+    "basliklarinin ortak bicimidir.",
+    bayraklar=re.MULTILINE,
+    ornekler=("Hesap No :1234", "IBAN : TR12 0006 4000"),
+    karsi_ornekler=("bu satirda etiket yok",),
+    loglanabilir=False,
+)
+
+kaydet(
+    "HB_ROW_START",
+    r"^\s*(?P<gun>\d{1,2})[-./](?P<ay>\d{1,2})[-./](?P<yil>\d{4})\s+(?P<kalan>.+)$",
+    "Halkbank hesap ekstresi hareket satiri baslangici. Aciklama bir "
+    "sonraki tarih satirina kadar cok satirli blok olarak toplanir.",
+    bayraklar=re.MULTILINE,
+    ornekler=("01-01-2026 250,00 1.000,00 ORNEK ISYERI",),
+    karsi_ornekler=("ORNEK ISYERI 250,00",),
+    loglanabilir=False,
+)
+
+kaydet(
+    "ISBANK_ROW_START",
+    r"^\s*(?P<gun>\d{1,2})/(?P<ay>\d{1,2})/(?P<yil>\d{4})"
+    r"(?:-(?P<saat>[01]\d|2[0-3]):(?P<dakika>[0-5]\d)(?::(?P<saniye>[0-5]\d))?)?"
+    r"\s+(?P<kalan>.+)$",
+    "Is Bankasi hesap ozeti hareket satiri. Saat bilgisi belgede varsa korunur; yoksa UYDURULMAZ.",
+    bayraklar=re.MULTILINE,
+    ornekler=(
+        "19/08/2026-09:56:39 AN 250,00 1.000,00 ORNEK",
+        "19/08/2026 250,00 1.000,00 ORNEK",
+    ),
+    karsi_ornekler=("ORNEK 19/08/2026",),
+    loglanabilir=False,
+)
+
+kaydet(
+    "SATIR_TUTARI",
+    r"(?<![\d.,])-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])",
+    "Hareket satirindaki tam ondalikli Turkce tutar. Iki ondalik ZORUNLU: "
+    "aksi halde referans numaralari ve tarih parcalari tutar sanilir.",
+    ornekler=("1.234,56", "-250,00", "0,00"),
+    karsi_ornekler=("2026", "1.234", "12,3"),
+    loglanabilir=False,
+)
+
+kaydet(
+    "ISBANK_CARD_SECTION",
+    r"^\s*(?:(?P<form>SANAL|EK)\s+)?KART\s+NO\s*:\s*"
+    r"(?P<kart>\d{4}(?:\s*(?:\*|x|X|\d)){8,20})"
+    r"(?:\s+(?P<hamil>[A-ZÇĞİÖŞÜ .\'-]{3,80}))?\s*$",
+    "Is Bankasi kart ekstresi BOLUM BASLIGI. Eslesen kart baglami bir "
+    "sonraki kart basligina kadar butun hareket satirlarina TASINIR "
+    "(karar K-06, bulgu B-12).",
+    bayraklar=re.IGNORECASE | re.MULTILINE,
+    ornekler=(
+        "KART NO : 4506 **** **** 1234",
+        "EK KART NO : 4506 **** **** 5678 ORNEK KISI",
+        "SANAL KART NO : 4506 **** **** 9012",
+    ),
+    karsi_ornekler=("KART NO :",),
+    loglanabilir=False,
+)
