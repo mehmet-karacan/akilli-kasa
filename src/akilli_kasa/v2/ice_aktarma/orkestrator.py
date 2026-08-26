@@ -218,14 +218,25 @@ class ImportOrkestratoru:
     kok: Path
     registry: IceAktarmaRegistry
 
-    def _cikarici_sec(self, yol: Path) -> PdfSayfaCikarici | GorselCikarici | None:
-        for cikarici in (PdfSayfaCikarici(), GorselCikarici()):
+    def _cikarici_sec(
+        self, yol: Path, duzen_modu: bool = False
+    ) -> PdfSayfaCikarici | GorselCikarici | None:
+        """Dosya turune uygun cikariciyi sec.
+
+        Bazi parser'lar (bordro, ucret bildirimi) coklu kolonlu belge
+        okur ve DUZEN MODU gerektirir; aksi halde etiket-deger eslesmesi
+        kaybolur.
+        """
+
+        for cikarici in (PdfSayfaCikarici(duzen_modu=duzen_modu), GorselCikarici()):
             if cikarici.destekler_mi(yol):
                 return cikarici
         return None
 
-    def _sayfalari_cikar(self, yol: Path) -> tuple[list[SayfaMetni], Ihlal | None]:
-        cikarici = self._cikarici_sec(yol)
+    def _sayfalari_cikar(
+        self, yol: Path, duzen_modu: bool = False
+    ) -> tuple[list[SayfaMetni], Ihlal | None]:
+        cikarici = self._cikarici_sec(yol, duzen_modu)
         if cikarici is None:
             return [], None
         try:
@@ -288,7 +299,8 @@ class ImportOrkestratoru:
             return _rapor(DosyaSonucu.PARSER_YOK)
 
         yol = self.kok / kayit.goreli_yol
-        sayfalar, cikarim_ihlali = self._sayfalari_cikar(yol)
+        duzen_modu = bool(getattr(parser, "duzen_modu_gerekli", False))
+        sayfalar, cikarim_ihlali = self._sayfalari_cikar(yol, duzen_modu)
         if cikarim_ihlali is not None:
             return _rapor(DosyaSonucu.KARANTINA, ihlaller=(cikarim_ihlali,))
 

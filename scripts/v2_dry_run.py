@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from akilli_kasa.v2.ice_aktarma.cikarici import OcrAraciEksik
@@ -33,6 +34,7 @@ from akilli_kasa.v2.ice_aktarma.orkestrator import (
     rapor_metni,
 )
 from akilli_kasa.v2.ice_aktarma.registry import VARSAYILAN_REGISTRY
+from akilli_kasa.v2.parserlar.kayit import parserlari_kaydet
 
 
 def calistir(kok: Path, manifest_yolu: Path) -> int:
@@ -59,6 +61,9 @@ def calistir(kok: Path, manifest_yolu: Path) -> int:
         print("  MANIFEST KAPISI KAPALI (G3.4)")
         return 1
 
+    # Ekran goruntusu snapshot'lari belgede tarih tasimadiginda gozlem
+    # zamanini ICE_AKTARMA_BAGLAMI olarak bu andan alir (kural V-S1).
+    parserlari_kaydet(VARSAYILAN_REGISTRY, datetime.now(UTC))
     orkestrator = ImportOrkestratoru(kok=kok, registry=VARSAYILAN_REGISTRY)
     try:
         rapor = orkestrator.dry_run(manifest, karsilastirma)
