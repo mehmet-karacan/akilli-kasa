@@ -1,0 +1,30 @@
+/**
+ * /api/v2 uc tanimlari.
+ *
+ * Uc yollari TEK YERDE durur; bir ekran kendi URL'sini elle kurarsa
+ * sozlesme degistiginde hangi ekranlarin kirildigi bilinemez.
+ */
+
+export const TABAN = "/api/v2";
+
+export const UCLAR = {
+  dashboard: (sorgu) => yolKur("/dashboard", sorgu),
+  hareketler: (sorgu) => yolKur("/hareketler", sorgu),
+  hareket: (uuid) => `${TABAN}/hareketler/${encodeURIComponent(uuid)}`,
+  urunler: () => `${TABAN}/finansal-urunler`,
+  urun: (uuid) => `${TABAN}/finansal-urunler/${encodeURIComponent(uuid)}`,
+  kredi: (uuid) => `${TABAN}/krediler/${encodeURIComponent(uuid)}`,
+  kaynak: (uuid) => `${TABAN}/kaynaklar/${encodeURIComponent(uuid)}`,
+  importlar: (sorgu) => yolKur("/importlar", sorgu),
+};
+
+function yolKur(yol, sorgu) {
+  const parametreler = new URLSearchParams();
+  for (const [anahtar, deger] of Object.entries(sorgu || {})) {
+    if (deger !== undefined && deger !== null && deger !== "") {
+      parametreler.set(anahtar, String(deger));
+    }
+  }
+  const kuyruk = parametreler.toString();
+  return kuyruk ? `${TABAN}${yol}?${kuyruk}` : `${TABAN}${yol}`;
+}

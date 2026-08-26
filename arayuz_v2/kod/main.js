@@ -1,0 +1,110 @@
+/**
+ * Uygulama girisi ve yonlendirme.
+ *
+ * Kural F-01: Native ES modules kullanilir; bundle araci ZORUNLU
+ * DEGILDIR (risk R-03). Yerel-once bir uygulamanin calismasi bir
+ * derleme adimina bagli olmamalidir.
+ */
+
+import { ApiHatasi } from "./api/istemci.js";
+import { belgeMerkeziCiz } from "./ekran/belge-merkezi.js";
+import { genelBakisCiz } from "./ekran/genel-bakis.js";
+import { hareketlerCiz } from "./ekran/hareketler.js";
+import { urunlerCiz } from "./ekran/finansal-urunler.js";
+import { urunDetayCiz } from "./ekran/urun-detay.js";
+import { anaIcerigeOdaklan, duyur } from "./yardimci/erisilebilirlik.js";
+
+const VARSAYILAN_YOL = "#/genel-bakis";
+
+/** Klavye kisayollari: `g` sonra bir harf. */
+const GIT_KISAYOLLARI = {
+  g: "#/genel-bakis",
+  h: "#/hareketler",
+  u: "#/urunler",
+  b: "#/belgeler",
+};
+
+let gitBekleniyor = false;
+
+async function yonlendir() {
+  const kap = document.getElementById("ekran");
+  const yol = window.location.hash || VARSAYILAN_YOL;
+  gezinmeyiIsaretle(yol);
+
+  try {
+    if (yol.startsWith("#/urunler/")) {
+      await urunDetayCiz(kap, yol.slice("#/urunler/".length));
+    } else if (yol.startsWith("#/urunler")) {
+      await urunlerCiz(kap, {
+        urunSecildi: (uuid) => {
+          window.location.hash = `#/urunler/${uuid}`;
+        },
+      });
+    } else if (yol.startsWith("#/hareketler")) {
+      await hareketlerCiz(kap);
+    } else if (yol.startsWith("#/belgeler")) {
+      await belgeMerkeziCiz(kap);
+    } else {
+      await genelBakisCiz(kap);
+    }
+  } catch (hata) {
+    hatayiGoster(kap, hata);
+  }
+  anaIcerigeOdaklan();
+}
+
+function gezinmeyiIsaretle(yol) {
+  for (const bag of document.querySelectorAll(".gezinme-bagi")) {
+    const aktif = yol.startsWith(bag.getAttribute("href"));
+    if (aktif) {
+      bag.setAttribute("aria-current", "page");
+    } else {
+      bag.removeAttribute("aria-current");
+    }
+  }
+}
+
+function hatayiGoster(kap, hata) {
+  kap.textContent = "";
+  const kutu = document.createElement("p");
+  kutu.className = "kapsam-notu";
+  if (hata instanceof ApiHatasi) {
+    kutu.textContent = `${hata.kod}: ${hata.message}`;
+  } else {
+    kutu.textContent = "Beklenmeyen bir hata olustu.";
+  }
+  kap.append(kutu);
+  duyur(kutu.textContent);
+}
+
+function kisayollariBagla() {
+  document.addEventListener("keydown", (olay) => {
+    const hedef = olay.target;
+    if (hedef && (hedef.tagName === "INPUT" || hedef.tagName === "TEXTAREA")) {
+      return;
+    }
+    if (olay.key === "g") {
+      gitBekleniyor = true;
+      return;
+    }
+    if (gitBekleniyor && GIT_KISAYOLLARI[olay.key]) {
+      window.location.hash = GIT_KISAYOLLARI[olay.key];
+    }
+    gitBekleniyor = false;
+  });
+}
+
+function modaliBagla() {
+  const modal = document.getElementById("kanit-modali");
+  const kapat = document.getElementById("kanit-kapat");
+  if (kapat && modal) {
+    kapat.addEventListener("click", () => modal.close());
+  }
+}
+
+window.addEventListener("hashchange", yonlendir);
+window.addEventListener("DOMContentLoaded", () => {
+  kisayollariBagla();
+  modaliBagla();
+  yonlendir();
+});

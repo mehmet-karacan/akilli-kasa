@@ -1,0 +1,141 @@
+/* Kart, tablo, rozet, modal. */
+
+.kart {
+  background: var(--yuzey);
+  border: 1px solid var(--cizgi);
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.kart h3 {
+  font-size: 0.95rem;
+  color: var(--ikincil-metin);
+  font-weight: 600;
+}
+
+.buyuk-deger {
+  font: 600 1.6rem/1.2 var(--tek-aralik);
+  overflow-wrap: anywhere;
+}
+
+.gezinme-bagi,
+.dugme {
+  /* RS-04: Dokunma hedefi en az 44x44 px. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 8px;
+  background: var(--yuzey);
+  color: var(--metin);
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.gezinme-bagi[aria-current="page"] {
+  background: var(--vurgu);
+  color: var(--vurgu-metin);
+  border-color: var(--vurgu);
+}
+
+.tazelik-cubugu {
+  padding: 0.5rem 1rem;
+  background: var(--bilgi-zemin);
+  color: var(--bilgi-metin);
+  font-size: 0.85rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  text-align: left;
+  padding: 0.5rem 0;
+  color: var(--ikincil-metin);
+  font-size: 0.85rem;
+}
+
+th,
+td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--cizgi);
+  text-align: left;
+}
+
+th {
+  font-size: 0.8rem;
+  color: var(--ikincil-metin);
+}
+
+.sayi {
+  font-family: var(--tek-aralik);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.yon-artis {
+  color: var(--olumlu);
+}
+
+.yon-azalis {
+  color: var(--olumsuz);
+}
+
+/* E-05: Anlam yalniz renkle tasinmaz; rozet METIN de tasir. */
+.rozet {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  border: 1px solid currentColor;
+}
+
+.rozet-uyari {
+  background: var(--uyari-zemin);
+  color: var(--uyari-metin);
+}
+
+.rozet-bilgi {
+  background: var(--bilgi-zemin);
+  color: var(--bilgi-metin);
+}
+
+.kapsam-notu {
+  background: var(--uyari-zemin);
+  color: var(--uyari-metin);
+  border-radius: 8px;
+  padding: 0.75rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.kanit-modali {
+  border: 1px solid var(--cizgi);
+  border-radius: 12px;
+  background: var(--yuzey);
+  color: var(--metin);
+  max-width: min(680px, 92vw);
+  padding: 1rem;
+}
+
+.kanit-modali::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.ham-metin {
+  font-family: var(--tek-aralik);
+  font-size: 0.85rem;
+  background: var(--zemin);
+  padding: 0.5rem;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.bos-durum {
+  color: var(--ikincil-metin);
+  padding: 1rem 0;
+}

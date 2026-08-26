@@ -11,7 +11,10 @@ akislardir. API'nin yazma yetkisi olsaydi o zincir atlanabilirdi.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from akilli_kasa.v2.api.hatalar import ApiHatasi, api_hatasi_isleyici
 from akilli_kasa.v2.api.uclar import (
@@ -24,6 +27,9 @@ from akilli_kasa.v2.api.uclar import (
 
 #: API yuzey oneki.
 ONEK = "/api/v2"
+
+#: Moduler arayuz klasoru.
+ARAYUZ_KLASORU = Path("arayuz_v2")
 
 
 def v2_uygulamasi_olustur() -> FastAPI:
@@ -43,6 +49,10 @@ def v2_uygulamasi_olustur() -> FastAPI:
     uygulama.include_router(kaynaklar.router, prefix=ONEK)
     uygulama.include_router(krediler.router, prefix=ONEK)
     uygulama.include_router(urunler.router, prefix=ONEK)
+    if ARAYUZ_KLASORU.is_dir():
+        # Arayuz KOK'e baglanir ve API yollarindan SONRA gelir; aksi
+        # halde statik dosya sunucusu /api/v2 isteklerini de yutar.
+        uygulama.mount("/", StaticFiles(directory=ARAYUZ_KLASORU, html=True), name="arayuz")
     return uygulama
 
 

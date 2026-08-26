@@ -1,0 +1,43 @@
+/* Acik/koyu tema degiskenleri.
+   E-04: Kontrast oranlari WCAG AA hedefiyle secildi. */
+
+:root {
+  --govde-yazi: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --tek-aralik: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --zemin: #f7f8fa;
+  --yuzey: #ffffff;
+  --metin: #14181f;
+  --ikincil-metin: #4a5261;
+  --cizgi: #d5dae2;
+  --vurgu: #14532d;
+  --vurgu-metin: #ffffff;
+  --odak: #1d4ed8;
+
+  --olumlu: #14532d;
+  --olumsuz: #7f1d1d;
+  --uyari-zemin: #fef3c7;
+  --uyari-metin: #713f12;
+  --bilgi-zemin: #e0e7ff;
+  --bilgi-metin: #1e3a5f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --zemin: #0f1319;
+    --yuzey: #171c25;
+    --metin: #eef1f6;
+    --ikincil-metin: #aab3c2;
+    --cizgi: #2b3340;
+    --vurgu: #4ade80;
+    --vurgu-metin: #06210f;
+    --odak: #93c5fd;
+
+    --olumlu: #86efac;
+    --olumsuz: #fca5a5;
+    --uyari-zemin: #3f2d0a;
+    --uyari-metin: #fde68a;
+    --bilgi-zemin: #1e2a4a;
+    --bilgi-metin: #c7d7ff;
+  }
+}

@@ -1,0 +1,233 @@
+"""V2 moduler arayuz sozlesme testleri (API sozlesmesi bolum 6 ve 7).
+
+Bunlar BAGLAYICI KABUL KRITERIDIR (karar K-11), iyilestirme onerisi
+degildir. Legacy arayuz tek dosyaydi: 525 satir ve en uzun satiri
+4068 karakter (bulgu B-27); bu testler o durumun tekrarlanmasini
+onler.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+ARAYUZ = Path(__file__).resolve().parents[2] / "arayuz_v2"
+INDEX = ARAYUZ / "index.html"
+
+#: Kural F-02 - Bir dosya 400 satiri asmaz.
+AZAMI_SATIR = 400
+
+#: Kural F-03 - Bir satir 120 karakteri asmaz.
+AZAMI_SATIR_UZUNLUGU = 120
+
+
+def _kod_metni(yol: Path) -> str:
+    """Dosyanin YORUMSUZ metnini dondur.
+
+    Ham metinde arama yapmak yanlis pozitif uretir: bir kuraldan
+    kacinmayi ANLATAN yorum, o kurali ihlal ediyormus gibi gorunur.
+    Ornegin "`outline: none` tek basina kullanilmaz" aciklamasi, tam da
+    yasakladigi diziyi icerir.
+    """
+
+    metin = yol.read_text(encoding="utf-8")
+    metin = re.sub(r"/\*.*?\*/", "", metin, flags=re.DOTALL)
+    metin = re.sub(r"^\s*//.*$", "", metin, flags=re.MULTILINE)
+    return metin
+
+
+def _kaynak_dosyalari() -> list[Path]:
+    return sorted(
+        yol for yol in ARAYUZ.rglob("*") if yol.is_file() and yol.suffix in {".js", ".css", ".html"}
+    )
+
+
+def test_beklenen_klasor_yapisi_vardir() -> None:
+    """Bolum 6 - Tek dosyalik arayuz yerine moduler yapi."""
+
+    for klasor in ("stil", "kod/api", "kod/durum", "kod/bilesen", "kod/ekran", "kod/yardimci"):
+        assert (ARAYUZ / klasor).is_dir(), klasor
+
+
+@pytest.mark.parametrize("yol", _kaynak_dosyalari(), ids=lambda yol: yol.name)
+def test_dosya_satir_limiti(yol: Path) -> None:
+    """Kural F-02."""
+
+    satirlar = yol.read_text(encoding="utf-8").splitlines()
+    assert len(satirlar) <= AZAMI_SATIR, f"{yol.name}: {len(satirlar)} satir"
+
+
+@pytest.mark.parametrize("yol", _kaynak_dosyalari(), ids=lambda yol: yol.name)
+def test_satir_uzunlugu_limiti(yol: Path) -> None:
+    """Kural F-03."""
+
+    uzunlar = [
+        (sira, len(satir))
+        for sira, satir in enumerate(yol.read_text(encoding="utf-8").splitlines(), 1)
+        if len(satir) > AZAMI_SATIR_UZUNLUGU
+    ]
+    assert not uzunlar, f"{yol.name}: {uzunlar}"
+
+
+def test_native_es_module_kullanilir() -> None:
+    """Kural F-01 - Bundle araci zorunlu degildir (risk R-03)."""
+
+    html = INDEX.read_text(encoding="utf-8")
+    assert 'type="module"' in html
+    for yol in ARAYUZ.rglob("*.js"):
+        assert "require(" not in _kod_metni(yol), yol.name
+
+
+def test_bilesen_ve_ekran_dogrudan_fetch_yapmaz() -> None:
+    """Kural F-04 - Yalniz api/istemci.js fetch yapar.
+
+    Dagilmis fetch cagrilari, hata sozlesmesinin bir ekranda
+    uygulanip digerinde atlanmasina yol acar.
+    """
+
+    izinli = ARAYUZ / "kod" / "api" / "istemci.js"
+    for yol in ARAYUZ.rglob("*.js"):
+        if yol == izinli:
+            continue
+        assert "fetch(" not in _kod_metni(yol), yol.name
+
+
+def test_innerhtml_kullanilmaz() -> None:
+    """Kural F-05 - Guvenilmeyen metin DOM'a innerHTML ile yazilmaz.
+
+    Aciklama alanlari banka belgelerinden gelir ve isyeri adi her turlu
+    karakteri icerebilir.
+    """
+
+    for yol in ARAYUZ.rglob("*.js"):
+        metin = _kod_metni(yol)
+        assert "innerHTML" not in metin, yol.name
+        assert "insertAdjacentHTML" not in metin, yol.name
+
+
+def test_para_bicimleme_tek_yerdedir() -> None:
+    """Kural F-06."""
+
+    bicimleme = ARAYUZ / "kod" / "yardimci" / "bicimleme.js"
+    assert "export function paraBicimle" in bicimleme.read_text(encoding="utf-8")
+    for yol in ARAYUZ.rglob("*.js"):
+        if yol == bicimleme:
+            continue
+        metin = _kod_metni(yol)
+        assert "toLocaleString" not in metin, yol.name
+        assert "toFixed" not in metin, yol.name
+
+
+def test_para_degeri_sayiya_cevrilmez() -> None:
+    """Kural A-04 karsiligi.
+
+    API para degerlerini string doner. `Number`'a cevrilirse cift
+    duyarlikli kayan nokta kurus hesabini sessizce bozar.
+    """
+
+    bicimleme = _kod_metni(ARAYUZ / "kod" / "yardimci" / "bicimleme.js")
+    assert "parseFloat" not in bicimleme
+    assert "Number(" not in bicimleme.replace("Number.isNaN", "")
+
+
+class TestResponsive:
+    def test_kirilim_noktalari_tanimlidir(self) -> None:
+        """RS-01 - <=640px mobil, >1024px masaustu."""
+
+        duzen = (ARAYUZ / "stil" / "duzen.css").read_text(encoding="utf-8")
+        assert "max-width: 640px" in duzen
+        assert "min-width: 1025px" in duzen
+
+    def test_genis_tablo_kendi_konteynerinde_kayar(self) -> None:
+        """RS-02 - Mobilde sayfa yatay kaymaz."""
+
+        duzen = (ARAYUZ / "stil" / "duzen.css").read_text(encoding="utf-8")
+        assert ".tablo-kabi" in duzen
+        assert "overflow-x: auto" in duzen
+
+    def test_hareket_tablosu_mobilde_kart_duzenine_gecer(self) -> None:
+        """RS-03."""
+
+        duzen = (ARAYUZ / "stil" / "duzen.css").read_text(encoding="utf-8")
+        mobil = duzen[duzen.index("max-width: 640px") :]
+        assert ".hareket-tablosu thead" in mobil
+        assert "display: none" in mobil
+
+    def test_dokunma_hedefi_yeterince_buyuktur(self) -> None:
+        """RS-04 - En az 44x44 px."""
+
+        bilesen = (ARAYUZ / "stil" / "bilesen.css").read_text(encoding="utf-8")
+        assert "min-height: 44px" in bilesen
+
+
+class TestErisilebilirlik:
+    def test_sayfa_dili_turkce_isaretlenir(self) -> None:
+        """E-10."""
+
+        assert '<html lang="tr">' in INDEX.read_text(encoding="utf-8")
+
+    def test_odak_gostergesi_gorunurdur(self) -> None:
+        """E-02 - `outline: none` tek basina kullanilmaz."""
+
+        temel = _kod_metni(ARAYUZ / "stil" / "temel.css")
+        assert ":focus-visible" in temel
+        assert "outline: 3px solid" in temel
+        assert "outline: none" not in temel
+
+    def test_modal_odagi_tetikleyene_geri_verir(self) -> None:
+        """E-03 - Odak geri donmezse klavye kullanicisi yerini kaybeder."""
+
+        erisim = (ARAYUZ / "kod" / "yardimci" / "erisilebilirlik.js").read_text(encoding="utf-8")
+        assert "tetikleyen.focus()" in erisim
+        assert 'modal.addEventListener("keydown", tuzak)' in erisim
+
+    def test_dinamik_guncelleme_aria_live_ile_duyurulur(self) -> None:
+        """E-07."""
+
+        html = INDEX.read_text(encoding="utf-8")
+        assert 'aria-live="polite"' in html
+        assert 'id="duyuru"' in html
+
+    def test_tablolarda_th_scope_ve_caption_vardir(self) -> None:
+        """E-06."""
+
+        tablo = (ARAYUZ / "kod" / "bilesen" / "hareket-tablosu.js").read_text(encoding="utf-8")
+        assert 'hucre.scope = "col"' in tablo
+        assert 'document.createElement("caption")' in tablo
+
+    def test_anlam_yalniz_renkle_tasinmaz(self) -> None:
+        """E-05 - Rozet METIN de tasir."""
+
+        rozet = (ARAYUZ / "kod" / "bilesen" / "kalite-rozeti.js").read_text(encoding="utf-8")
+        assert "rozet.textContent = metin" in rozet
+
+    def test_hareket_azaltma_tercihi_desteklenir(self) -> None:
+        """E-09."""
+
+        temel = (ARAYUZ / "stil" / "temel.css").read_text(encoding="utf-8")
+        assert "prefers-reduced-motion" in temel
+
+    def test_ana_icerige_atlama_bagi_vardir(self) -> None:
+        """E-01."""
+
+        html = INDEX.read_text(encoding="utf-8")
+        assert 'class="atlama-bagi"' in html
+        assert 'href="#ana"' in html
+
+
+class TestKlavyeKisayollari:
+    def test_git_kisayollari_tanimlidir(self) -> None:
+        """Bolum 7.3 - `g` sonra `g`/`h`/`u`."""
+
+        main = (ARAYUZ / "kod" / "main.js").read_text(encoding="utf-8")
+        assert "GIT_KISAYOLLARI" in main
+        for harf in ("g:", "h:", "u:"):
+            assert harf in main
+
+    def test_kisayol_form_alanlarinda_calismaz(self) -> None:
+        """Kullanici bir alana yazi yazarken kisayol tetiklenmemeli."""
+
+        main = (ARAYUZ / "kod" / "main.js").read_text(encoding="utf-8")
+        assert 'hedef.tagName === "INPUT"' in main

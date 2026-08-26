@@ -1,0 +1,66 @@
+/* Reset, tipografi ve erisilebilirlik temelleri. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font: 16px/1.5 var(--govde-yazi);
+  color: var(--metin);
+  background: var(--zemin);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.5rem;
+  line-height: 1.25;
+}
+
+/* E-02: Odak gostergesi GORUNUR. `outline: none` tek basina kullanilmaz. */
+:focus-visible {
+  outline: 3px solid var(--odak);
+  outline-offset: 2px;
+}
+
+/* E-01: Klavye kullanicisi icerige dogrudan atlayabilir. */
+.atlama-bagi {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  padding: 0.75rem 1rem;
+  background: var(--vurgu);
+  color: var(--vurgu-metin);
+  z-index: 10;
+}
+
+.atlama-bagi:focus {
+  left: 0;
+}
+
+/* Ekran okuyucuya gorunur, goze gorunmez. */
+.gorsel-gizli {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* E-09: Hareket azaltma tercihi desteklenir. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

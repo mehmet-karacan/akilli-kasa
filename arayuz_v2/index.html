@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Akilli Kasa V2</title>
+    <link rel="stylesheet" href="stil/temel.css" />
+    <link rel="stylesheet" href="stil/tema.css" />
+    <link rel="stylesheet" href="stil/duzen.css" />
+    <link rel="stylesheet" href="stil/bilesen.css" />
+  </head>
+  <body>
+    <a class="atlama-bagi" href="#ana">Ana icerige atla</a>
+
+    <header class="ust-bar">
+      <h1 class="marka">Akilli Kasa <span class="surum-rozeti">V2</span></h1>
+      <nav class="gezinme" aria-label="Ana gezinme">
+        <a class="gezinme-bagi" href="#/genel-bakis" data-ekran="genel-bakis">Genel Bakis</a>
+        <a class="gezinme-bagi" href="#/hareketler" data-ekran="hareketler">Hareketler</a>
+        <a class="gezinme-bagi" href="#/urunler" data-ekran="urunler">Finansal Urunler</a>
+        <a class="gezinme-bagi" href="#/belgeler" data-ekran="belgeler">Belge Merkezi</a>
+      </nav>
+    </header>
+
+    <div id="tazelik" class="tazelik-cubugu" role="status" aria-live="polite"></div>
+
+    <main id="ana" class="ana" tabindex="-1">
+      <div id="ekran" class="ekran"></div>
+    </main>
+
+    <div id="duyuru" class="gorsel-gizli" role="status" aria-live="polite"></div>
+
+    <dialog id="kanit-modali" class="kanit-modali" aria-labelledby="kanit-basligi">
+      <h2 id="kanit-basligi">Kanit</h2>
+      <div id="kanit-govde"></div>
+      <button type="button" id="kanit-kapat" class="dugme">Kapat</button>
+    </dialog>
+
+    <script type="module" src="kod/main.js"></script>
+  </body>
+</html>

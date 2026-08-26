@@ -1,0 +1,84 @@
+/* Grid ve responsive kirilim noktalari.
+   RS-01: <=640px mobil, 641-1024px tablet, >1024px masaustu. */
+
+.ust-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--yuzey);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.marka {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.gezinme {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.ana {
+  padding: 1rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.kart-izgarasi {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+/* RS-02: Mobilde YATAY KAYDIRMA YOK; genis tablo kendi
+   konteynerinde kayar. */
+.tablo-kabi {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 640px) {
+  .ana {
+    padding: 0.75rem;
+  }
+
+  .kart-izgarasi {
+    grid-template-columns: 1fr;
+  }
+
+  /* RS-03: Hareket tablosu mobilde kart duzenine gecer. */
+  .hareket-tablosu thead {
+    display: none;
+  }
+
+  .hareket-tablosu tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 0.5rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--cizgi);
+  }
+
+  .hareket-tablosu td {
+    border: 0;
+    padding: 0;
+  }
+
+  .hareket-tablosu td[data-baslik]::before {
+    content: attr(data-baslik) ": ";
+    color: var(--ikincil-metin);
+    font-size: 0.8rem;
+  }
+}
+
+@media (min-width: 1025px) {
+  .iki-sutun {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 1.5rem;
+  }
+}
