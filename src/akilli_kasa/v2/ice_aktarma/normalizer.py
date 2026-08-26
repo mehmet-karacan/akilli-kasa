@@ -103,6 +103,30 @@ def metin_normalize(metin: str) -> str:
     return " ".join(temiz.split())
 
 
+def baslik_normalize(metin: str) -> str:
+    """YAPISAL etiketleri karsilastirmak icin normalize et.
+
+    `metin_normalize`den AYRIDIR ve bu ayrim bilerektir:
+
+    - `metin_normalize` DOGAL METIN icindir (isyeri adi, aciklama). Turkce
+      I/i ayrimini KORUR: "İŞBANK" ve "ISBANK" farkli kelimelerdir.
+    - `baslik_normalize` YAPISAL TOKEN icindir (tablo basligi, capa
+      etiketi). Belgeler ayni basligi "Taksit Tutari", "TAKSIT TUTARI" ve
+      "Taksit Tutarı" olarak yazabilir; bunlarin hepsi AYNI KOLONU
+      gosterir. Turkce harfler ASCII karsiliklarina katlanir.
+
+    Dogal metin normalizasyonu burada kullanilsaydi "TAKSIT NO" -> "taksıt no"
+    olur ve "Taksit No" basligiyla eslesmezdi.
+    """
+
+    temiz = unicodedata.normalize("NFKD", metin)
+    temiz = "".join(karakter for karakter in temiz if not unicodedata.combining(karakter))
+    temiz = temiz.replace("ı", "i").replace("İ", "I")
+    temiz = temiz.casefold()
+    temiz = re.sub(r"[^\w\s]", " ", temiz)
+    return " ".join(temiz.split())
+
+
 def yol_normalize(yol: str) -> str:
     """Yolu NFC bicime getir (kural N-09 / M-01, bulgu B-31)."""
 

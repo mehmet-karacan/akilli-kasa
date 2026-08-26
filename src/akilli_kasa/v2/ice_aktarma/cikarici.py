@@ -336,9 +336,9 @@ def capa_bul(
     iki ayri kutuya boldugu icin tek kutuda arama YETMEZ.
     """
 
-    from akilli_kasa.v2.ice_aktarma.normalizer import metin_normalize
+    from akilli_kasa.v2.ice_aktarma.normalizer import baslik_normalize
 
-    hedef = metin_normalize(etiket)
+    hedef = baslik_normalize(etiket)
     if not hedef:
         return None
     hedef_kelime_sayisi = len(hedef.split())
@@ -356,7 +356,7 @@ def capa_bul(
                 aday.append(kutu)
                 # Noktalama OCR'da etikete yapisabilir ("Borc:"); bu yuzden
                 # tam esitlik yerine on ek karsilastirmasi yapilir.
-                birlesik = metin_normalize(" ".join(k.metin for k in aday))
+                birlesik = baslik_normalize(" ".join(k.metin for k in aday))
                 if birlesik == hedef or birlesik.startswith(hedef + " "):
                     return CapaEslesmesi(tuple(aday))
     return None

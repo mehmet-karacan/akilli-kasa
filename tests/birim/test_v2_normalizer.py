@@ -204,3 +204,28 @@ def test_ihlal_ozeti_deger_sizdirmaz() -> None:
     ozet = sonuc.ihlal.loglanabilir_ozet()
     assert "gizli" not in ozet
     assert ozet.startswith(KarantinaKodu.TARIH_GECERSIZ.value)
+
+
+def test_baslik_normalizasyonu_yapisal_tokenler_icindir() -> None:
+    """Yapisal etiket eslestirmesi metin normalizasyonundan AYRIDIR.
+
+    Belgeler ayni basligi farkli yazimlarla verir; hepsi AYNI kolonu
+    gosterir. Dogal metin normalizasyonu kullanilsaydi 'TAKSIT NO'
+    -> 'taksıt no' olur ve 'Taksit No' ile eslesmezdi.
+    """
+
+    from akilli_kasa.v2.ice_aktarma.normalizer import baslik_normalize
+
+    varyantlar = ["Taksit Tutari", "TAKSIT TUTARI", "Taksit Tutarı", "taksit tutari"]
+    assert len({baslik_normalize(v) for v in varyantlar}) == 1
+
+
+def test_baslik_ve_metin_normalizasyonu_ayri_amaclidir() -> None:
+    """Dogal metinde Turkce I/i ayrimi KORUNUR, yapisal etikette katlanir."""
+
+    from akilli_kasa.v2.ice_aktarma.normalizer import baslik_normalize
+
+    # Dogal metin: iki farkli kelime.
+    assert metin_normalize("İŞBANK") != metin_normalize("ISBANK")
+    # Yapisal etiket: ayni token.
+    assert baslik_normalize("İŞBANK") == baslik_normalize("ISBANK")

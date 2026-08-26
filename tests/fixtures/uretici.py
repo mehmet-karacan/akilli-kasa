@@ -95,3 +95,63 @@ def ocr_dostu_gorsel(yol: Path, satirlar: list[str]) -> Path:
         y += 90
     goruntu.save(yol)
     return yol
+
+
+def _hucre_xml(sutun: str, satir: int, deger: str, metin_mi: bool) -> str:
+    if metin_mi:
+        return f'<c r="{sutun}{satir}" t="inlineStr"><is><t>{deger}</t></is></c>'
+    return f'<c r="{sutun}{satir}"><v>{deger}</v></c>'
+
+
+def sentetik_xlsx(
+    yol: Path,
+    satirlar: list[list[str]],
+    *,
+    sayfa_adi: str = "sheet1.xml",
+    iliski_yaz: bool = True,
+    sayisal_sutunlar: set[str] | None = None,
+) -> Path:
+    """Sentetik XLSX uret.
+
+    `sayfa_adi` ve `iliski_yaz` ile legacy'nin sabit yol varsayimi
+    (bulgu B-17) test edilebilir.
+    """
+
+    import zipfile
+
+    sayisal = sayisal_sutunlar or set()
+    harfler = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+    satir_xml = []
+    for satir_no, hucreler in enumerate(satirlar, start=1):
+        parcalar = [
+            _hucre_xml(harfler[i], satir_no, deger, harfler[i] not in sayisal)
+            for i, deger in enumerate(hucreler)
+            if deger != ""
+        ]
+        satir_xml.append(f'<row r="{satir_no}">{"".join(parcalar)}</row>')
+
+    sayfa = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        f"<sheetData>{''.join(satir_xml)}</sheetData></worksheet>"
+    )
+    kitap = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<sheets><sheet name="Plan" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    )
+    iliski = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/'
+        f'2006/relationships/worksheet" Target="worksheets/{sayfa_adi}"/></Relationships>'
+    )
+
+    with zipfile.ZipFile(yol, "w") as arsiv:
+        arsiv.writestr("xl/workbook.xml", kitap)
+        if iliski_yaz:
+            arsiv.writestr("xl/_rels/workbook.xml.rels", iliski)
+        arsiv.writestr(f"xl/worksheets/{sayfa_adi}", sayfa)
+    return yol
