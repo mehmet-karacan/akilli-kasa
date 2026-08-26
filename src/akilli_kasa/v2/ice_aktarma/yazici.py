@@ -338,8 +338,19 @@ class KaynakKanitYazicisi:
                         f"Ayni dosya ve parser surumu farkli ozet uretti: "
                         f"{parser_adi} {parser_surumu} ({yol_ozeti})"
                     )
-                # Dosya zaten islenmis olsa bile platform kaniti
-                # eksik olabilir; parser surumune bagli DEGILDIR.
+                # Ozet hash'i tuttu: parser'in ciktisi KANITLI olarak
+                # aynidir. Bu, eksik PARSER ozetini geri doldurmayi
+                # guvenli kilar; yazilacak icerik zaten ayni cikti.
+                # Aksi halde sirf yeni bir kanit alanini kalicilastirmak
+                # icin parser surumunu SAHTE YERE yukseltmek gerekirdi.
+                self._ozet_satiri_yaz(
+                    session,
+                    mevcut_isleme.id,
+                    "PARSER",
+                    mevcut_isleme.isleyici_surumu,
+                    dict(sonuc.ozet_alanlari),
+                )
+                # Platform kaniti parser surumune bagli DEGILDIR.
                 self.platform_ozetini_yaz(session, mevcut_isleme.id, ek_ozet)
                 return YazmaRaporu(
                     yol_ozeti=yol_ozeti,

@@ -168,6 +168,39 @@ KANIT_KONTROLLERI: tuple[Kontrol, ...] = (
         "WHERE d.kaynak_kayit_id IS NULL AND y.kaynak_kayit_id IS NULL",
     ),
     Kontrol(
+        "I-K3",
+        "Son taksitten sonra kalan anapara sifir degil",
+        # Kalan anapara plan belgesinde YAZMAZ; taksit basina anapara
+        # paylarindan turetilir. Turetim dogruysa son taksitten sonra
+        # kalan TAM OLARAK sifirdir. Sifir cikmiyorsa ya bir taksidin
+        # anapara ayrisimi eksiktir ya da siralama bozulmustur.
+        """
+        SELECT count(*) FROM (
+            SELECT DISTINCT ON (t.kredi_odeme_plani_id) t.kalan_anapara
+            FROM kredi_plan_taksiti t
+            ORDER BY t.kredi_odeme_plani_id, t.taksit_sirasi DESC
+        ) AS son
+        WHERE son.kalan_anapara <> 0
+        """,
+    ),
+    Kontrol(
+        "I-K5",
+        "Taksit bilesenlerinin toplami brut taksitten buyuk",
+        # Bilesenler brut taksidi ASAMAZ. Esit olmayabilir: belge her
+        # bileseni ayristirmayabilir ve ayrismamis bilesen icin satir
+        # YAZILMAZ (bulgu B-18). Ama toplamin brutu asmasi, bir degerin
+        # yanlis kolondan okundugunun kanitidir.
+        """
+        SELECT count(*) FROM (
+            SELECT t.id
+            FROM kredi_plan_taksiti t
+            JOIN kredi_taksiti_bileseni b ON b.kredi_plan_taksiti_id = t.id
+            GROUP BY t.id, t.brut_taksit
+            HAVING sum(b.tutar) > t.brut_taksit
+        ) AS asan
+        """,
+    ),
+    Kontrol(
         "I-H1",
         "Ekstre satirlarinin neti acilis/kapanis farkina esit degil",
         # Bu, ekstre projeksiyonunun TEK GERCEK DOGRULAMASIDIR: acilis
