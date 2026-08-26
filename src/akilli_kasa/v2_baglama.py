@@ -21,7 +21,6 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 
 #: V2 arayuz klasoru.
 ARAYUZ_KLASORU = Path("arayuz_v2")
@@ -75,6 +74,7 @@ def v2_yuzeyini_bagla(uygulama: FastAPI) -> str:
 
     try:
         from akilli_kasa.v2.api.hatalar import ApiHatasi, api_hatasi_isleyici
+        from akilli_kasa.v2.api.statik import TazeStatik
         from akilli_kasa.v2.api.uygulama import ONEK as API_ONEKI
         from akilli_kasa.v2.api.uygulama import v2_rotalari
     except Exception as hata:  # noqa: BLE001 - onizleme legacy'yi dusurmez
@@ -94,7 +94,7 @@ def v2_yuzeyini_bagla(uygulama: FastAPI) -> str:
     if ARAYUZ_KLASORU.is_dir():
         uygulama.mount(
             ONEK,
-            StaticFiles(directory=ARAYUZ_KLASORU, html=True),
+            TazeStatik(directory=ARAYUZ_KLASORU, html=True),
             name="arayuz_v2",
         )
         return f"V2 yuzeyi baglandi: {ONEK} (arayuz) + /api/v2 (API)"

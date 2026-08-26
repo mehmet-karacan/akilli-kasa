@@ -18,9 +18,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
-from fastapi.staticfiles import StaticFiles
 
 from akilli_kasa.v2.api.hatalar import ApiHatasi, api_hatasi_isleyici
+from akilli_kasa.v2.api.statik import TazeStatik
 from akilli_kasa.v2.api.uclar import (
     bordrolar,
     dashboard,
@@ -83,7 +83,7 @@ def v2_uygulamasi_olustur() -> FastAPI:
     if ARAYUZ_KLASORU.is_dir():
         # Arayuz KOK'e baglanir ve API yollarindan SONRA gelir; aksi
         # halde statik dosya sunucusu /api/v2 isteklerini de yutar.
-        uygulama.mount("/", StaticFiles(directory=ARAYUZ_KLASORU, html=True), name="arayuz")
+        uygulama.mount("/", TazeStatik(directory=ARAYUZ_KLASORU, html=True), name="arayuz")
     return uygulama
 
 
