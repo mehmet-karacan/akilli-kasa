@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from akilli_kasa.v2.api.hatalar import ApiHatasi, api_hatasi_isleyici
 from akilli_kasa.v2.api.uclar import (
+    bordrolar,
     dashboard,
     hareketler,
     kartlar,
@@ -51,6 +52,7 @@ def v2_uygulamasi_olustur() -> FastAPI:
         ),
     )
     uygulama.add_exception_handler(ApiHatasi, api_hatasi_isleyici)
+    uygulama.include_router(bordrolar.router, prefix=ONEK)
     uygulama.include_router(dashboard.router, prefix=ONEK)
     uygulama.include_router(hareketler.router, prefix=ONEK)
     uygulama.include_router(kartlar.router, prefix=ONEK)

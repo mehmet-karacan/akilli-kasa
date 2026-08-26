@@ -405,3 +405,150 @@ class TestEskimisAdaylar:
         # Red gerekcesi, eslesmenin yanlisligi DEGIL kanitin eskimesidir.
         assert aday.gerekce is not None
         assert "KANITI ESKIDIGI" in aday.gerekce
+
+
+class TestBordroBankaAdaylari:
+    """Bordro bir ODEME KANITI DEGILDIR.
+
+    Bordro "su kadar odenecek" der; paranin gercekten yattigini yalnizca
+    hesap ekstresi gosterir. Iki kanit eslestirilene kadar bordro bir
+    BEKLENTI, banka girisi ise kaynagi bilinmeyen bir gelirdir.
+    """
+
+    def _bordro_kur(self, oturum: Session, net: str, yil: int, ay: int) -> None:
+        oturum.execute(
+            text(
+                "INSERT INTO kurum (id, kurum_kodu, kurum_turu, durum, kisa_ad, versiyon_no, "
+                "uuid, olusturulma_zamani, olusturan_kullanici_id) OVERRIDING SYSTEM VALUE "
+                "VALUES (9, 'ISVEREN', 'ISVEREN', 'AKTIF', 'Isveren', 1, gen_random_uuid(), "
+                "now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO kisi (id, ad, soyad, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 'Mehmet', "
+                "'Karacan', 1, gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO personel (id, kisi_id, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 1, 1, "
+                "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO istihdam (id, personel_id, kurum_id, durum, baslangic_tarihi, "
+                "versiyon_no, uuid, olusturulma_zamani, olusturan_kullanici_id) OVERRIDING "
+                "SYSTEM VALUE VALUES (1, 1, 9, 'AKTIF', DATE '2022-11-14', 1, "
+                "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            text(
+                "INSERT INTO bordro_kaydi (istihdam_id, kaynak_dosya_id, donem_yili, "
+                "donem_ayi, brut_kazanc, net_odenen, para_birimi, uuid, "
+                "olusturulma_zamani, olusturan_kullanici_id) VALUES (1, 1, :yil, :ay, "
+                "CAST(:net AS numeric) * 2, CAST(:net AS numeric), 'TRY', "
+                "gen_random_uuid(), now(), 1)"
+            ),
+            {"yil": yil, "ay": ay, "net": net},
+        )
+        # Bordronun KAYNAK KAYDI olmadan eslesme kurulamaz; kanit
+        # zinciri iki tarafta da HAM SATIRA baglanir.
+        oturum.execute(
+            text(
+                "INSERT INTO bordro_kalemi (bordro_kaydi_id, kaynak_kayit_id, sira_no, "
+                "kalem_turu, kalem_adi, tutar, para_birimi, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) SELECT id, 2, 1, 'KAZANC', 'Aylik', "
+                "CAST(:net AS numeric), 'TRY', gen_random_uuid(), now(), 1 "
+                "FROM bordro_kaydi WHERE donem_yili = :yil AND donem_ayi = :ay"
+            ),
+            {"yil": yil, "ay": ay, "net": net},
+        )
+        oturum.flush()
+
+    def test_ayni_tutarli_maas_girisi_eslesir(self, oturum: Session) -> None:
+        _belge(
+            oturum,
+            dosya_id=1,
+            aile="BANKA_HESAP_EKSTRESI_PDF",
+            profil="HalkbankHesapEkstresiPdfParserV2",
+            referans_sonu="0964",
+            referans_turu="HESAP_SONU",
+            hmac_harfi="a",
+        )
+        _satir(
+            oturum,
+            dosya_id=1,
+            sira=1,
+            tarih="2026-03-01",
+            tutar="144740.00",
+            yon="+",
+            kayit_turu="HESAP_HAREKETI",
+        )
+        # Bordronun kaynak kaydi, banka satirindan AYRI bir kayittir.
+        _satir(
+            oturum,
+            dosya_id=1,
+            sira=2,
+            tarih="2026-02-28",
+            tutar="144740.00",
+            yon="-",
+            kayit_turu="BORDRO_KALEMI",
+        )
+        self._bordro_kur(oturum, "144740.00", 2026, 2)
+        _uret(oturum)
+
+        aday = oturum.scalar(
+            select(MutabakatAdayi).where(MutabakatAdayi.aday_turu == "BORDRO_BANKA")
+        )
+        assert aday is not None
+        assert aday.durum == "ACIK"
+
+    def test_pencere_disindaki_giris_eslesmez(self, oturum: Session) -> None:
+        """Maas donem sonuyla sonraki ayin ilk gunleri arasinda yatar."""
+
+        _belge(
+            oturum,
+            dosya_id=1,
+            aile="BANKA_HESAP_EKSTRESI_PDF",
+            profil="HalkbankHesapEkstresiPdfParserV2",
+            referans_sonu="0964",
+            referans_turu="HESAP_SONU",
+            hmac_harfi="a",
+        )
+        _satir(
+            oturum,
+            dosya_id=1,
+            sira=1,
+            tarih="2026-05-01",
+            tutar="144740.00",
+            yon="+",
+            kayit_turu="HESAP_HAREKETI",
+        )
+        _satir(
+            oturum,
+            dosya_id=1,
+            sira=2,
+            tarih="2026-02-28",
+            tutar="144740.00",
+            yon="-",
+            kayit_turu="BORDRO_KALEMI",
+        )
+        self._bordro_kur(oturum, "144740.00", 2026, 2)
+        _uret(oturum)
+
+        assert (
+            oturum.scalar(select(MutabakatAdayi).where(MutabakatAdayi.aday_turu == "BORDRO_BANKA"))
+            is None
+        )
+
+    def test_kapsam_ortusen_DONEM_sayisini_bildirir(self, oturum: Session) -> None:
+        """Bordro bir DONEMDIR; ortusme gun cinsinden olculemez."""
+
+        rapor = _uret(oturum)
+        sol, sag, ortusen = rapor.kapsam["BORDRO_BANKA"]  # type: ignore[attr-defined]
+        assert (sol, sag, ortusen) == (0, 0, 0)

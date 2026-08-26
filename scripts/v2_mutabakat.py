@@ -60,7 +60,8 @@ def calistir(db_url: str) -> int:
     print()
     print("=== KAPSAM (sifir aday neden sifir?) ===")
     for tur, (sol, sag, gun) in sorted(rapor.kapsam.items()):
-        print(f"  {tur:22} sol={sol:4} sag={sag:4} ortusen gun={gun}")
+        olcu = "ortusen donem" if tur == "BORDRO_BANKA" else "ortusen gun"
+        print(f"  {tur:22} sol={sol:4} sag={sag:4} {olcu}={gun}")
     print("       Ortusen gun sifirsa eslesecek bir sey ZATEN YOKTUR;")
     print("       bu bir eksiklik degil, verinin kendisidir.")
 

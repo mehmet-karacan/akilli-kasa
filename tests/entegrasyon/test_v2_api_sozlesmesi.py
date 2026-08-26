@@ -570,3 +570,62 @@ class TestMutabakatUclari:
         )
         assert cevap.status_code == 409
         assert cevap.json()["hata"]["kod"] == "GECERSIZ_KARAR"
+
+
+class TestBordroUclari:
+    """Karar K-08 - 2022 bordrosu erisilebilir olmali (bulgu B-23).
+
+    Legacy'de sekiz endpoint `Query(2026, ge=2026)` imzasi tasiyordu ve
+    2022 bordrosu HIC gorulemiyordu.
+    """
+
+    def _bordro_kur(self, istemci: TestClient) -> None:
+        from sqlalchemy import text as sql
+
+        oturum = next(istemci.app.dependency_overrides[v2_oturumu]())
+        for sql_metni in (
+            "INSERT INTO kisi (id, ad, soyad, versiyon_no, uuid, olusturulma_zamani, "
+            "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 'Mehmet', "
+            "'Karacan', 1, gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING",
+            "INSERT INTO personel (id, kisi_id, versiyon_no, uuid, olusturulma_zamani, "
+            "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 1, 1, "
+            "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING",
+            "INSERT INTO istihdam (id, personel_id, kurum_id, durum, baslangic_tarihi, "
+            "versiyon_no, uuid, olusturulma_zamani, olusturan_kullanici_id) OVERRIDING "
+            "SYSTEM VALUE VALUES (1, 1, 1, 'AKTIF', DATE '2022-11-14', 1, "
+            "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING",
+            "INSERT INTO bordro_kaydi (istihdam_id, kaynak_dosya_id, donem_yili, donem_ayi, "
+            "brut_kazanc, net_odenen, para_birimi, uuid, olusturulma_zamani, "
+            "olusturan_kullanici_id) VALUES (1, 1, 2022, 12, 38779.87, 21037.00, 'TRY', "
+            "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING",
+        ):
+            oturum.execute(sql(sql_metni))
+        oturum.commit()
+
+    def test_2022_bordrosu_erisilebilir(self, istemci: TestClient) -> None:
+        self._bordro_kur(istemci)
+        govde = istemci.get(f"{ONEK}/bordrolar", params={"yil": 2022}).json()
+        assert govde["toplam"] == 1
+        assert govde["bordrolar"][0]["donem_yili"] == 2022
+
+    def test_net_toplam_string_doner(self, istemci: TestClient) -> None:
+        """Kural A-04."""
+
+        self._bordro_kur(istemci)
+        govde = istemci.get(f"{ONEK}/bordrolar").json()
+        assert isinstance(govde["net_toplam"], str)
+        assert govde["net_toplam"] == "21037.00"
+
+    def test_bordro_detayi_kapsam_notu_tasir(self, istemci: TestClient) -> None:
+        """Toplamlar kalem toplamindan TURETILMEZ; cevap bunu soyler."""
+
+        self._bordro_kur(istemci)
+        liste = istemci.get(f"{ONEK}/bordrolar").json()
+        detay = istemci.get(f"{ONEK}/bordrolar/{liste['bordrolar'][0]['uuid']}").json()
+        assert "TURETILMEZ" in detay["kapsam_notu"]
+        assert detay["brut_kazanc"] == "38779.87"
+
+    def test_bilinmeyen_bordro_hata_doner(self, istemci: TestClient) -> None:
+        cevap = istemci.get(f"{ONEK}/bordrolar/00000000-0000-0000-0000-000000000000")
+        assert cevap.status_code == 404
+        assert cevap.json()["hata"]["kod"] == "BORDRO_BULUNAMADI"
