@@ -25,31 +25,61 @@ import sys
 
 from sqlalchemy import text
 
+from akilli_kasa.v2 import metadata as _metadata  # noqa: F401
 from akilli_kasa.v2.oturum import v2_engine_olustur
+from akilli_kasa.v2.temel import Base
 from akilli_kasa.v2.yapilandirma import v2_ayarlarini_al
 
-#: Silinecek turetilmis tablolar; bagimlilik sirasina gore.
+#: Silinecek turetilmis tablolar.
 #:
-#: Liste SABITTIR ve `kaynak_` ile baslayan hicbir tablo iceremez;
-#: bu, asagida ayrica dogrulanir.
-TURETILMIS_TABLOLAR: tuple[str, ...] = (
-    "islem_kaynagi",
-    "islem_ayagi_bileseni",
-    "islem_ayagi",
-    "islem_etiketi",
-    "islem",
-    "hesap_ekstresi_satiri",
-    "hesap_ekstresi",
-    "kart_ekstresi_satiri",
-    "kart_ekstresi",
-    "bordro_kalemi",
-    "bordro_kaydi",
-    "finansal_urun_referansi",
-    "banka_hesabi",
-    "kart_hesabi",
-    "kredi",
-    "finansal_urun",
+#: Liste SABITTIR: hangi tablolarin turetilmis oldugu bir KARARDIR ve
+#: sema degistikce kendiliginden buyumemelidir. Ama SILME SIRASI elle
+#: tutulmaz; dis anahtar bagimliliklarindan uretilir. Elle tutulan bir
+#: sira, yeni bir tablo eklendiginde sessizce eskir ve betik ilk
+#: kosuda dis anahtar ihlaliyle patlar. (Nitekim patladi: kredi
+#: sozlesmesi listede yoktu.)
+TURETILMIS_TABLOLAR: frozenset[str] = frozenset(
+    {
+        "islem_kaynagi",
+        "islem_ayagi_bileseni",
+        "islem_ayagi",
+        "islem_etiketi",
+        "islem",
+        "mutabakat_karari",
+        "mutabakat_adayi",
+        "hesap_ekstresi_satiri",
+        "hesap_ekstresi",
+        "kart_ekstresi_satiri",
+        "kart_ekstresi",
+        "bordro_kalemi",
+        "bordro_kaydi",
+        "yukumluluk_islem_eslesmesi",
+        "yukumluluk_donemi",
+        "yukumluluk",
+        "kredi_taksiti_bileseni",
+        "kredi_plan_taksiti",
+        "kredi_odeme_plani",
+        "kredi_sozlesmesi",
+        "finansal_urun_referansi",
+        "finansal_urun_sahibi",
+        "banka_hesabi",
+        "kart",
+        "kart_hesabi",
+        "finansal_urun",
+    }
 )
+
+
+def silme_sirasi() -> list[str]:
+    """Turetilmis tablolari BAGIMLILIK SIRASINA gore dondur.
+
+    SQLAlchemy `sorted_tables` bagimlilik sirasindadir (once bagimsiz);
+    silme icin tersi gerekir.
+    """
+
+    sirali = [tablo.name for tablo in reversed(Base.metadata.sorted_tables)]
+    return [ad for ad in sirali if ad in TURETILMIS_TABLOLAR]
+
 
 #: Kanit zinciri; bu betik bunlara ASLA dokunmaz.
 KORUNAN_ONEK = "kaynak_"
@@ -58,7 +88,7 @@ KORUNAN_ONEK = "kaynak_"
 def _listeyi_dogrula() -> None:
     """Kanit tablosunun listeye sizmadigini dogrula."""
 
-    sizan = [ad for ad in TURETILMIS_TABLOLAR if ad.startswith(KORUNAN_ONEK)]
+    sizan = [ad for ad in sorted(TURETILMIS_TABLOLAR) if ad.startswith(KORUNAN_ONEK)]
     if sizan:
         raise SystemExit(f"Kanit tablosu silme listesinde: {sizan}")
 
@@ -74,7 +104,10 @@ def calistir(db_url: str) -> int:
                 text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")
             )
         }
-        hedefler = [ad for ad in TURETILMIS_TABLOLAR if ad in mevcut]
+        hedefler = [ad for ad in silme_sirasi() if ad in mevcut]
+        eksik = TURETILMIS_TABLOLAR - set(mevcut)
+        if eksik:
+            print(f"  NOT: semada bulunmayan tablolar atlandi: {sorted(eksik)}")
 
         onceki = {ad: baglanti.scalar(text(f"SELECT count(*) FROM {ad}")) or 0 for ad in hedefler}
 

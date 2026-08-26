@@ -401,3 +401,76 @@ class TestDashboard:
             params={"donem_baslangici": "2019-01-01", "donem_bitisi": "2019-12-31"},
         )
         assert cevap.status_code == 200
+
+
+class TestYaklasanOdemeler:
+    """Vade projeksiyonunun API yuzeyi."""
+
+    def _vade_kur(self, istemci: TestClient, **alanlar: object) -> None:
+        """Bir yukumluluk ve vadesi olustur."""
+
+        from sqlalchemy import text as sql
+
+        oturum = next(istemci.app.dependency_overrides[v2_oturumu]())
+        oturum.execute(
+            sql(
+                "INSERT INTO yukumluluk (id, finansal_urun_id, yukumluluk_turu, "
+                "tekrar_deseni, durum, baslik, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) OVERRIDING SYSTEM VALUE VALUES (1, 1, "
+                "'KREDI_TAKSITI', 'AYLIK', 'AKTIF', 'Ornek kredi taksiti', 1, "
+                "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.execute(
+            sql(
+                "INSERT INTO yukumluluk_donemi (yukumluluk_id, vade_tarihi, "
+                "toplam_odeme_tutari, para_birimi, durum, versiyon_no, uuid, "
+                "olusturulma_zamani, olusturan_kullanici_id) VALUES (1, "
+                "CURRENT_DATE + CAST(:gun AS int), CAST(:tutar AS numeric), 'TRY', "
+                ":durum, 1, gen_random_uuid(), now(), 1)"
+            ),
+            alanlar,
+        )
+        oturum.commit()
+
+    def test_gecikmis_vade_ufkun_disinda_kalsa_da_gorunur(self, istemci: TestClient) -> None:
+        """Gecmis bir vade, gelecekteki vadelerden daha aciltir."""
+
+        self._vade_kur(istemci, gun=-10, tutar="500.00", durum="BEKLIYOR")
+        govde = istemci.get(f"{ONEK}/yaklasan-odemeler", params={"ufuk_gunu": 5}).json()
+        assert len(govde["gruplar"]["gecikmis"]) == 1
+
+    def test_belirsiz_vade_gizlenmez(self, istemci: TestClient) -> None:
+        """Kullanicinin eksik veriyi gormesi bir KABUL KRITERIDIR."""
+
+        self._vade_kur(istemci, gun=3, tutar=None, durum="BELIRSIZ")
+        govde = istemci.get(f"{ONEK}/yaklasan-odemeler").json()
+        belirsizler = govde["gruplar"]["belirsiz"]
+        assert len(belirsizler) == 1
+        assert belirsizler[0]["toplam_odeme_tutari"] is None
+        assert belirsizler[0]["aciklama"]
+        # Tutari bilinmeyen vade TOPLAMA GIRMEZ; girseydi toplam
+        # oldugundan kucuk gorunurdu ve bu gorunmezdi.
+        assert govde["toplam"]["adet"] == 0
+
+    def test_kalan_turetilir(self, istemci: TestClient) -> None:
+        self._vade_kur(istemci, gun=3, tutar="1000.00", durum="BEKLIYOR")
+        govde = istemci.get(f"{ONEK}/yaklasan-odemeler").json()
+        vade = govde["gruplar"]["bu_hafta"][0]
+        assert vade["odenen"] == "0.00"
+        assert vade["kalan"] == "1000.00"
+
+    def test_takvim_ay_bicimini_dogrular(self, istemci: TestClient) -> None:
+        cevap = istemci.get(f"{ONEK}/takvim", params={"ay": "2026-13"})
+        assert cevap.status_code == 400
+
+    def test_takvim_gunleri_gruplar(self, istemci: TestClient) -> None:
+        self._vade_kur(istemci, gun=1, tutar="250.00", durum="BEKLIYOR")
+        from datetime import date, timedelta
+
+        yarin = date.today() + timedelta(days=1)
+        govde = istemci.get(
+            f"{ONEK}/takvim", params={"ay": f"{yarin.year:04d}-{yarin.month:02d}"}
+        ).json()
+        tarihler = [gun["tarih"] for gun in govde["gunler"]]
+        assert yarin.isoformat() in tarihler

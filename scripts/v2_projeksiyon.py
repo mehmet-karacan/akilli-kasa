@@ -35,6 +35,10 @@ from akilli_kasa.v2.ice_aktarma.urun_projeksiyonu import (
     UrunProjeksiyonu,
     urun_sayaclari,
 )
+from akilli_kasa.v2.ice_aktarma.yukumluluk_projeksiyonu import (
+    YukumlulukProjeksiyonu,
+    yukumluluk_sayaclari,
+)
 from akilli_kasa.v2.kimlik import Kullanici
 from akilli_kasa.v2.oturum import v2_engine_olustur, v2_oturum_fabrikasi
 from akilli_kasa.v2.seed import SISTEM_KULLANICI_ADI
@@ -64,6 +68,7 @@ def calistir(db_url: str) -> int:
         onceki_hareket = hareket_sayaclari(session)
         onceki_ekstre = ekstre_sayaclari(session)
         onceki_kredi = kredi_sayaclari(session)
+        onceki_yuk = yukumluluk_sayaclari(session)
 
     with fabrika() as session:
         rapor = BordroProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
@@ -87,12 +92,18 @@ def calistir(db_url: str) -> int:
         kredi_raporu = KrediProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
         session.commit()
 
+    # Yukumluluk kredi planindan turer; plan ONCE yazilmis olmali.
+    with fabrika() as session:
+        yuk_raporu = YukumlulukProjeksiyonu(sistem_kullanici_id=sistem_id).projele(session)
+        session.commit()
+
     with fabrika() as session:
         sonraki = domain_sayaclari(session)
         sonraki_urun = urun_sayaclari(session)
         sonraki_hareket = hareket_sayaclari(session)
         sonraki_ekstre = ekstre_sayaclari(session)
         sonraki_kredi = kredi_sayaclari(session)
+        sonraki_yuk = yukumluluk_sayaclari(session)
     engine.dispose()
 
     print("=== BORDRO PROJEKSIYONU ===")
@@ -146,6 +157,13 @@ def calistir(db_url: str) -> int:
     print(f"  urunu cozulemeyen belge        {kredi_raporu.urunsuz_belge}")
 
     print()
+    print("=== YUKUMLULUK PROJEKSIYONU ===")
+    for anahtar, adet in sorted(yuk_raporu.uretilen.items()):
+        print(f"  uretilen {anahtar:24} {adet}")
+    print(f"  zaten var                      {yuk_raporu.zaten_var}")
+    print(f"  tutarsiz taksit                {yuk_raporu.tutarsiz_taksit}")
+
+    print()
     print("=== DOMAIN SAYACLARI ===")
     yeni_toplam = 0
     for once, sonra in (
@@ -154,6 +172,7 @@ def calistir(db_url: str) -> int:
         (onceki_hareket, sonraki_hareket),
         (onceki_ekstre, sonraki_ekstre),
         (onceki_kredi, sonraki_kredi),
+        (onceki_yuk, sonraki_yuk),
     ):
         for anahtar in sorted(sonra):
             artis = sonra[anahtar] - once[anahtar]

@@ -300,6 +300,10 @@ class KrediProjeksiyonu:
 
             taksit = KrediPlanTaksiti(
                 kredi_odeme_plani_id=plan.id,
+                # Kanit zinciri burada KOPMAMALI: bu taksitten
+                # yukumluluk vadesi turer ve o vade kaynagina kadar
+                # izlenebilmelidir (invariant G7.8).
+                kaynak_kayit_id=kayit.id,
                 taksit_sirasi=sira,
                 vade_tarihi=kayit.islem_tarihi,
                 brut_taksit=kayit.tutar,

@@ -22,6 +22,7 @@ from akilli_kasa.v2.api.uclar import (
     hareketler,
     kaynaklar,
     krediler,
+    odemeler,
     urunler,
 )
 
@@ -48,6 +49,7 @@ def v2_uygulamasi_olustur() -> FastAPI:
     uygulama.include_router(hareketler.router, prefix=ONEK)
     uygulama.include_router(kaynaklar.router, prefix=ONEK)
     uygulama.include_router(krediler.router, prefix=ONEK)
+    uygulama.include_router(odemeler.router, prefix=ONEK)
     uygulama.include_router(urunler.router, prefix=ONEK)
     if ARAYUZ_KLASORU.is_dir():
         # Arayuz KOK'e baglanir ve API yollarindan SONRA gelir; aksi

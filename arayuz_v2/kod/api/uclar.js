@@ -16,6 +16,8 @@ export const UCLAR = {
   kredi: (uuid) => `${TABAN}/krediler/${encodeURIComponent(uuid)}`,
   kaynak: (uuid) => `${TABAN}/kaynaklar/${encodeURIComponent(uuid)}`,
   importlar: (sorgu) => yolKur("/importlar", sorgu),
+  yaklasanOdemeler: (sorgu) => yolKur("/yaklasan-odemeler", sorgu),
+  takvim: (sorgu) => yolKur("/takvim", sorgu),
 };
 
 function yolKur(yol, sorgu) {

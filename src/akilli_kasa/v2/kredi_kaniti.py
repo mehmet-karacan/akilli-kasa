@@ -110,6 +110,15 @@ class KrediPlanTaksiti(Base, OlusturmaAuditMixin):
     kredi_odeme_plani_id: Mapped[int] = mapped_column(
         KIMLIK, ForeignKey("kredi_odeme_plani.id"), index=True, info=pii(Pii.P0)
     )
+    #: Taksidin turedigi ham satir.
+    #:
+    #: Taksit bir kanittan turer ve kendisinden de yukumluluk vadesi
+    #: turer. Bu bag olmadan zincir ORTADA KOPAR: vade, kaynagina kadar
+    #: izlenemez ve invariant G7.8 (kanitsiz yukumluluk donemi) ihlal
+    #: edilir. Ihlali gercek veride bu kontrol yakaladi.
+    kaynak_kayit_id: Mapped[int | None] = mapped_column(
+        KIMLIK, ForeignKey("kaynak_kayit.id"), index=True, info=pii(Pii.P0)
+    )
     taksit_sirasi: Mapped[int] = mapped_column(info=pii(Pii.P1))
     vade_tarihi: Mapped[date] = mapped_column(TARIH, index=True, info=pii(Pii.P2))
     brut_taksit: Mapped[Decimal] = mapped_column(PARA, info=pii(Pii.P2))
