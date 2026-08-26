@@ -227,3 +227,32 @@ def test_capa_dusuk_guvenli_kutulari_atlar() -> None:
         KelimeKutusu("4.310,00", 200, 100, 320, 120, Decimal("95")),
     )
     assert capa_bul(kutular, "Kalan Borc", en_az_guven=Decimal("60")) is None
+
+
+def test_ocr_araci_eksikse_belge_bozuk_sayilmaz(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """OCR araci eksikligi ORTAM HATASIDIR, belge hatasi degil.
+
+    66 PDF'i "bozuk belge" diye karantinaya almak gercek sorunu gizler:
+    eksik olan kurulumdur. Import DURMALI ve kurulum eksigi acikca
+    bildirilmelidir.
+    """
+
+    from akilli_kasa.v2.ice_aktarma.cikarici import OcrAraciEksik
+
+    yol = uretici.karma_pdf(
+        tmp_path / "karma.pdf",
+        metinli_sayfalar=[METINLI_SAYFA],
+        taranmis_sayfalar=[TARANMIS_SAYFA],
+    )
+
+    def _patlat(*_args: object, **_kwargs: object) -> None:
+        from pdf2image.exceptions import PDFInfoNotInstalledError
+
+        raise PDFInfoNotInstalledError("poppler yok")
+
+    monkeypatch.setattr("pdf2image.convert_from_path", _patlat)
+
+    with pytest.raises(OcrAraciEksik, match="poppler"):
+        PdfSayfaCikarici(ocr_etkin=True).sayfalari_cikar(yol)

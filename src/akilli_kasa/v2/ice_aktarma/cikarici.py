@@ -42,6 +42,15 @@ OCR_DPI: Final[int] = 200
 OCR_DILLERI: Final[str] = "tur+eng"
 
 
+class OcrAraciEksik(RuntimeError):
+    """OCR araci zinciri eksik.
+
+    Bu bir BELGE HATASI DEGIL, ORTAM HATASIDIR ve belge basina karantina
+    olarak raporlanmaz: 66 PDF'i "bozuk belge" diye isaretlemek gercek
+    sorunu gizler. Import DURUR ve kurulum eksigi acikca bildirilir.
+    """
+
+
 class MetinKaynagi(StrEnum):
     """`kaynak_kayit.metin_kaynagi` kapali kumesi."""
 
@@ -229,13 +238,25 @@ class PdfSayfaCikarici:
         if not self.ocr_etkin or not gereken:
             return {}
         from pdf2image import convert_from_path
+        from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError
 
         goruntuler: dict[int, object] = {}
         for sira in gereken:
             sayfa_no = sira + 1
             if sayfa_no > toplam_sayfa:  # pragma: no cover - savunma
                 continue
-            uretilen = convert_from_path(yol, dpi=self.dpi, first_page=sayfa_no, last_page=sayfa_no)
+            try:
+                uretilen = convert_from_path(
+                    yol, dpi=self.dpi, first_page=sayfa_no, last_page=sayfa_no
+                )
+            except (PDFInfoNotInstalledError, PDFPageCountError) as hata:
+                raise OcrAraciEksik(
+                    "PDF sayfasi goruntuye cevrilemedi: poppler kurulu degil.\n"
+                    "Taranmis sayfalar OCR'lanamaz ve SESSIZCE BOS GECILEMEZ "
+                    "(bulgu B-13).\n"
+                    "Kurulum:\n"
+                    "    brew install poppler"
+                ) from hata
             if uretilen:
                 goruntuler[sira] = uretilen[0]
         return goruntuler
