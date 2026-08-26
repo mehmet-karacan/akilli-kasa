@@ -26,7 +26,7 @@ from typing import Final
 
 #: Registry'nin butun surumu. Desen eklendiginde veya degistiginde artar
 #: ve `kaynak_isleme.desen_registry_surumu` alanina yazilir.
-REGISTRY_SURUMU: Final[str] = "1.2"
+REGISTRY_SURUMU: Final[str] = "1.5"
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,15 +203,21 @@ kaydet(
 
 kaydet(
     "CARD_MASKED",
-    # En az BIR maske karakteri ZORUNLUDUR: maskesiz tam kart numarasi
-    # bu desene UYMAMALIDIR.
-    r"(?<!\d)(?P<onek>\d{4})[\s\-#*xX\d]{0,20}?[#*xX][\s\-#*xX\d]{0,20}?"
-    r"(?P<son_dort>\d{4})(?!\d)",
+    # Kart numarasi 16 HANEDIR: 4 rakam + iki dortlu grup + 4 rakam.
+    # Uzunluk sabitlenmezse maskeli bir IBAN da bu desene uyar
+    # ("TR69000120018250******0964"); onun icin oncesinde harf ya da
+    # rakam OLMAMALIDIR.
+    #
+    # Ileriye bakis en az bir maske karakteri sart kosar: maskesiz tam
+    # kart numarasi bu desene UYMAMALIDIR.
+    r"(?<![A-Za-z0-9])(?P<onek>\d{4})"
+    r"(?P<orta>(?=[\s\-\d#*xX]{0,12}?[#*xX])[\s\-]?[\d#*xX]{4}[\s\-]?[\d#*xX]{4}[\s\-]?)"
+    r"(?P<son_dort>\d{4})(?![\d#*xX])",
     "Maskeli kart numarasi; yalniz son dort saklanir. Maske karakteri "
     "bankaya gore degisir: Halkbank '#', Is Bankasi '*' kullanir ve "
     "maskeleme kismi olabilir ('6587-83##-####-7373').",
     ornekler=("4506 **** **** 1234", "4506-XXXX-XXXX-1234", "6587-83##-####-7373"),
-    karsi_ornekler=("4506123412341234",),
+    karsi_ornekler=("4506123412341234", "TR69000120018250******0964"),
     loglanabilir=False,
 )
 

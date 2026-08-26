@@ -81,6 +81,8 @@ def _kanit_zinciri(
     aile: str = "KART_EKSTRESI_PDF",
     politika: str = "AUTHORITATIVE_STATEMENT_SOURCE",
     durum: str = "TAMAMLANDI",
+    referanslar: list[dict[str, object]] | None = None,
+    kurum_kodu: str | None = None,
 ) -> None:
     """Bir dosya icin kaynak kanit zincirinin ust katlarini kur."""
 
@@ -126,6 +128,19 @@ def _kanit_zinciri(
         ),
         {"isleme": isleme_id, "aile": aile, "politika": politika},
     )
+    if referanslar is not None:
+        session.execute(
+            text(
+                "INSERT INTO belge_ozeti (kaynak_isleme_id, uretici, uretici_surumu, "
+                "alanlar, uuid, olusturulma_zamani, olusturan_kullanici_id) VALUES "
+                "(:isleme, 'PLATFORM', '1.5', CAST(:alanlar AS jsonb), "
+                "gen_random_uuid(), now(), 1)"
+            ),
+            {
+                "isleme": isleme_id,
+                "alanlar": json.dumps({"urun_referanslari": referanslar, "kurum_kodu": kurum_kodu}),
+            },
+        )
     session.flush()
 
 
@@ -343,3 +358,147 @@ class TestHareketProjeksiyonu:
         assert hareket.toplam_uretilen() == 0  # type: ignore[attr-defined]
         assert hareket.zaten_var == 1  # type: ignore[attr-defined]
         assert hareket_sayaclari(oturum) == onceki
+
+
+def _referans(turu: str, sonu: str, hmac_ozeti: str) -> dict[str, object]:
+    """Tek bir maskeli referans kaniti uret."""
+
+    return {
+        "referans_turu": turu,
+        "referans_sonu": sonu,
+        "referans_hmac": hmac_ozeti * 64 if len(hmac_ozeti) == 1 else hmac_ozeti,
+        "hmac_anahtar_surumu": 1,
+        "kaynak_sistemi": "TestParser",
+    }
+
+
+class TestUrunBirlestirme:
+    """Urun kimligi DOSYADAN DEGIL, MASKELI REFERANSTAN gelir.
+
+    Ayni kartin bes aylik ekstresi tek bir urundur; dosya basina urun
+    uretilirse donemler birbirine baglanamaz ve mutabakat imkansizlasir.
+    """
+
+    def test_ayni_referansli_iki_dosya_tek_urun_uretir(self, oturum: Session) -> None:
+        kart = [_referans("KART_SONU", "7373", "a")]
+        _kanit_zinciri(oturum, dosya_id=1, isleme_id=1, referanslar=kart)
+        _kanit_zinciri(oturum, dosya_id=2, isleme_id=2, referanslar=kart)
+        UrunProjeksiyonu(sistem_kullanici_id=1).projele(oturum)
+        oturum.flush()
+
+        assert urun_sayaclari(oturum)["finansal_urun"] == 1
+        harita = dosya_urun_haritasi(oturum)
+        assert harita[1] == harita[2]
+
+    def test_farkli_referans_ayri_urun_uretir(self, oturum: Session) -> None:
+        _kanit_zinciri(
+            oturum, dosya_id=1, isleme_id=1, referanslar=[_referans("KART_SONU", "7373", "a")]
+        )
+        _kanit_zinciri(
+            oturum, dosya_id=2, isleme_id=2, referanslar=[_referans("KART_SONU", "1919", "b")]
+        )
+        UrunProjeksiyonu(sistem_kullanici_id=1).projele(oturum)
+        oturum.flush()
+
+        assert urun_sayaclari(oturum)["finansal_urun"] == 2
+
+    def test_ek_kart_ayri_urun_uretmez(self, oturum: Session) -> None:
+        """Ek kart ayni hesabin altindaki baska bir karttir, ayri urun DEGIL."""
+
+        _kanit_zinciri(
+            oturum,
+            dosya_id=1,
+            isleme_id=1,
+            referanslar=[
+                _referans("KART_SONU", "7141", "a"),
+                _referans("KART_SONU", "0166", "b"),
+            ],
+        )
+        UrunProjeksiyonu(sistem_kullanici_id=1).projele(oturum)
+        oturum.flush()
+
+        assert urun_sayaclari(oturum)["finansal_urun"] == 1
+        assert urun_sayaclari(oturum)["finansal_urun_referansi"] == 1
+
+    def test_hesap_iki_referans_bicimiyle_birlesir(self, oturum: Session) -> None:
+        """Bir belge hesap numarasini, digeri IBAN'i yazar; ikisi ayni hesaptir."""
+
+        hesap = _referans("HESAP_SONU", "0964", "a")
+        iban = _referans("IBAN_SONU", "0964", "b")
+        _kanit_zinciri(
+            oturum,
+            dosya_id=1,
+            isleme_id=1,
+            aile="BANKA_HESAP_EKSTRESI_PDF",
+            profil="HalkbankHesapEkstresiPdfParserV2",
+            referanslar=[hesap],
+        )
+        _kanit_zinciri(
+            oturum,
+            dosya_id=2,
+            isleme_id=2,
+            aile="BANKA_HESAP_DURUM_GORUNTUSU",
+            profil="HesapDurumGorselParserV1",
+            referanslar=[iban, hesap],
+        )
+        UrunProjeksiyonu(sistem_kullanici_id=1).projele(oturum)
+        oturum.flush()
+
+        assert urun_sayaclari(oturum)["finansal_urun"] == 1
+        # Iki bicim de urune baglanir; boylece hangi bicimi yazan belge
+        # gelirse gelsin ayni urune cozulur.
+        assert urun_sayaclari(oturum)["finansal_urun_referansi"] == 2
+        harita = dosya_urun_haritasi(oturum)
+        assert harita[1] == harita[2]
+
+    def test_kurum_bilinmeyenden_yukseltilir(self, oturum: Session) -> None:
+        """Sonuc, belgelerin islenme SIRASINA bagli olmamalidir."""
+
+        kart = [_referans("KART_SONU", "7373", "a")]
+        _kanit_zinciri(
+            oturum,
+            dosya_id=1,
+            isleme_id=1,
+            profil="KisiBorcuGorselParserV1",
+            referanslar=kart,
+        )
+        _kanit_zinciri(
+            oturum,
+            dosya_id=2,
+            isleme_id=2,
+            profil="HalkbankKartEkstresiPdfParserV2",
+            referanslar=kart,
+        )
+        UrunProjeksiyonu(sistem_kullanici_id=1).projele(oturum)
+        oturum.flush()
+
+        urun = oturum.scalar(select(FinansalUrun))
+        assert urun is not None
+        kurum = oturum.get(Kurum, urun.kurum_id)
+        assert kurum is not None
+        assert kurum.kurum_kodu == "HALKBANK"
+
+    def test_bilinen_kurum_bilinmeyene_dusurulmez(self, oturum: Session) -> None:
+        kart = [_referans("KART_SONU", "7373", "a")]
+        _kanit_zinciri(
+            oturum,
+            dosya_id=1,
+            isleme_id=1,
+            profil="HalkbankKartEkstresiPdfParserV2",
+            referanslar=kart,
+        )
+        _kanit_zinciri(
+            oturum,
+            dosya_id=2,
+            isleme_id=2,
+            profil="KisiBorcuGorselParserV1",
+            referanslar=kart,
+        )
+        UrunProjeksiyonu(sistem_kullanici_id=1).projele(oturum)
+        oturum.flush()
+
+        urun = oturum.scalar(select(FinansalUrun))
+        assert urun is not None
+        kurum = oturum.get(Kurum, urun.kurum_id)
+        assert kurum is not None
+        assert kurum.kurum_kodu == "HALKBANK"

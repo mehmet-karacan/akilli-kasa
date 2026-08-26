@@ -129,6 +129,9 @@ class HesapEkstresiProjeksiyonu:
             .where(
                 BelgeSiniflandirma.belge_ailesi == HESAP_EKSTRESI_AILESI,
                 KaynakIsleme.id.in_(guncel_isleme_secimi()),
+                # Yalniz PARSER ozeti; PLATFORM satiri urun referans
+                # kaniti tasir ve donem/bakiye bildirmez.
+                BelgeOzeti.uretici == "PARSER",
             )
             .order_by(KaynakIsleme.id)
         ).all()

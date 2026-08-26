@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
 
-from akilli_kasa.v2.gizli_anahtar import Baglam, hmac_uret, son_dort
+from akilli_kasa.v2.gizli_anahtar import Baglam, hmac_uret, referans_normalize, son_dort
 from akilli_kasa.v2.ice_aktarma.desen_registry import desen_al
 from akilli_kasa.v2.ice_aktarma.normalizer import baslik_normalize
 from akilli_kasa.v2.ice_aktarma.validator import iban_mod97_gecerli
@@ -133,13 +133,18 @@ def metinden_kart_sonu_cikar(metin: str) -> list[str]:
     """
 
     sonuclar: list[str] = []
-    # YALNIZ etiketli desen kullanilir. `CARD_MASKED` etiket aramaz ve
-    # maskeli bir IBAN'a da uyar ("TR69000120018250******0964"); hesap
-    # ekstrelerinde hesap numarasi kart numarasi sanilir.
-    for eslesme in desen_al("CARD_LAST4_CONTEXT").desen.finditer(metin):
-        deger = eslesme.groupdict().get("son_dort")
-        if deger and deger not in sonuclar:
-            sonuclar.append(deger)
+    # Iki desen de gereklidir ve ikisi de BAGLAM tasir:
+    #
+    # - `CARD_LAST4_CONTEXT` etiket arar ("Kart Numarasi: ...").
+    # - `CARD_MASKED` etiket aramaz ama 16 HANE ve en az bir maske
+    #   karakteri sart kosar. Bu, baglamin kendisidir: ekran
+    #   goruntulerinde kart numarasi etiketsiz yazar ve yalniz etiketli
+    #   desene guvenilirse o belgelerin kimligi hic cozulemez.
+    for desen_anahtari in ("CARD_LAST4_CONTEXT", "CARD_MASKED"):
+        for eslesme in desen_al(desen_anahtari).desen.finditer(metin):
+            deger = eslesme.groupdict().get("son_dort")
+            if deger and deger not in sonuclar:
+                sonuclar.append(deger)
     return sonuclar
 
 
@@ -155,14 +160,23 @@ _KENDI_IBANI = re.compile(
 
 
 def belgenin_kendi_ibani(belge_metni: str) -> str | None:
-    """Belgenin BASLIGINDA etiketle bildirilen IBAN'i bul.
+    """Belgenin kendi IBAN'ini bul.
 
-    Etiketsiz IBAN karsi taraf kabul edilir ve urun kimligi olarak
-    KULLANILMAZ.
+    Once ETIKETLI IBAN aranir. Etiketli IBAN yoksa belgede gecen TEK
+    BIR tam IBAN varsa o kabul edilir: karsi taraf riski coklukta
+    dogar, bir hesap ekstresinde onlarca IBAN gecer ve etiket olmadan
+    hangisinin bu hesaba ait oldugu bilinemez. Tek IBAN tasiyan bir
+    ekran goruntusunde boyle bir belirsizlik YOKTUR.
+
+    Birden fazla etiketsiz IBAN varsa hicbiri secilmez; TAHMIN
+    EDILMEZ.
     """
 
     eslesme = _KENDI_IBANI.search(belge_metni)
-    return eslesme.group("iban") if eslesme else None
+    if eslesme is not None:
+        return eslesme.group("iban")
+    adaylar = {referans_normalize(ham) for ham in metinden_iban_cikar(belge_metni)}
+    return next(iter(adaylar)) if len(adaylar) == 1 else None
 
 
 #: Belgenin kendi HESAP numarasini bildiren etiketler.
@@ -269,7 +283,14 @@ def belgeden_urun_coz(
         if kanit is not None:
             kanitlar.append(kanit)
 
+    # HESAP_SONU HER ZAMAN uretilir: bir belge hesabi tam IBAN ile,
+    # digeri "Hesap No :****0964" ile yazar ve iki HMAC eslesmez. Son
+    # dort ikisinde de ayni oldugu icin birlestirmenin GUVENILIR
+    # anahtari odur. Etiketli hesap numarasi varsa o, yoksa belgenin
+    # kendi IBAN'inin son dordu kullanilir.
     hesap_sonu = belgenin_hesap_sonu(belge_metni)
+    if hesap_sonu is None and kendi_iban is not None:
+        hesap_sonu = son_dort(kendi_iban)
     if hesap_sonu is not None:
         kanitlar.append(
             hesap_kaniti_uret(
