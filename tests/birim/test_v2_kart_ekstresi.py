@@ -1,0 +1,266 @@
+"""Kart ekstresi parser testleri (karar K-06, bulgu B-12).
+
+Butun fixture'lar SENTETIKTIR.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from akilli_kasa.v2.ice_aktarma.cikarici import MetinKaynagi, SayfaMetni
+from akilli_kasa.v2.ice_aktarma.karantina import KarantinaKodu
+from akilli_kasa.v2.ice_aktarma.normalizer import TutarBicimi
+from akilli_kasa.v2.parserlar.kart_ekstresi import (
+    COZULEMEDI,
+    KALITE_KART_BELIRSIZ,
+    KALITE_TAM,
+    SANAL,
+    HalkbankKartEkstresiPdfParserV2,
+    IsbankKartEkstresiPdfParserV2,
+    ana_karti_coz,
+    bicimi_kanitla,
+    halkbank_baglami_coz,
+    isbank_baglami_coz,
+)
+
+
+def _sayfa(metin: str, sayfa_no: int = 1) -> SayfaMetni:
+    return SayfaMetni(sayfa_no=sayfa_no, metin=metin, kaynak=MetinKaynagi.METIN_KATMANI)
+
+
+HB_BASLIK = "HALK BANKASI PARAF KART EKSTRESI\nKart Numarası: 4506********1111\n"
+ISB_BASLIK = "MAXIMILES KREDİ KARTI HESAP ÖZETİ\nKart Numarası: 4743********1111\n"
+
+
+# --- Bolum basligi cozumleme -----------------------------------------------
+
+
+def test_halkbank_bolum_basligi_iki_satirlidir() -> None:
+    """Kart numarasi IKI SATIRA bolunur; son dort DEVAM satirindadir.
+
+    Tek satirlik eslesme son dordu HIC goremez ve kart tanimlanamaz.
+    """
+
+    baglam = halkbank_baglami_coz("KART NO :4506-12##-", "####-9012/ ORNEK KISI")
+    assert baglam is not None
+    assert baglam.kart_sonu == "9012"
+
+
+def test_halkbank_devam_satiri_yoksa_kart_cozulemez() -> None:
+    baglam = halkbank_baglami_coz("KART NO :4506-12##-", None)
+    assert baglam is not None
+    assert not baglam.cozuldu_mu
+
+
+def test_isbank_bolum_basligi_tek_satirlidir() -> None:
+    baglam = isbank_baglami_coz("SANAL KART NO: 4743 **** **** 9012 ORNEK KISI")
+    assert baglam is not None
+    assert baglam.kart_sonu == "9012"
+    assert baglam.kart_formu == SANAL
+    assert baglam.hamil_adi_var_mi
+
+
+def test_ek_kart_hamil_turu_tasinir() -> None:
+    baglam = isbank_baglami_coz("EK KART NO: 4743 **** **** 5678 ORNEK KISI")
+    assert baglam is not None
+    assert baglam.hamil_turu == "EK"
+
+
+def test_tek_rakam_grubu_son_dort_sayilmaz() -> None:
+    """Tek dort rakamli grup ON EKTIR (BIN), son dort DEGILDIR."""
+
+    baglam = isbank_baglami_coz("SANAL KART NO: 4743 **** **** ****")
+    assert baglam is not None
+    assert not baglam.cozuldu_mu
+
+
+def test_ana_kart_belge_basligindan_cozulur() -> None:
+    """Bolum baslıklarindan ONCEKI satirlar ana karta aittir."""
+
+    baglam = ana_karti_coz([_sayfa(ISB_BASLIK)])
+    assert baglam is not None
+    assert baglam.kart_sonu == "1111"
+
+
+def test_ana_kart_yoksa_none_doner() -> None:
+    assert ana_karti_coz([_sayfa("MAXIMILES HESAP OZETI\n")]) is None
+
+
+# --- Tutar bicimi kanitlama -------------------------------------------------
+
+
+def test_ingilizce_bicim_kanitlanir() -> None:
+    """Ayni banka farkli belge ailelerinde farkli bicim kullanir.
+
+    Kart ekstresinde '1,250.00', hesap ekstresinde '1.250,00' yazilir.
+    """
+
+    satirlar = ["03/02/2026 ORNEK 1,250.00  0.00", "04/02/2026 ORNEK 41.00  0.00"]
+    assert bicimi_kanitla(satirlar) is TutarBicimi.INGILIZCE
+
+
+def test_turkce_bicim_kanitlanir() -> None:
+    satirlar = ["03/02/2026 ORNEK 1.250,00", "04/02/2026 ORNEK 41,00"]
+    assert bicimi_kanitla(satirlar) is TutarBicimi.TURKCE
+
+
+def test_bicim_karari_belge_duzeyindedir() -> None:
+    """Karar belge duzeyinde verilir; satir bazinda locale tahmini YOK."""
+
+    karisik = ["03/02/2026 A 1,250.00", "04/02/2026 B 2,300.00", "05/02/2026 C 10,50"]
+    assert bicimi_kanitla(karisik) is TutarBicimi.INGILIZCE
+
+
+# --- Bolum baglami durum makinesi ------------------------------------------
+
+
+def test_bolum_baglami_sonraki_satirlara_tasinir() -> None:
+    """Bulgu B-12 - Bolum basligi sonraki BUTUN satirlara uygulanir."""
+
+    metin = (
+        ISB_BASLIK
+        + "01/02/2026 ANA KART HARCAMASI 100,00\n"
+        + "SANAL KART NO: 4743 **** **** 9012 ORNEK KISI\n"
+        + "02/02/2026 SANAL KART HARCAMASI 200,00\n"
+        + "03/02/2026 SANAL KART IKINCI 300,00\n"
+    )
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+
+    assert sonuc.gecerli, [i.mesaj for i in sonuc.ihlaller]
+    assert len(sonuc.satirlar) == 3
+    kartlar = [satir.bolum_baglami["kart_sonu"] for satir in sonuc.satirlar]
+    assert kartlar == ["1111", "9012", "9012"], "Bolum baglami tasinmadi"
+
+
+def test_her_satir_kart_kimligi_tasir() -> None:
+    """Karar K-06 - Her satir dogrudan kart kimligi tasimalidir."""
+
+    metin = ISB_BASLIK + "01/02/2026 ORNEK 100,00\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    satir = sonuc.satirlar[0]
+    assert satir.bolum_baglami is not None
+    assert satir.bolum_baglami["kart_sonu"] == "1111"
+    assert satir.ham_alanlar["kalite_durumu"] == KALITE_TAM
+
+
+def test_kart_bilinmiyorsa_satir_kaybolmaz() -> None:
+    """Karar K-06 - Kart cozulemezse satir ATILMAZ, KART_BELIRSIZ olur."""
+
+    metin = "MAXIMILES HESAP OZETI\n01/02/2026 ORNEK HARCAMA 100,00\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+
+    assert len(sonuc.satirlar) == 1
+    satir = sonuc.satirlar[0]
+    assert satir.ham_alanlar["kalite_durumu"] == KALITE_KART_BELIRSIZ
+    assert satir.ham_alanlar["kart_cozumleme_yontemi"] == COZULEMEDI
+    assert sonuc.ozet_alanlari["kart_belirsiz_satir"] == 1
+
+
+def test_halkbank_iki_kartli_ekstre_ayrisir() -> None:
+    """Coklu kart bolumu olan ekstrede satirlar dogru karta gider."""
+
+    metin = (
+        HB_BASLIK
+        + "KART NO :4506-12##-\n"
+        + "####-1111/ ORNEK KISI\n"
+        + "01/02/2026 BIRINCI KART 100.00\n"
+        + "KART NO :4506-12##-\n"
+        + "####-2222/ IKINCI KISI\n"
+        + "02/02/2026 IKINCI KART 200.00\n"
+    )
+    sonuc = HalkbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+
+    assert sonuc.gecerli, [i.mesaj for i in sonuc.ihlaller]
+    kartlar = [satir.bolum_baglami["kart_sonu"] for satir in sonuc.satirlar]
+    assert kartlar == ["1111", "2222"]
+    # Farkli kart baglami sayisi: basliktaki ana kart (1111) ile ilk bolum
+    # ayni karti gosteriyor, ikinci bolum farkli.
+    assert sonuc.ozet_alanlari["kart_baglami_sayisi"] == 2
+
+
+def test_taksit_bilgisi_cikarilir() -> None:
+    metin = ISB_BASLIK + "01/02/2026 ORNEK TAKSITLI (3/12 TK) 250,00\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    alanlar = sonuc.satirlar[0].ham_alanlar
+    assert alanlar["taksit_sirasi"] == 3
+    assert alanlar["toplam_taksit"] == 12
+
+
+def test_sonek_isaretli_tutar_yonu_korur() -> None:
+    """Is Bankasi kart belgeleri tutari '476.99-' seklinde yazar.
+
+    Bastaki eksi arayan desen bu satirlarda yonu KAYBEDER.
+    """
+
+    metin = "MAXIMILES\nKart Numarası: 4743********1111\n24.08.2026 ORNEK 476.99-\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    satir = sonuc.satirlar[0]
+    assert satir.ham_alanlar["yon"] == "-"
+    assert satir.tutar == Decimal("476.99")
+
+
+def test_uretilen_tutar_pozitiftir() -> None:
+    """Karar K-05 - Tutar pozitif; yon ayri alanda."""
+
+    metin = ISB_BASLIK + "01/02/2026 ORNEK 100,00\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    assert sonuc.satirlar[0].tutar == Decimal("100.00")
+
+
+def test_kurum_capasi_kart_markasini_da_tanir() -> None:
+    """Kart ekstresi banka unvanini HIC gecirmeyebilir."""
+
+    metin = "MAXIMILES KREDİ KARTI HESAP ÖZETİ\n01/02/2026 ORNEK 100,00\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    assert sonuc.gecerli
+
+
+def test_kurum_capasi_yoksa_karantina() -> None:
+    metin = "BASKA KURUM\n01/02/2026 ORNEK 100,00\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    assert not sonuc.gecerli
+    assert sonuc.ihlaller[0].kod is KarantinaKodu.BELGE_AILESI_BELIRSIZ
+
+
+def test_hareket_yoksa_karantina() -> None:
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(ISB_BASLIK)])
+    assert not sonuc.gecerli
+
+
+def test_bos_sayfa_karantina_uretir() -> None:
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [])
+    assert sonuc.ihlaller[0].kod is KarantinaKodu.KAYNAK_DOSYA_BOZUK
+
+
+def test_gecersiz_tarih_satiri_uretilmez() -> None:
+    metin = ISB_BASLIK + "32/13/2026 ORNEK 100,00\n01/02/2026 GECERLI 200,00\n"
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    assert len(sonuc.satirlar) == 1
+    assert sonuc.satirlar[0].islem_tarihi == date(2026, 2, 1)
+
+
+def test_sayfa_kaniti_tasinir() -> None:
+    sonuc = IsbankKartEkstresiPdfParserV2().parse(
+        Path("o.pdf"),
+        [_sayfa(ISB_BASLIK + "01/02/2026 A 100,00\n", 1), _sayfa("02/02/2026 B 200,00\n", 2)],
+    )
+    assert [satir.sayfa_no for satir in sonuc.satirlar] == [1, 2]
+
+
+def test_parser_veritabanina_dokunmaz() -> None:
+    import inspect
+
+    from akilli_kasa.v2.parserlar import kart_ekstresi
+
+    kaynak = inspect.getsource(kart_ekstresi)
+    for yasak in (".commit(", ".delete(", "session", "engine"):
+        assert yasak not in kaynak
+
+
+@pytest.mark.parametrize("parser", [HalkbankKartEkstresiPdfParserV2, IsbankKartEkstresiPdfParserV2])
+def test_parser_kimlik_alanlarini_tasir(parser: type) -> None:
+    assert parser.ad and parser.surum and parser.belge_ailesi

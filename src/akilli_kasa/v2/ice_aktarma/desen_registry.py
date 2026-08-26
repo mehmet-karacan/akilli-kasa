@@ -307,19 +307,25 @@ def kayitli_anahtarlar() -> tuple[str, ...]:
 
 kaydet(
     "HALKBANK_ACCOUNT_DETECTOR",
-    r"(?:HALKBANK|T\.\s*HALK\s*BANKASI)",
-    "Halkbank hesap ekstresi kurum capasi.",
+    r"(?:HALKBANK|(?:T\.\s*)?HALK\s*BANKASI|PARAF)",
+    "Halkbank kurum capasi.\n\n"
+    "**Kart ekstresi bankanin adini yazmayabilir; yalniz KART MARKASINI "
+    "yazar.** Bu yuzden capa marka adini (PARAF) da icerir. Yalniz banka "
+    "unvani aranirsa kart ekstreleri kurumsuz kalir ve karantinaya gider.",
     bayraklar=re.IGNORECASE | re.DOTALL,
-    ornekler=("HALKBANK", "T. HALK BANKASI"),
+    ornekler=("HALKBANK", "T. HALK BANKASI", "HALK BANKASI", "PARAF"),
     karsi_ornekler=("ORNEK BANKA",),
 )
 
 kaydet(
     "ISBANK_ACCOUNT_DETECTOR",
-    r"(?:TÜRKİYE\s*İŞ\s*BANKASI|İŞBANK|ISBANK)",
-    "Is Bankasi hesap ekstresi kurum capasi.",
+    r"(?:TÜRKİYE\s*İŞ\s*BANKASI|İŞBANK|ISBANK|MAXIMILES|MAXIMUM)",
+    "Is Bankasi kurum capasi.\n\n"
+    "**Olculen gercek durum: kart ekstresi banka unvanini HIC gecirmiyor, "
+    "yalniz kart markasini (MAXIMILES) yaziyor.** Marka capasi olmadan "
+    "bes kart ekstresinin tamami kurumsuz kalip karantinaya giderdi.",
     bayraklar=re.IGNORECASE | re.DOTALL,
-    ornekler=("TÜRKİYE İŞ BANKASI", "İŞBANK"),
+    ornekler=("TÜRKİYE İŞ BANKASI", "İŞBANK", "MAXIMILES BLACK", "Maximum"),
     karsi_ornekler=("ORNEK BANKA",),
 )
 
@@ -385,5 +391,51 @@ kaydet(
         "SANAL KART NO : 4506 **** **** 9012",
     ),
     karsi_ornekler=("KART NO :",),
+    loglanabilir=False,
+)
+
+
+kaydet(
+    "HB_CARD_SECTION",
+    r"^\s*KART\s*NO\s*:\s*(?P<kart>[0-9*#Xx\s-]{4,})\s*$",
+    "Halkbank kart ekstresi BOLUM BASLIGI.\n\n"
+    "**Kart numarasi IKI SATIRA BOLUNMUS olabilir:** baslik satiri "
+    "'KART NO :1234-56##-' ile biter ve son dort SONRAKI satirdadir "
+    "('####-9012/ AD'). Tek satirlik eslesme son dordu HIC goremez ve "
+    "kart tanimlanamaz; birlestirme ZORUNLUDUR.",
+    bayraklar=re.IGNORECASE | re.MULTILINE,
+    ornekler=("KART NO :4506-12##-", "KART NO : 4506-12##-####-9012"),
+    karsi_ornekler=("KART NO :",),
+    loglanabilir=False,
+)
+
+kaydet(
+    "KART_DEVAM_SATIRI",
+    r"^\s*(?P<devam>[0-9*#Xx-]{4,})(?:\s*/\s*(?P<hamil>[A-ZÇĞİÖŞÜ .\'-]{3,80}))?\s*$",
+    "Kart bolum basliginin devam satiri. Son dort burada bulunur.",
+    bayraklar=re.MULTILINE,
+    ornekler=("####-9012/ ORNEK KISI", "####-9012"),
+    karsi_ornekler=("bu bir aciklama satiri",),
+    loglanabilir=False,
+)
+
+kaydet(
+    "KART_ROW_START",
+    r"^\s*(?P<gun>\d{1,2})[./-](?P<ay>\d{1,2})[./-](?P<yil>\d{4})\s+(?P<kalan>.+)$",
+    "Kart ekstresi hareket satiri baslangici.",
+    bayraklar=re.MULTILINE,
+    ornekler=("03/02/2026 ORNEK ISYERI 250,00",),
+    karsi_ornekler=("ORNEK ISYERI 250,00",),
+    loglanabilir=False,
+)
+
+kaydet(
+    "SONEK_ISARETLI_TUTAR",
+    r"(?<![\d.,])(?P<tutar>\d{1,3}(?:[.,]\d{3})*[.,]\d{2})\s*(?P<yon>[+-])(?=\s|$)",
+    "Is Bankasi kart belgelerinde tutar SONUNDA isaret tasir "
+    "(ornek '476.99-'). Isaret ONDE degil ARKADADIR; bastaki eksi arayan "
+    "desen bu satirlarda yonu kaybeder.",
+    ornekler=("476.99-", "1.234,56 +"),
+    karsi_ornekler=("476.99",),
     loglanabilir=False,
 )
