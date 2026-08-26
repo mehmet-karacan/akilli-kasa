@@ -195,17 +195,71 @@ def tutar_kolonunu_kanitla(satirlar: list[str]) -> TutarKolonu:
     return TutarKolonu.SON
 
 
+#: Halkbank ekstresinde tutardan hemen ONCE gelen alacak isareti.
+#:
+#: Halkbank sayiyi isaretsiz yazar; alacak satirlarini tutardan once
+#: bir '+' ile isaretler ("Hesaptan Odeme - Tesekkur Ederiz + 2,970.00").
+_ONEK_ALACAK = re.compile(r"\+\s*$")
+
+
+def _onek_alacak_mi(kalan: str, konum: int) -> bool:
+    """Tutardan hemen onceki metinde alacak isareti var mi?"""
+
+    return bool(_ONEK_ALACAK.search(kalan[max(0, konum - 4) : konum]))
+
+
+#: Sadakat programi degeri bildiren, TL TUTARI TASIMAYAN satir.
+#:
+#: "TAKSIDE POS-MAXIPUAN ILAVE:0,35 0,35" satirinda TUTAR kolonu
+#: BOSTUR; iki sayi da puandir. Ilki aciklamaya iki nokta ile
+#: baglidir, ikincisi MAXIMIL kolonudur.
+_PUAN_DEGERI = re.compile(r"(?i)(?:maxipuan|maximil|mil|parafpara|puan)[^0-9]{0,14}:\s*$")
+
+#: Turkce noktali/noktasiz I ciftini ASCII'ye katlayan tablo.
+#:
+#: Belgede "MAXIMIL" degil "MAXİMİL" yazar. Python'un `re.IGNORECASE`
+#: kurali 'İ' ile 'I'yi ESLESTIRMEZ; katlama yapilmazsa desen hicbir
+#: Is Bankasi satirini yakalamaz.
+_I_KATLAMA = str.maketrans("İıIi", "IiIi")
+
+
+def puan_satiri_mi(kalan: str, konum: int) -> bool:
+    """Secilen sayi TL tutari degil, sadakat programi degeri mi?
+
+    Olculen kanit: iki Is Bankasi ekstresinde satir-ozet farki tam
+    olarak bu satirlarin toplamidir (0,95 = 0,35+0,60 ve
+    2,58 = 0,45+0,75+0,50+0,50+0,38). Satirlar TL harcamasi sayilirsa
+    ekstre mutabakati bu kadar sapiyor.
+    """
+
+    return bool(_PUAN_DEGERI.search(kalan[:konum].translate(_I_KATLAMA)))
+
+
 def _tutari_coz(
     kalan: str, bicim: TutarBicimi, kolon: TutarKolonu = TutarKolonu.SON
 ) -> tuple[Decimal, str, list[str]] | None:
-    """Satirdan tutar ve yonu coz.
+    """Satirdan tutar ve EKONOMIK YONU coz.
 
-    Bicim BELGEDEN KANITLANMIS olarak gelir; satir icerigine bakilarak
-    tahmin EDILMEZ (kural N-03). `kolon` da ayni sekilde belgenin
-    basligindan kanitlanir (bkz. `tutar_kolonunu_kanitla`).
+    Bicim ve kolon BELGEDEN KANITLANMIS olarak gelir; satir icerigine
+    bakilarak tahmin EDILMEZ (kural N-03).
 
-    Isaret ONDE veya ARKADA olabilir: Is Bankasi kart belgeleri tutari
-    '476.99-' seklinde sonek isaretiyle yazar.
+    **Donen `yon` KART SAHIBININ bakis acisidir**, belgenin bakiye
+    isareti degil: '-' harcama (borc artar), '+' alacak (borc azalir:
+    odeme, iade, iptal).
+
+    Bu ayrim zorunludur cunku **ayni bankanin iki belgesi zit isaret
+    gelenegi kullanir** ve olculen gercek durum sudur:
+
+    - Ekstrede tutar isaretsizdir ve ALACAK satirlari isaretlenir:
+      Halkbank tutardan once '+' koyar, Is Bankasi sayiyi negatif
+      yazar ('-100,00' bir iadedir).
+    - Donem ici hareketlerde ise sonek isareti kullanilir ve orada
+      '-' NORMAL HARCAMADIR ('476.99-'), '+' hesaptan aktarimdir.
+
+    Yani duz bir "eksi ise gider" kurali belgelerin yarisinda ters
+    sonuc verir. Kanit: bes Halkbank ekstresinin BESINDE de '+'
+    isaretli satirlarin toplami belgenin bildirdigi "Donemsel Alacak
+    Kayitlari" degerine kurusu kurusuna esittir.
     """
 
     secim = 0 if kolon is TutarKolonu.ILK else -1
@@ -216,18 +270,36 @@ def _tutari_coz(
         adaylar = [eslesme.group(0) for eslesme in sonekli]
         sonuc = tutar_normalize(secilen.group("tutar"), bicim)
         if sonuc.deger is not None:
+            # Donem ici geleneginde sonek isareti dogrudan yondur.
             return abs(sonuc.deger), secilen.group("yon"), adaylar
 
     desen = _EN_TUTAR if bicim is TutarBicimi.INGILIZCE else _TR_TUTAR
     standart = list(desen.finditer(kalan))
     if standart:
         adaylar = [eslesme.group(0) for eslesme in standart]
-        sonuc = tutar_normalize(standart[secim].group(0), bicim)
+        secilen = standart[secim]
+        if puan_satiri_mi(kalan, secilen.start()):
+            # Satir TL tutari tasimiyor; puan degeri para SAYILMAZ.
+            return None
+        sonuc = tutar_normalize(secilen.group(0), bicim)
         if sonuc.deger is not None:
-            yon = "-" if sonuc.deger < 0 else "+"
-            return abs(sonuc.deger), yon, adaylar
+            alacak = sonuc.deger < 0 or _onek_alacak_mi(kalan, secilen.start())
+            return abs(sonuc.deger), "+" if alacak else "-", adaylar
 
     return None
+
+
+def _para_adayi_sayisi(metin: str, desen: re.Pattern[str]) -> int:
+    """Metindeki PARA adaylarini say; sadakat degerlerini sayma.
+
+    Olculen gercek durum: bir Is Bankasi donem ici belgesinde neredeyse
+    her satir iki puan degeri ("MAXIMIL:0,52 MAXIPUAN:0,02") ve tek bir
+    TL tutari ("103.24-") tasir. Puanlar da sayilirsa Turkce bicim ikiye
+    bir onde gorunur, bicim kaniti TERSINE doner ve parser butun
+    tutarlarin yerine puan okur.
+    """
+
+    return sum(1 for eslesme in desen.finditer(metin) if not puan_satiri_mi(metin, eslesme.start()))
 
 
 def bicimi_kanitla(satirlar: list[str]) -> TutarBicimi:
@@ -247,7 +319,7 @@ def bicimi_kanitla(satirlar: list[str]) -> TutarBicimi:
     metin = "\n".join(satirlar)
     return (
         TutarBicimi.INGILIZCE
-        if len(_EN_TUTAR.findall(metin)) > len(_TR_TUTAR.findall(metin))
+        if _para_adayi_sayisi(metin, _EN_TUTAR) > _para_adayi_sayisi(metin, _TR_TUTAR)
         else TutarBicimi.TURKCE
     )
 
@@ -285,11 +357,129 @@ def _taksit_coz(kalan: str) -> tuple[int | None, int | None]:
     return None, None
 
 
+#: Kart ekstresi ozet etiketleri -> canonical ozet anahtari.
+#:
+#: Iki banka ayni bilgiyi farkli adlandirir; etiketler burada tek yerde
+#: toplanir. Bir etiket bulunamazsa ilgili deger None kalir ve
+#: TURETILMEZ.
+KART_OZET_ETIKETLERI: tuple[tuple[str, str], ...] = (
+    ("hesap_kesim_tarihi", r"Hesap\s*Kesim\s*Tarihi"),
+    ("son_odeme_tarihi", r"Son\s*[OÖ]deme\s*Tarihi"),
+    ("donem_borcu", r"Hesap\s*[OÖ]zeti\s*Borcu|Hesap\s*Bakiyesi"),
+    ("asgari_odeme", r"[OÖ]denmesi\s*Gereken\s*Asgari\s*Tutar|Asgari\s*[OÖ]deme\s*Tutar[iı]"),
+    (
+        "onceki_donem_borcu",
+        # Iki banka ayni degeri farkli yerde yazar: Halkbank ozet
+        # bolumunde, Is Bankasi hareket tablosunun ilk satirinda.
+        r"Bir\s*[OÖ]nceki\s*D[oö]nem\s*(?:\n\s*)?Ekstre\s*Borcu"
+        r"|B[Iİ]R\s*[OÖ]NCEK[Iİ]\s*HESAP\s*[OÖ]ZET[Iİ]\s*BAK[Iİ]YEN[Iİ]Z",
+    ),
+    ("donem_ici_borc", r"D[oö]nem\s*[Iİ]çi\s*Bor[cç]\s*Tutar[iı]"),
+    ("donemsel_alacak", r"D[oö]nemsel\s*Alacak\s*(?:\n\s*)?Kay[iı]tlar[iı]"),
+    ("toplam_ucret_vergi", r"Toplam\s*Faiz,\s*[UÜ]cret,\s*(?:\n\s*)?Vergiler"),
+    ("kalan_borc", r"Kalan\s*Hesap\s*[OÖ]zeti\s*Borcu"),
+)
+
+#: Etiketten sonra gelen ilk tutar. Araya para birimi ve '*' girebilir.
+_OZET_DEGER = r"\s*:?\s*[^0-9\-]{0,12}(-?[\d.,]+[.,]\d{2})"
+
+#: Etiketten sonra gelen tarih. Tutar deseniyle AYNI OLAMAZ: '25.07.2026'
+#: tutar desenine '25.07' olarak da uyar ve tarih kirpilir.
+_OZET_TARIH = r"\s*:?\s*(\d{2}[./]\d{2}[./]\d{4})"
+
+
+def kart_ozetini_coz(belge_metni: str, bicim: TutarBicimi) -> dict[str, object]:
+    """Kart ekstresinin OZET bolumunu coz.
+
+    Bu degerler satirlardan turetilemez (asgari odeme, son odeme
+    tarihi) ve ayni zamanda parser'i dogrulayan mutabakat girdisidir:
+    olculen gercek durumda bes Halkbank ekstresinin besinde de
+
+        onceki donem borcu + donem ici borc - donemsel alacak
+            + toplam ucret/vergi = hesap bakiyesi
+
+    kimligi kurusu kurusuna saglanir. `kimlik_dogrulandi` bu kontrolun
+    sonucudur; kontrol yapilamiyorsa None kalir ve BASARILI SAYILMAZ.
+    """
+
+    ozet: dict[str, object] = {}
+    for anahtar, etiket in KART_OZET_ETIKETLERI:
+        tarih_mi = anahtar.endswith("_tarihi")
+        # Etiket bir alternasyon icerebilir; gruplanmazsa '|' butun
+        # desene yayilir ve deger grubu bos doner.
+        kuyruk = _OZET_TARIH if tarih_mi else _OZET_DEGER
+        eslesme = re.search(f"(?:{etiket}){kuyruk}", belge_metni, re.IGNORECASE)
+        if eslesme is None:
+            ozet[anahtar] = None
+            continue
+        if tarih_mi:
+            ozet[anahtar] = eslesme.group(1)
+            continue
+        sonuc = tutar_normalize(eslesme.group(1), bicim)
+        ozet[anahtar] = str(sonuc.deger) if sonuc.deger is not None else None
+
+    ozet["kimlik_dogrulandi"] = _kimligi_dogrula(ozet)
+    return ozet
+
+
+def _kimligi_dogrula(ozet: dict[str, object]) -> bool | None:
+    """Ekstre ozet kimligini dogrula. Eksik veri BASARI SAYILMAZ."""
+
+    gerekli = ("onceki_donem_borcu", "donem_ici_borc", "donemsel_alacak", "donem_borcu")
+    if any(ozet.get(ad) is None for ad in gerekli):
+        return None
+    onceki = Decimal(str(ozet["onceki_donem_borcu"]))
+    donem_ici = Decimal(str(ozet["donem_ici_borc"]))
+    alacak = Decimal(str(ozet["donemsel_alacak"]))
+    borc = Decimal(str(ozet["donem_borcu"]))
+    ucret = Decimal(str(ozet["toplam_ucret_vergi"] or "0"))
+    return onceki + donem_ici - alacak + ucret == borc
+
+
+def satir_ozet_mutabakati(
+    hareketler: list[KartHareketi], ozet: dict[str, object]
+) -> dict[str, object]:
+    """Satirlardan hesaplanan bakiyeyi belgenin bildirdigiyle karsilastir.
+
+    Bu, yon cozumlemesinin GERCEK VERIDE dogrulanmasidir:
+
+        onceki donem borcu + Σ(harcama) - Σ(alacak) = donem borcu
+
+    Yon yanlis cozumlenirse iki toplam yer degistirir ve fark
+    aciga cikar. Kalan fark GIZLENMEZ; `fark` alaninda raporlanir ve
+    mutabakat motoru bunu bir kanit olarak kullanir.
+
+    **Ucret, faiz ve vergi kalemleri AYRICA EKLENMEZ.** Belge bunlari
+    ayri bir toplamda ("Toplam Faiz, Ucret, Vergiler") bildirir ama ayni
+    tutar hareket satiri olarak da yazilir. Olculen kanit: ucret bildiren
+    tek Halkbank ekstresinde satir toplami 14.510,09'dur ve bu, belgenin
+    bildirdigi donem ici borc (14.348,86) ile ucret toplaminin (161,23)
+    tam olarak kendisidir. Ucret ikinci kez eklenirse fark, kurusu
+    kurusuna ucret kadar cikar.
+    """
+
+    onceki = ozet.get("onceki_donem_borcu")
+    borc = ozet.get("donem_borcu")
+    if onceki is None or borc is None:
+        return {"satir_ozet_mutabakati": None, "satir_ozet_farki": None}
+
+    harcama = sum((h.tutar for h in hareketler if h.yon == "-"), Decimal(0))
+    alacak = sum((h.tutar for h in hareketler if h.yon == "+"), Decimal(0))
+    hesaplanan = Decimal(str(onceki)) + harcama - alacak
+    fark = hesaplanan - Decimal(str(borc))
+    return {
+        "satir_ozet_mutabakati": fark == 0,
+        "satir_ozet_farki": str(fark),
+        "satir_harcama_toplami": str(harcama),
+        "satir_alacak_toplami": str(alacak),
+    }
+
+
 class KartEkstresiPdfParserTemeli:
     """Kart ekstresi parser'lari icin ortak govde."""
 
     ad = "KartEkstresiPdfParserTemeli"
-    surum = "2.1"
+    surum = "2.8"
     belge_ailesi = "KART_EKSTRESI_PDF"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     #: Bolum basligi cok satirli mi (Halkbank) yoksa tek satirli mi (Is Bankasi)?
@@ -299,6 +489,55 @@ class KartEkstresiPdfParserTemeli:
         if self.cok_satirli_bolum:
             return halkbank_baglami_coz(satir, devam)
         return isbank_baglami_coz(satir)
+
+    #: Bir hareketin devami en fazla kac satira tasabilir?
+    #:
+    #: Sinir yoksa tutarsiz bir satir sayfa altbilgisini ya da bir
+    #: sonraki bolumu yutar.
+    azami_devam_satiri = 2
+
+    def _kalani_tamamla(
+        self,
+        duz: list[tuple[int, str]],
+        indeks: int,
+        kalan: str,
+        bicim: TutarBicimi,
+        kolon: TutarKolonu,
+    ) -> str:
+        """Sonraki satira TASAN hareketin devamini birlestir.
+
+        **Olculen gercek durum: Halkbank kart ekstresinde hareketlerin
+        cogu iki satira yayilir.** Isyeri adi uzunsa tutar bir sonraki
+        satira duser:
+
+            01/02/2026 BAUHAUS INS.MALZ.EV GER -
+            ANKARA 245.00  0.00
+
+        Devam satiri birlestirilmezse bu hareket tutarsiz gorunur ve
+        SESSIZCE DUSER. Olculen etki: bes Halkbank ekstresinde 41
+        hareketin yalnizca 15'i okunuyordu ve odeme satirlarinin '+'
+        isareti devam satirinda kaldigi icin alacak toplami sifir
+        cikiyordu.
+
+        Birlestirme yalnizca satirda HENUZ TUTAR YOKSA yapilir; tutari
+        olan bir satirin ardina devam eklenirse ikinci bir tutar girer
+        ve kolon secimi bozulur.
+        """
+
+        if _tutari_coz(kalan, bicim, kolon) is not None:
+            return kalan
+
+        satir_deseni = desen_al("KART_ROW_START").desen
+        for adim in range(1, self.azami_devam_satiri + 1):
+            if indeks + adim >= len(duz):
+                break
+            sonraki = duz[indeks + adim][1]
+            if satir_deseni.match(sonraki) or self._bolumu_coz(sonraki, None) is not None:
+                break
+            kalan = f"{kalan} {sonraki.strip()}".strip()
+            if _tutari_coz(kalan, bicim, kolon) is not None:
+                break
+        return kalan
 
     def _hareketleri_topla(  # noqa: C901
         self, sayfalar: list[SayfaMetni]
@@ -339,7 +578,7 @@ class KartEkstresiPdfParserTemeli:
             except ValueError:
                 continue
 
-            kalan = gruplar.get("kalan") or ""
+            kalan = self._kalani_tamamla(duz, indeks, gruplar.get("kalan") or "", bicim, kolon)
             cozum = _tutari_coz(kalan, bicim, kolon)
             if cozum is None:
                 continue
@@ -389,6 +628,7 @@ class KartEkstresiPdfParserTemeli:
             )
 
         hareketler, bicim = self._hareketleri_topla(sayfalar)
+        ozet = kart_ozetini_coz(tam_metin, bicim)
         if not hareketler:
             return ParseSonucu(
                 ihlaller=(
@@ -461,6 +701,8 @@ class KartEkstresiPdfParserTemeli:
         return ParseSonucu(
             satirlar=tuple(satirlar),
             ozet_alanlari={
+                **ozet,
+                **satir_ozet_mutabakati(hareketler, ozet),
                 "hareket_sayisi": len(satirlar),
                 "kart_baglami_sayisi": len(baglamlar),
                 "kart_belirsiz_satir": belirsiz,
@@ -474,7 +716,7 @@ class HalkbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Halkbank kart ekstresi parser'i. Bolum basligi IKI SATIRLIDIR."""
 
     ad = "HalkbankKartEkstresiPdfParserV2"
-    surum = "2.1"
+    surum = "2.8"
     kurum_deseni = "HALKBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = True
 
@@ -483,7 +725,7 @@ class IsbankKartEkstresiPdfParserV2(KartEkstresiPdfParserTemeli):
     """Is Bankasi kart ekstresi parser'i. Bolum basligi TEK SATIRLIDIR."""
 
     ad = "IsbankKartEkstresiPdfParserV2"
-    surum = "2.1"
+    surum = "2.8"
     kurum_deseni = "ISBANK_ACCOUNT_DETECTOR"
     cok_satirli_bolum = False
 
@@ -497,5 +739,5 @@ class IsbankKartDonemIciPdfParserV2(IsbankKartEkstresiPdfParserV2):
     """
 
     ad = "IsbankKartDonemIciPdfParserV2"
-    surum = "2.1"
+    surum = "2.8"
     belge_ailesi = "KART_DONEM_ICI_HAREKETLER_PDF"

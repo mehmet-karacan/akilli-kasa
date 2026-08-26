@@ -27,6 +27,7 @@ from akilli_kasa.v2.parserlar.kart_ekstresi import (
     bicimi_kanitla,
     halkbank_baglami_coz,
     isbank_baglami_coz,
+    puan_satiri_mi,
     tutar_kolonunu_kanitla,
 )
 
@@ -304,3 +305,73 @@ class TestTutarKolonuKaniti:
         cozum = _tutari_coz(kalan, TutarBicimi.INGILIZCE, TutarKolonu.SON)
         assert cozum is not None
         assert cozum[0] == Decimal("476.99")
+
+
+class TestYonSemantigi:
+    """Yon KART SAHIBININ bakis acisidir; belgenin isareti degil.
+
+    Ayni bankanin iki belgesi zit isaret gelenegi kullanir; bu yuzden
+    "eksi ise gider" kurali belgelerin yarisinda ters sonuc verir.
+    """
+
+    def test_ekstrede_onek_arti_alacaktir(self) -> None:
+        # Halkbank odeme satiri: tutardan once '+'.
+        kalan = "Hesaptan Ödeme - Teşekkür Ederiz - + 2,970.00  0.00"
+        cozum = _tutari_coz(kalan, TutarBicimi.INGILIZCE, TutarKolonu.ILK)
+        assert cozum is not None
+        assert cozum[0] == Decimal("2970.00")
+        assert cozum[1] == "+"
+
+    def test_ekstrede_isaretsiz_tutar_harcamadir(self) -> None:
+        cozum = _tutari_coz(
+            "MERCAN BALIK MANAV ANKARA 1,250.00  0.00",
+            TutarBicimi.INGILIZCE,
+            TutarKolonu.ILK,
+        )
+        assert cozum is not None
+        assert cozum[1] == "-"
+
+    def test_ekstrede_negatif_tutar_iadedir(self) -> None:
+        # Is Bankasi iade satiri: sayi negatif yazilir.
+        cozum = _tutari_coz("İADE/WWW.OBILET.COM -500,00", TutarBicimi.TURKCE, TutarKolonu.ILK)
+        assert cozum is not None
+        assert cozum[0] == Decimal("500.00")
+        assert cozum[1] == "+"
+
+    def test_donem_icinde_sonek_eksi_harcamadir(self) -> None:
+        # Ayni banka, farkli belge: sonek '-' NORMAL HARCAMADIR.
+        cozum = _tutari_coz("YEMEKPAY ISTANBUL TR 476.99-", TutarBicimi.INGILIZCE)
+        assert cozum is not None
+        assert cozum[1] == "-"
+
+    def test_donem_icinde_sonek_arti_alacaktir(self) -> None:
+        cozum = _tutari_coz("HESAPTAN AKTARIM İNTERAKTİF 4,000.00+", TutarBicimi.INGILIZCE)
+        assert cozum is not None
+        assert cozum[1] == "+"
+
+
+class TestPuanSatiri:
+    """Sadakat degeri PARA DEGILDIR."""
+
+    def test_puan_satiri_tutar_uretmez(self) -> None:
+        kalan = "TAKSİDE POS-MAXİPUAN İLAVE:0,35 0,35"
+        assert _tutari_coz(kalan, TutarBicimi.TURKCE, TutarKolonu.ILK) is None
+
+    def test_turkce_i_katlanir(self) -> None:
+        # 'MAXİMİL' ile 'MAXIMIL' IGNORECASE altinda ESLESMEZ.
+        assert puan_satiri_mi("KAZANILAN MAXİMİL: 0,50", len("KAZANILAN MAXİMİL: "))
+
+    def test_gercek_tutar_puan_sayilmaz(self) -> None:
+        kalan = "YEMEKPAY ISTANBUL TR KAZANILAN MAXİMİL:2,38 476.99-"
+        cozum = _tutari_coz(kalan, TutarBicimi.INGILIZCE)
+        assert cozum is not None
+        assert cozum[0] == Decimal("476.99")
+
+    def test_bicim_kaniti_puanlardan_etkilenmez(self) -> None:
+        """Puanlar sayilirsa bicim kaniti TERSINE doner."""
+
+        satirlar = [
+            "24.08.2026 EMEK MARKET ANKARA KAZANILAN MAXİMİL:1,03 MAXİPUAN:0,02 206.90-",
+            "23.08.2026 BIM AS. ANKARA KAZANILAN MAXİMİL:0,15 MAXİPUAN:0,01 30.00-",
+        ]
+        assert bicimi_kanitla(satirlar) is TutarBicimi.INGILIZCE

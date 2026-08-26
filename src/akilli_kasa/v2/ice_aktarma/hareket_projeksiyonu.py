@@ -22,7 +22,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from akilli_kasa.v2 import metadata as _metadata  # noqa: F401
@@ -82,6 +82,7 @@ class HareketProjeksiyonRaporu:
     zaten_var: int = 0
     urunsuz_kayit: int = 0
     tutarsiz_kayit: int = 0
+    iptal_edilen: int = 0
 
     def toplam_uretilen(self) -> int:
         return sum(self.uretilen.values())
@@ -119,9 +120,42 @@ class HareketProjeksiyonu:
         del kayit_turu
         return "GELIR" if alanlar.get("yon") == "+" else "HARCAMA"
 
+    def _eskimisleri_iptal_et(self, session: Session) -> int:
+        """Eskimis parser surumunden turemis islemleri IPTAL et.
+
+        Bir parser hatasi duzeltildiginde yeni bir `kaynak_isleme`
+        acilir; eski isleme ve satirlari APPEND_ONLY oldugu icin
+        yerinde kalir. Ama o eski satirlardan zaten CANONICAL ISLEM
+        turetilmis olabilir ve o islemler yanlis tutar ya da yanlis
+        yon tasir. Hicbir sey yapilmazsa veritabaninda ayni harcama
+        iki kez, biri hatali degerle durur.
+
+        Silmek dogru cozum degildir: `islem_ayagi` IMMUTABLE'dir ve
+        gecmis kanit yok edilemez. Dogru cozum durum gecisidir; `islem`
+        DURUM_GECISLI oldugu icin IPTAL'e alinabilir ve boylece
+        canonical akistan cikar, izi kalir.
+        """
+
+        eskimis = (
+            select(Islem.id)
+            .join(IslemKaynagi, IslemKaynagi.islem_id == Islem.id)
+            .join(KaynakKayit, KaynakKayit.id == IslemKaynagi.kaynak_kayit_id)
+            .where(
+                KaynakKayit.kaynak_isleme_id.not_in(guncel_isleme_secimi()),
+                Islem.durum != "IPTAL",
+            )
+        )
+        idler = [kimlik for (kimlik,) in session.execute(eskimis).all()]
+        if not idler:
+            return 0
+        session.execute(update(Islem).where(Islem.id.in_(idler)).values(durum="IPTAL"))
+        session.flush()
+        return len(idler)
+
     def projele(self, session: Session) -> HareketProjeksiyonRaporu:
         """Kaynak kayitlardan hareket turet. Commit ETMEZ."""
 
+        iptal_edilen = self._eskimisleri_iptal_et(session)
         urun_haritasi = dosya_urun_haritasi(session)
 
         satirlar = session.execute(
@@ -217,6 +251,7 @@ class HareketProjeksiyonu:
 
         return HareketProjeksiyonRaporu(
             uretilen=uretilen,
+            iptal_edilen=iptal_edilen,
             zaten_var=zaten_var,
             urunsuz_kayit=urunsuz,
             tutarsiz_kayit=tutarsiz,

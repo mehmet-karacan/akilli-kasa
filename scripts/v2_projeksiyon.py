@@ -101,6 +101,7 @@ def calistir(db_url: str) -> int:
     print(f"  zaten var kaynak kayit     {hareket_raporu.zaten_var}")
     print(f"  urunu cozulemeyen kayit    {hareket_raporu.urunsuz_kayit}")
     print(f"  tutarsiz kayit             {hareket_raporu.tutarsiz_kayit}")
+    print(f"  eskimis islem IPTAL        {hareket_raporu.iptal_edilen}")
 
     print()
     print("=== DOMAIN SAYACLARI ===")
