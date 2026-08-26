@@ -2,7 +2,7 @@
 
 ## Durum
 
-**FAZ B TAMAMLANDI — FAZ C KULLANICI ONAYI BEKLIYOR**
+**FAZ C TAMAMLANDI — FAZ D DEVAM EDIYOR**
 
 ## Repository
 
@@ -1135,17 +1135,115 @@ G2.3 yedi katalogun satir sayilari beklenenle esitlendi
 
 ---
 
-## 19. Sonraki görev
+## 19. Faz C — Yapılanlar (2026-08-26)
+
+İçe aktarma **platformu** kuruldu. Kuruma özel gerçek parser'lar Faz D
+kapsamındadır; Faz C onların üzerinde çalışacağı sözleşmeyi ve altyapıyı
+sağlar.
+
+### 19.1 Kurulan modüller
+
+| Modül | İşlev |
+|---|---|
+| `gizli_anahtar.py` | HMAC anahtar yönetimi; Keychain birincil, `0600` dosya fallback |
+| `karantina.py` | 14 kodluk ortak sözlük, seed kataloğuyla birebir |
+| `desen_registry.py` | Merkezi sürümlü desen kaydı (17 ortak desen) |
+| `normalizer.py` | N-01..N-10 alan normalizasyonu |
+| `cikarici.py` | Sayfa bazlı metin/OCR çıkarımı, çapa tabanlı bölge seçimi |
+| `xlsx.py` | Başlığa göre indekslenen tablo çıkarımı |
+| `manifest.py` | Özyinelemeli tarama, NFC normalizasyon, G3 kapısı |
+| `arsiv.py` | Arşiv envanteri ve A-01..A-07 korumaları |
+| `sozlesme.py` | 8 protokol ve tipli çıktı sözleşmeleri |
+| `registry.py` | Belge ailesine göre parser/dedektör/validator kaydı |
+| `validator.py` | Ortak doğrulayıcılar ve IBAN/TCKN kontrolleri |
+| `orkestrator.py` | O-01..O-06, kapsam raporu, idempotency katman 3 |
+
+### 19.2 Faz A bulgularının kapatılması
+
+| Bulgu | Faz C'de ne yapıldı | Kanıt |
+|---|---|---|
+| `B-13` | OCR kararı **sayfa bazlı** oldu; her sayfa kendi kaynağını ve OCR güvenini taşıyor | Karma PDF fixture'ında metinli sayfa `METIN_KATMANI`, taranmış sayfa `OCR` işaretlendi |
+| `B-14` | Kör oransal kırpma bırakıldı; bölge seçimi **çapa etiketine** göre | Gerçek tesseract çıktısından `Toplam Limit`, `Kalan Borc`, `Son Odeme Tarihi` doğru okundu |
+| `B-15` | Saat uydurulmuyor; `HamSatir` zamanlı satırı tarihsiz **oluşturamıyor** | `__post_init__` doğrulaması |
+| `B-16` | 62 dağınık regex yerine merkezi sürümlü registry; kayıtsız desen `KeyError` | Registry testleri |
+| `B-17` | Sabit sayfa yolu ve kolon harfi bağımlılığı kaldırıldı | Gerçek kredi XLSX'inde 26 plan satırı başlığa göre çözüldü |
+| `B-26` | Anahtarlı HMAC; açık namespace `uuid5` bırakıldı | Bağlam ayırıcı ve rotasyon testleri |
+| `B-31` | Yol karşılaştırmaları NFC; manifest yüklenirken normalize ediliyor | NFC olmadan 81 dosyanın 69'u katalog dışı görünüyor, normalize sonrası fark **sıfır** |
+
+### 19.3 Doğrulanan kapılar
 
 ```text
-Faz C: ice aktarma platformu — detector/parser/normalizer/validator registry,
-sayfa bazli OCR fallback, karantina ve manuel cozumleme, sentetik golden
-fixture'lar, tek import orkestratoru.
+G3.1-G3.3  envanter dogrulamasi: fark yok (81 dosya)
+G3.4       manifest farki varsa ManifestKapisiKapali firlatiliyor
+G3.9       dry-run yazmasizligi transaction geri alarak DEGIL,
+           veritabanina hic dokunmayarak saglaniyor
+G4.4       parser/normalizer/validator kapsami >= %90 (toplam %94)
+S-06       arsiv guvenligi: traversal, symlink, boyut ve bomba korumalari
 ```
 
-Faz C'ye geçiş **açık kullanıcı onayı** gerektirir.
+### 19.4 Gerçek dry-run sonucu
 
-Faz C öncesi kapatılması önerilen açık nokta: `R-02` HMAC anahtar yönetimi
-(macOS Keychain birincil, `0600` dosya fallback). Parser'lar ürün
-çözümlemesi için `referans_hmac` üretmek zorunda olduğundan bu karar
-Faz C'nin girdisidir.
+```text
+manifest_dosya_sayisi    81
+islenen_dosya             0
+atlanan_dosya             4   (3 finans disi arsiv + 1 ice aktarilmayacak)
+karantina_dosya           0
+parser_bekleyen          77   <- Faz D'nin is listesi
+```
+
+Rapor maskeli: gerçek dosya adı, tutar veya referans içermiyor.
+
+### 19.5 Geliştirme sırasında bulunan gerçek hatalar
+
+Bunların hepsi kendi yazdığım kodda bulundu ve düzeltildi:
+
+- Çok kelimeli çapa etiketi eşleşmiyordu; OCR "Kalan Borc"u iki kutuya böler.
+- Satır gruplaması y'ye göre sıralarken satır içi x sırasını bozuyordu.
+- OCR aynı etiketi tek kutuya da koyabiliyor; eşleştirici sabit kutu
+  sayısına bağlıydı.
+- `7z` çıktısının ilk bloğu arşivin **kendi** yolu; üye sanılınca iki gerçek
+  RAR de yanlış yere reddediliyordu.
+- IBAN doğrulaması BBAN'i yalnız rakam kabul ediyor, harf içeren geçerli
+  yabancı IBAN'ları reddediyordu.
+- `CARD_LAST4_CONTEXT` kısa formu ("Kartın sonu: 5678") yakalayamıyordu.
+
+Ayrıca iki tasarım ayrımı netleştirildi:
+
+- **Yapısal etiket** eşleştirmesi (`baslik_normalize`) ile **doğal metin**
+  normalizasyonu (`metin_normalize`) ayrı işlerdir. Doğal metinde Türkçe
+  I/i ayrımı korunur ("İŞBANK" ≠ "ISBANK"); yapısal etikette katlanır
+  ("TAKSIT NO" = "Taksit No").
+- **Ortam hatası** ile **belge hatası** ayrıdır. OCR aracı eksikken 66 PDF'i
+  "bozuk belge" diye karantinaya almak gerçek sorunu gizler; `OcrAraciEksik`
+  import'u durdurur ve kurulum komutunu bildirir.
+
+### 19.6 Bilinen ortam eksiği
+
+`pdf2image` **poppler** gerektiriyor ve bu makinede kurulu değil. Görsel
+(PNG) yolu etkilenmiyor — gerçek OCR uçtan uca çalışıyor. Taranmış PDF
+sayfalarının OCR'ı Faz D/E'de gerekli olacak:
+
+```text
+brew install poppler
+```
+
+Legacy PDF OCR yolu da aynı bağımlılığa sahip olduğu için bu makinede
+hiç çalışmamış olmalı.
+
+### 19.7 Faz C'de yapılmayanlar
+
+- Kuruma özel gerçek parser'lar **yazılmadı** (Faz D).
+- Gerçek veri **işlenmedi**; dry-run hiçbir şey yazmadı.
+- Mutabakat motoru **uygulanmadı**; protokolü tanımlandı.
+- Manuel onay/çözümleme arayüzü **yazılmadı** (Faz F).
+
+---
+
+## 20. Sonraki görev
+
+```text
+Faz D: gercek kaynak parser'lari.
+Sira: kurum/urun/referans -> hesap ekstresi ve snapshot ->
+kart ekstresi/donem ici/taksit ekrani -> kredi XLSX ve snapshot ->
+kisi borcu gorseli -> bordro/ucret/prim -> finans disi arsiv siniflandirmasi.
+```

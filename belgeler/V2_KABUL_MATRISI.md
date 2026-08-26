@@ -1,6 +1,6 @@
 # V2 Kabul Matrisi
 
-**Durum:** FAZ A BAGLAYICI — FAZ B DURUMLARI ISLENDI (2026-08-26)
+**Durum:** FAZ A BAGLAYICI — FAZ B VE C DURUMLARI ISLENDI (2026-08-26)
 **Otorite:** [V2_MIMARI_KARARLARI.md](V2_MIMARI_KARARLARI.md) > bu belge.
 
 Bu belge her kullanici beklentisini; kaynak dosya ailesine, domaine,
@@ -214,16 +214,16 @@ Faz ilerledikce **Durum** sutunu guncellenir.
 | `T-03` | Production runtime'da dialect dallanmasi yok | `v2/oturum.py` | `dialect.name` aramasi bos | V2 paketinde dallanma yok; SQLite baglantisi `ValueError` ile reddediliyor | B | **`DOGRULANDI`** |
 | `T-04` | `kaynak_kayit` unique anahtari `(kaynak_isleme_id, sira_no)` | `kaynak_kayit` | `G1.12` | Canli DB testi: yeni isleme ayni `sira_no` ile kendi satirini uretti | B | **`DOGRULANDI`** |
 | `T-05` | `IMMUTABLE` tablolarda UPDATE/DELETE trigger'i calisiyor | 20 tablo | `G1.9`, `G7.2` | 58 tetikleyici kurulu; canli DB'de `EXCEPTION` firlatiyor. Uygulama rolu ayrica grant almiyor (G1.19) | B | **`DOGRULANDI`** |
-| `T-06` | Sayfa bazli OCR fallback | Parser | Karma belge fixture'i | Metinsiz sayfa OCR ile okunuyor | C | `TASARLANDI` |
-| `T-07` | Merkezi surumlu regex registry | `desen_registry.py` | Parser icinde `re.compile` yok | Kod taramasi | C | `TASARLANDI` |
-| `T-08` | OCR ve alan guveni ayri | `kaynak_kayit` | `P-06` | Iki ayri kolon dolu | C | `TASARLANDI` |
-| `T-09` | Anahtarli HMAC cozumleme | `finansal_urun_referansi` | `G2.4` | Sema hazir (`referans_hmac`, `hmac_anahtar_surumu`); anahtar uretimi ve secret store R-02 karariyla acik | B | `UYGULANDI` (anahtar yonetimi acik) |
+| `T-06` | Sayfa bazli OCR fallback | `ice_aktarma/cikarici.py` | Karma belge fixture'i | Karma PDF'te metinli sayfa METIN_KATMANI, taranmis sayfa OCR isaretlendi | C | **`DOGRULANDI`** |
+| `T-07` | Merkezi surumlu regex registry | `ice_aktarma/desen_registry.py` | Kayitsiz desen `KeyError` veriyor | 17 ortak desen; her biri surum, validator bagi ve sentetik ornek tasiyor | C | **`DOGRULANDI`** |
+| `T-08` | OCR ve alan guveni ayri | `kaynak_kayit`, `HamSatir` | `P-06` | OcrGuvenEsigi iki ayri esik uyguluyor; OCR satiri guvensiz olusturulamiyor | C | **`DOGRULANDI`** |
+| `T-09` | Anahtarli HMAC cozumleme | `finansal_urun_referansi`, `v2/gizli_anahtar.py` | `G2.4` | Sema + anahtar yonetimi tamam: Keychain birincil, 0600 dosya fallback; anahtar repo ve DB disinda | B, C | **`DOGRULANDI`** |
 | `T-10` | Tam kimlikleyici hicbir kolonda acik degil | Tumu | Sema taramasi + `R-01` | Sema tarafinda dogrulandi: yalniz `CHAR(4)` son dort ve HMAC; dosya adi/yolu sifreli. Parser tarafi Faz C | B, C | `UYGULANDI` |
-| `T-11` | NFC yol normalizasyonu | Manifest tarayici | `T-08` fixture | NFD yol ayni dosya olarak taniniyor | C | `TASARLANDI` |
-| `T-12` | Parser commit/delete yapmiyor | Parser | `P-11`, `P-12` | Kod taramasi: parser icinde `commit`/`delete` yok | C | `TASARLANDI` |
+| `T-11` | NFC yol normalizasyonu | `ice_aktarma/manifest.py` | NFD/NFC fixture | Gercek kokte NFC olmadan 69 dosya katalog disi gorunuyor, normalize sonrasi fark sifir | C | **`DOGRULANDI`** |
+| `T-12` | Parser commit/delete yapmiyor | `ice_aktarma/sozlesme.py` | `P-11`, `P-12` | Protokol veritabani almiyor; islem sinirini yalniz orkestrator yonetiyor | C | **`DOGRULANDI`** |
 | `T-13` | mypy paket kokunu kapsiyor | `pyproject.toml` | `mypy` kapsam sayaci | 25 -> 50 dosya; `src/akilli_kasa/v2` tamami dahil. Legacy moduller hala disarida | B | `UYGULANDI` (kismi) |
 | `T-14` | PostgreSQL testleri atlanmiyor | `tests/entegrasyon` | `G1.15` | V2 sozlesme testlerinin atlanan sayisi 0; baglanti yoksa acik hatayla basarisiz. Legacy 4 skip Faz E'de kalkacak | B | **`DOGRULANDI`** (V2 icin) |
-| `T-15` | Parser/validator kapsami >= %90 | Parser modulleri | `G4.4` | Coverage raporu | C | `TASARLANDI` |
+| `T-15` | Parser/validator kapsami >= %90 | `ice_aktarma/**` | `G4.4` | Butun moduller >= %90; toplam %94 | C | **`DOGRULANDI`** |
 | `T-16` | Frontend moduler; dosya <= 400 satir | `arayuz/kod/**` | `F-02`, `F-03` | Arayuz testi | F | `TASARLANDI` |
 | `T-17` | Responsive ve a11y kriterleri | Arayuz | `RS-01..RS-05`, `E-01..E-10` | Genisletilmis `test_arayuz_responsive.py` | F | `TASARLANDI` |
 | `T-18` | Global 2026 tarih tabani yok | `v2` sema, `analiz`, `api` | `?yil=2022` 200 doner | V2 semasinda 2026 tabani yok (`donem_yili BETWEEN 1900 AND 2999`); API karsiligi Faz F | B, F | `UYGULANDI` (sema) |
@@ -241,7 +241,7 @@ Faz ilerledikce **Durum** sutunu guncellenir.
 | `S-03` | Denetim ozeti allowlist'ten geciyor | Mevcut test korunur | `DenetimOzetiHatasi` firlatiyor | B | `TASARLANDI` |
 | `S-04` | Uygulama rolu DDL tasimiyor | `G1.16` | Uygulama rolu DDL almadi; migration rolu CREATEDB tasimiyor (restore denemesinde dogrulandi) | B | **`DOGRULANDI`** |
 | `S-05` | Uygulama rolu eski DB'ye baglanamiyor | `G1.18` | Baglanti reddi | E | `TASARLANDI` |
-| `S-06` | RAR arsiv guvenligi (`A-01..A-07`) | Hata enjeksiyonu | Path traversal ve bomba reddediliyor | C | `TASARLANDI` |
+| `S-06` | RAR arsiv guvenligi (`A-01..A-07`) | Sentetik saldiri senaryolari | traversal, symlink, uye sayisi, boyut ve bomba korumalari calisiyor; iki gercek RAR uye acilmadan envanterlendi | C | **`DOGRULANDI`** |
 | `S-07` | Destructive komut token'siz calismiyor | Script testi | Cikis kodu 1, yazma yok | E | `TASARLANDI` |
 | `S-08` | Ajan P3 alan almiyor | `I-A4` | `gonderilen_baglam` denetimi | G | `TASARLANDI` |
 | `S-09` | Gercek veri Git'e girmiyor | `.gitignore` + tarama | Ozel katalog ve belge koku ignore'da | A | **`DOGRULANDI`** |
@@ -321,7 +321,7 @@ migrations_v2 / alembic_v2.ini  tek base, tek head
 | ID | Baslik | Karar ne zaman | Durum |
 |---|---|---|---|
 | `R-01` | V2 Alembic lineage yerlesimi | Faz B basi | Oneri: ayri dizin + ayri ini |
-| `R-02` | HMAC anahtar yonetimi | Faz B `G2` | Oneri: macOS Keychain + `0600` fallback |
+| `R-02` | HMAC anahtar yonetimi | Faz C basi | **KAPATILDI**: Keychain birincil, `0600` dosya fallback uygulandi |
 | `R-03` | Frontend build araci | Faz F basi | Oneri: native ES modules |
 | `R-04` | Bildirim kanali | Faz F | Oneri: yalniz uygulama ici |
 | `R-05` | Otomatik mutabakat esikleri | `G5` ciktisi | Oneri: ilk importta otomatik onay kapali |
