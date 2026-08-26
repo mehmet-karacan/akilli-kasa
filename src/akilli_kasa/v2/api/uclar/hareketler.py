@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from akilli_kasa.v2.api.bagimliliklar import v2_oturumu
 from akilli_kasa.v2.api.hatalar import ApiHatasi, HataKodu
+from akilli_kasa.v2.api.maskeleme import metni_maskele
 from akilli_kasa.v2.api.sayfalama import (
     VARSAYILAN_LIMIT,
     Imlec,
@@ -168,7 +169,7 @@ def hareketleri_listele(
             olay_turu=islem.olay_turu,
             durum=islem.durum,
             kaynak_niteligi=islem.kaynak_niteligi,
-            aciklama=islem.aciklama,
+            aciklama=metni_maskele(islem.aciklama),
             ayak=_ayak_gorunumu(ayak, urunler),
             kanit_sayisi=kanit_sayaclari.get(islem.id, 0),
         )
@@ -220,14 +221,14 @@ def hareket_detayi(
         olay_turu=islem.olay_turu,
         durum=islem.durum,
         kaynak_niteligi=islem.kaynak_niteligi,
-        aciklama=islem.aciklama,
+        aciklama=metni_maskele(islem.aciklama),
         ayaklar=tuple(_ayak_gorunumu(ayak, urunler) for ayak in ayaklar),
         kanitlar=tuple(
             KanitGorunumu(
                 kanit_turu=kaynak.kanit_turu,
                 kayit_turu=kayit.kayit_turu if kayit else None,
                 sayfa_no=kayit.sayfa_no if kayit else None,
-                ham_metin=kayit.ham_metin if kayit else None,
+                ham_metin=metni_maskele(kayit.ham_metin) if kayit else None,
                 isleyici_adi=isleme.isleyici_adi if isleme else None,
                 isleyici_surumu=isleme.isleyici_surumu if isleme else None,
             )

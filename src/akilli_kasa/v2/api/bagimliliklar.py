@@ -31,3 +31,17 @@ def v2_oturumu() -> Generator[Session, None, None]:
     fabrika = v2_oturum_fabrikasi(api_motoru())
     with fabrika() as oturum:
         yield oturum
+
+
+def yazma_oturumu() -> Generator[Session, None, None]:
+    """Yazma yapan uclar icin oturum.
+
+    Salt okunur oturumdan AYRI bir bagimlilik olarak durur; boylece
+    hangi uclarin yazdigi kodda GORUNUR olur ve bir okuma ucuna yanlislikla
+    yazma eklendiginde bu, gozden kacan bir ayrinti degil acik bir
+    imza degisikligi olur.
+    """
+
+    fabrika = v2_oturum_fabrikasi(api_motoru())
+    with fabrika() as oturum:
+        yield oturum

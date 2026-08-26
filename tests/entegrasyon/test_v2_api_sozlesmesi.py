@@ -18,7 +18,7 @@ from sqlalchemy import Connection, Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from akilli_kasa.v2 import metadata  # noqa: F401
-from akilli_kasa.v2.api.bagimliliklar import v2_oturumu
+from akilli_kasa.v2.api.bagimliliklar import v2_oturumu, yazma_oturumu
 from akilli_kasa.v2.api.uygulama import ONEK, v2_uygulamasi_olustur
 from akilli_kasa.v2.oturum import v2_engine_olustur
 from akilli_kasa.v2.temel import Base
@@ -52,6 +52,10 @@ def istemci(engine: Engine) -> Iterator[TestClient]:
 
             uygulama: FastAPI = v2_uygulamasi_olustur()
             uygulama.dependency_overrides[v2_oturumu] = _oturum
+            # Yazma ucu AYRI bir bagimlilik kullanir; test de ikisini
+            # ayri ayri baglamak zorundadir. Bu, ayrimin gercek
+            # oldugunun kanitidir.
+            uygulama.dependency_overrides[yazma_oturumu] = _oturum
             yield TestClient(uygulama)
     finally:
         with engine.begin() as baglanti:
@@ -129,6 +133,19 @@ def _veri_kur(baglanti: Connection) -> None:
             "DATE '2026-03-01', 'KART_EKSTRESI_SATIRI', gen_random_uuid(), now(), 1)"
         ),
         {"a": json.dumps({"yon": "-"})},
+    )
+    # Mutabakat adayinin iki tarafi FARKLI kayit olmali; sema bunu
+    # `taraflar_farkli` kisitiyla zorunlu kiliyor.
+    baglanti.execute(
+        text(
+            "INSERT INTO kaynak_kayit (id, kaynak_isleme_id, belge_siniflandirma_id, "
+            "sira_no, sayfa_no, metin_kaynagi, ham_metin, ham_alanlar, tutar, para_birimi, "
+            "islem_tarihi, kayit_turu, uuid, olusturulma_zamani, olusturan_kullanici_id) "
+            "OVERRIDING SYSTEM VALUE VALUES (2, 1, 1, 2, 2, 'METIN_KATMANI', "
+            "'01/03/2026 HESAPTAN ODEME 250,00', CAST(:a AS jsonb), 250.00, 'TRY', "
+            "DATE '2026-03-01', 'KART_EKSTRESI_SATIRI', gen_random_uuid(), now(), 1)"
+        ),
+        {"a": json.dumps({"yon": "+"})},
     )
     for kimlik, islem_uuid, durum in ((1, ISLEM_UUID, "TASLAK"), (2, IPTAL_UUID, "IPTAL")):
         baglanti.execute(
@@ -474,3 +491,82 @@ class TestYaklasanOdemeler:
         ).json()
         tarihler = [gun["tarih"] for gun in govde["gunler"]]
         assert yarin.isoformat() in tarihler
+
+
+class TestMaskeleme:
+    """Kural A-06 - Tam kart numarasi API yuzeyinde DONMEZ.
+
+    Olculen gercek durum: banka hareket aciklamalari tam kart numarasi
+    icerebiliyor ("15.195,096587830090947373 Kredi Kart Odeme"). Ham
+    metin KANITTIR ve kaynak zincirinde durur; ama disariya cikmaz.
+    """
+
+    def test_uzun_rakam_dizisi_maskelenir(self) -> None:
+        from akilli_kasa.v2.api.maskeleme import metni_maskele
+
+        cikti = metni_maskele("-537,00 15.195,096587830090947373 Kredi Kart Odeme")
+        assert "6587830090947373" not in cikti
+        assert cikti.endswith("7373 Kredi Kart Odeme")
+
+    def test_kisa_rakamlar_bozulmaz(self) -> None:
+        from akilli_kasa.v2.api.maskeleme import metni_maskele
+
+        assert metni_maskele("ODEME 1234 TL") == "ODEME 1234 TL"
+        assert metni_maskele("FATURA 123456789012") == "FATURA 123456789012"
+
+    def test_bos_deger_korunur(self) -> None:
+        from akilli_kasa.v2.api.maskeleme import metni_maskele
+
+        assert metni_maskele(None) is None
+        assert metni_maskele("") == ""
+
+
+class TestMutabakatUclari:
+    def _aday_kur(self, istemci: TestClient) -> str:
+        from sqlalchemy import text as sql
+
+        oturum = next(istemci.app.dependency_overrides[v2_oturumu]())
+        oturum.execute(
+            sql(
+                "INSERT INTO mutabakat_adayi (sol_kaynak_kayit_id, sag_kaynak_kayit_id, "
+                "aday_turu, skor, durum, versiyon_no, uuid, olusturulma_zamani, "
+                "olusturan_kullanici_id) VALUES (1, 2, 'KART_ODEMESI', 0.95, 'ACIK', 1, "
+                "gen_random_uuid(), now(), 1) ON CONFLICT DO NOTHING"
+            )
+        )
+        oturum.commit()
+        govde = istemci.get(f"{ONEK}/mutabakat-adaylari").json()
+        return govde["adaylar"][0]["uuid"]
+
+    def test_skor_dagilimi_esik_secimi_icin_doner(self, istemci: TestClient) -> None:
+        """Risk R-05 - Esik ancak gercek dagilim gorulduginde secilir."""
+
+        self._aday_kur(istemci)
+        govde = istemci.get(f"{ONEK}/mutabakat-adaylari").json()
+        assert govde["skor_dagilimi"]
+        assert govde["durum_dagilimi"]
+
+    def test_gecersiz_karar_reddedilir(self, istemci: TestClient) -> None:
+        aday_uuid = self._aday_kur(istemci)
+        cevap = istemci.post(
+            f"{ONEK}/mutabakat-adaylari/{aday_uuid}/karar", json={"karar": "BELKI"}
+        )
+        assert cevap.status_code == 422
+
+    def test_bilinmeyen_aday_hata_doner(self, istemci: TestClient) -> None:
+        cevap = istemci.post(
+            f"{ONEK}/mutabakat-adaylari/00000000-0000-0000-0000-000000000000/karar",
+            json={"karar": "REDDEDILDI"},
+        )
+        assert cevap.status_code == 404
+        assert cevap.json()["hata"]["kod"] == "KAYNAK_BULUNAMADI"
+
+    def test_birlestirilemeyen_aday_cakisma_doner(self, istemci: TestClient) -> None:
+        """Bir tarafi canonical islem uretmemis aday BIRLESTIRILEMEZ."""
+
+        aday_uuid = self._aday_kur(istemci)
+        cevap = istemci.post(
+            f"{ONEK}/mutabakat-adaylari/{aday_uuid}/karar", json={"karar": "ONAYLANDI"}
+        )
+        assert cevap.status_code == 409
+        assert cevap.json()["hata"]["kod"] == "GECERSIZ_KARAR"

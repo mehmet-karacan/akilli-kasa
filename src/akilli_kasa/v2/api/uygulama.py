@@ -4,9 +4,13 @@
 `/islemler`, ...) bu uygulamada BULUNMAZ; V2 onlarin uzerine yama
 degil, ayri bir yuzeydir.
 
-Uygulama SALT OKUNURDUR: hicbir uc veri yazmaz. Yazma yolu import ve
-projeksiyon betikleridir ve onlar denetlenen, idempotent, kanit yazan
-akislardir. API'nin yazma yetkisi olsaydi o zincir atlanabilirdi.
+Uygulama neredeyse tamamen SALT OKUNURDUR: canonical veri yazma yolu
+import ve projeksiyon betikleridir ve onlar denetlenen, idempotent,
+kanit yazan akislardir.
+
+Tek istisna mutabakat KARAR ucudur ve bu bir kacak degil mimarinin
+geregidir: otomatik onay ilk importta kapalidir (risk R-05) ve onay bir
+INSAN kararidir. Her karar bir `denetim_olayi` uretir.
 """
 
 from __future__ import annotations
@@ -22,6 +26,7 @@ from akilli_kasa.v2.api.uclar import (
     hareketler,
     kaynaklar,
     krediler,
+    mutabakat,
     odemeler,
     urunler,
 )
@@ -49,6 +54,7 @@ def v2_uygulamasi_olustur() -> FastAPI:
     uygulama.include_router(hareketler.router, prefix=ONEK)
     uygulama.include_router(kaynaklar.router, prefix=ONEK)
     uygulama.include_router(krediler.router, prefix=ONEK)
+    uygulama.include_router(mutabakat.router, prefix=ONEK)
     uygulama.include_router(odemeler.router, prefix=ONEK)
     uygulama.include_router(urunler.router, prefix=ONEK)
     if ARAYUZ_KLASORU.is_dir():
