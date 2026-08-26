@@ -345,6 +345,69 @@ class BorcOlayi:
     kalan: Decimal | None = None
 
 
+#: TRY karsiligi ile doviz x kur arasinda kabul edilen sapma orani.
+#:
+#: Belge yuvarlanmis bir toplam gosterebilir: 886,44 USD x 14,6609 =
+#: 12.995,93 iken belge "13.000,00" yazar. Bu bir celiski degil,
+#: yuvarlamadir.
+KUR_TUTARLILIK_TOLERANSI: Final[Decimal] = Decimal("0.01")
+
+
+def _kur_tutarli_mi(aday: Decimal, doviz: Decimal, kur: Decimal) -> bool:
+    """`aday` degeri `doviz x kur` ile uyusuyor mu?"""
+
+    beklenen = doviz * kur
+    if beklenen <= 0:
+        return False
+    return abs(aday - beklenen) / beklenen <= KUR_TUTARLILIK_TOLERANSI
+
+
+def _try_tutarini_sec(
+    satir_tutarlari: list[Decimal],
+    doviz_miktari: Decimal | None,
+    kur: Decimal | None,
+    satirlar: list[str],
+    bicim: TutarBicimi,
+) -> Decimal:
+    """Olayin TRY tutarini SEC; yanlis kolonu almaktan kacin.
+
+    **Olculen gercek durum: bu belgelerin duzeni SABIT DEGIL.** Bir
+    goruntude olay satiri TRY tutarini tasir:
+
+        23 Subat 2022  -6.000,00  -6.000,00
+        Kur: 13,7849 - 435,26 USD
+
+    Digerinde tasimaz ve TRY tutari yalniz TOTAL satirindadir:
+
+        Kur: 14,6609 - 886,44 USD  1 Nisan 2022
+        TOTAL -13.000,00
+
+    Ikinci durumda satirdaki tek sayi DOVIZ MIKTARIDIR ve onu TRY
+    tutari saymak, 886,44 USD'lik bir borcu 886,44 TL gostermek olur;
+    gercekte 13.000,00 TL. Bu hata gercek veride oldu.
+
+    Dogru degeri KUR KIMLIGI secer: `doviz x kur` hangi adaya uyuyorsa
+    o. Kimlik kurulamiyorsa (kur ya da doviz yoksa) satirin ilk tutari
+    korunur ve UYDURMA yapilmaz.
+    """
+
+    ilk = abs(satir_tutarlari[0])
+    if doviz_miktari is None or kur is None or doviz_miktari <= 0 or kur <= 0:
+        return ilk
+
+    for aday in (abs(deger) for deger in satir_tutarlari):
+        if _kur_tutarli_mi(aday, doviz_miktari, kur):
+            return aday
+
+    # Olay satirinda tutarli bir aday yok; belgenin baska satirlarina
+    # bakilir. Bu, yalnizca kur kimligi TUTTUGUNDA kabul edilir.
+    for ham in satirlar:
+        for aday in (abs(deger) for deger in _tutarlar(ham, bicim)):
+            if _kur_tutarli_mi(aday, doviz_miktari, kur):
+                return aday
+    return ilk
+
+
 class KisiBorcuGorselParserV1:
     """Kisiler arasi borc zaman cizgisi parser'i.
 
@@ -353,7 +416,7 @@ class KisiBorcuGorselParserV1:
     """
 
     ad = "KisiBorcuGorselParserV1"
-    surum = "1.0"
+    surum = "1.1"
     belge_ailesi = "KISI_BORCU_GORSEL_KANITI"
 
     def parse(self, yol: Path, sayfalar: list[SayfaMetni]) -> ParseSonucu:
@@ -401,16 +464,17 @@ class KisiBorcuGorselParserV1:
             doviz = DOVIZ_MIKTARI.search(ham)
             kalan = KALAN_SATIRI.search(ham)
 
+            doviz_miktari = tutar_normalize(doviz.group("miktar"), bicim).deger if doviz else None
+            try_tutari = _try_tutarini_sec(tutarlar, doviz_miktari, kur, sayfa.satirlar, bicim)
+
             sira += 1
             olaylar.append(
                 BorcOlayi(
                     sira_no=sira,
                     olay_tarihi=olay_tarihi,
-                    tutar=abs(tutarlar[0]),
+                    tutar=try_tutari,
                     kur=kur,
-                    doviz_miktari=(
-                        tutar_normalize(doviz.group("miktar"), bicim).deger if doviz else None
-                    ),
+                    doviz_miktari=doviz_miktari,
                     doviz_birimi=doviz.group("birim") if doviz else None,
                     kalan=(tutar_normalize(kalan.group("miktar"), bicim).deger if kalan else None),
                 )
