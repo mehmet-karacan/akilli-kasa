@@ -1,0 +1,256 @@
+# V1 Tasarım Dilinin V2'ye Taşınması
+
+**Durum: envanter çıkarıldı, taşıma başlamadı (2026-08-27).**
+
+Bu belge yarıda kalan işi kurtarmak içindir. Her satır tek bir iştir ve
+tamamlandığında burada işaretlenir. Kontrol listesi bölüm 6'dadır.
+
+---
+
+## 1. Amaç ve sınır
+
+V1 paneli (`arayuz/index.html`) olgun bir görsel dile sahiptir; V2
+arayüzünde (`arayuz_v2/`) görsel dil yoktur, yalnızca erişilebilirlik
+varsayılanları vardır. Bütün V2 stili 334 satır, temanın tamamı 43
+satırdır.
+
+**Taşınacak:** renk/tipografi/yüzey token'ları, kabuk ve üst bar düzeni,
+gezinme deseni, bileşen dili (panel, ölçü kartı, liste, rozet, modal,
+form alanı), ekran yerleşim desenleri.
+
+**Taşınmayacak:** V1'in JavaScript'i. V1 tek dosyadır (525 satır, en uzun
+satırı 4068 karakter, bulgu B-27) ve V2'nin bağlayıcı kapıları F-02
+(dosya ≤400 satır), F-03 (satır ≤120 karakter), F-04 (fetch yalnız
+`istemci.js`), F-05 (innerHTML yok) bunu reddeder.
+
+Ayrım şudur: **stil taşınır, mimari taşınmaz.** V2 ekranları sunum sınıfı
+değil semantik sınıf adı kullandığı için (`.kart`, `.buyuk-deger`,
+`.kapsam-notu`) tasarımın büyük kısmı yalnız `stil/` altındaki dört
+dosyada değişir; 11 ekran dosyasına dokunulmaz.
+
+---
+
+## 2. Envanter A — Tasarım standartları
+
+### 2.1 Renk token'ları (V1'de hazır, iki tema)
+
+Açık tema:
+
+```text
+--ink #17233c      --muted #69758a    --paper #f4f7fb
+--card #ffffff     --line #dfe6ef
+--blue #2864dc     --blue-soft #eaf0ff
+--green #148665    --green-soft #e4f5ef
+--coral #df604c    --coral-soft #fff0ec
+--gold #d59a26     --violet #7766cc
+```
+
+Koyu tema (`[data-theme="dark"]`):
+
+```text
+--ink #edf3ff      --muted #9babc0    --paper #0b1220
+--card #111c2e     --line #26364d
+--blue #72a2ff     --blue-soft #172a4c
+--green #49cda3    --green-soft #12382f
+--coral #ff806c    --coral-soft #3b211f
+--gold #f3bd4f     --violet #a99aff
+```
+
+Her ana rengin bir **soft** karşılığı vardır; rozet/simge zeminleri bu
+çiftten kurulur. V2'de bu ikilik yok.
+
+### 2.2 Tipografi
+
+```text
+--display  Georgia, "Times New Roman", serif      başlıklar
+--body     Inter, -apple-system, "Segoe UI"       gövde
+--utility  ui-monospace, "SFMono-Regular"         sayılar
+```
+
+Üç aile ayrımı V1'in karakterini taşıyan asıl unsurdur. V2 tek aile
+(sistem fontu) kullanır. Ölçek örnekleri: bölüm başlığı `24px/1.15`
+display; modal başlığı `28px/1.1` display; ölçü değeri
+`clamp(20px, 2.4vw, 29px)` ve `letter-spacing: -.035em`; yardımcı metin
+`11-12px`.
+
+### 2.3 Yüzey
+
+```text
+--radius 22px
+--shadow 0 18px 50px rgba(31,49,78,.08)     koyu temada rgba(0,0,0,.28)
+gövde zemini: linear-gradient(180deg,#eef3fa 0,#f8fafc 340px,var(--paper))
+panel gölgesi: 0 8px 28px #1b31530b
+ölçü kartı gölgesi: 0 7px 22px #1b31530a, hover 0 13px 30px #1b315317
+```
+
+V2'de gölge ve yuvarlama yoktur; yüzeyler düz çizgiyle ayrılır.
+
+### 2.4 Hareket
+
+`transition: border-color .18s ease, box-shadow .18s ease` (ölçü kartı
+hover). `prefers-reduced-motion` bloğu V1'de de vardır; V2'de de var
+(E-09) ve korunacak.
+
+---
+
+## 3. Envanter B — Düzen standartları
+
+```text
+.shell        width:min(1240px, 100% - 40px); margin:auto; padding:28px 0 64px
+.topbar       flex, marka solda / eylemler sağda, gap 20px
+.brand        marka işareti (43px kare, radius 14px) + display font ad
+.live         nabız noktalı hap: 999px radius, yeşil, 11px kalın
+.theme-picker 3 seçenekli küçük düğme grubu, aria-pressed ile durum
+.primary-nav  yapışkan (top 10px), tek satır, overflow-x:auto,
+              gizli kaydırma çubuğu, backdrop-filter: blur(14px),
+              radius 15px, yarı saydam zemin
+.nav-tab      flex:0 0 auto, radius 11px, 700 13px, nowrap
+.period-bar   yapışkan (top 68px) filtre çubuğu, 4 sütunlu ızgara,
+              blur'lu yarı saydam zemin
+.kpis         4 sütun → 960px'te 2 → 650px'te 2 → 430px'te 2 (yatay kart)
+```
+
+**Kırılım noktaları çelişiyor.** V1: 360 / 430 / 650 / 960. V2 sözleşmesi
+RS-01: ≤640 mobil, 641–1024 tablet, >1024 masaüstü ve bu **testle
+zorunlu**. Taşımada V1'in değerleri V2'nin kırılımlarına uyarlanır;
+V1'in kırılım sayıları taşınmaz.
+
+**Gezinme farkı.** V1'in 6 sekmesi 430px altında `repeat(6,1fr)` ızgaraya
+düşer. V2'de 11 ekran var; 6 sütunlu ızgara birebir taşınamaz. Temel
+alınacak desen yapışkan + yatay kaydırılan tek satır şerittir (RS-02 ile
+zaten uyumlu).
+
+---
+
+## 4. Envanter C — Bileşen dili ve sınıf eşlemesi
+
+V1 sınıf adları İngilizce ve sunumsaldır; V2 Türkçe ve semantiktir. Proje
+standardı Türkçe adlandırmadır: **stiller taşınır, sınıf adları taşınmaz.**
+
+| V1 | V2 karşılığı | Durum |
+|---|---|---|
+| `.shell` | `.ana` (mevcut) | genişlik/dolgu taşınacak |
+| `.topbar` | `.ust-bar` (mevcut) | düzen taşınacak |
+| `.brand` + `.mark` | `.marka` + `.marka-isareti` (yeni) | işaret yok |
+| `.live` | `.tazelik-cubugu` (mevcut) | hap görünümü taşınacak |
+| `.theme-picker` | `.tema-secici` (yeni) + `yardimci/tema.js` | yok |
+| `.primary-nav` | `.gezinme` (mevcut) | şerit deseni taşınacak |
+| `.nav-tab` | `.gezinme-bagi` (mevcut) | hap görünümü taşınacak |
+| `.panel` | `.kart` (mevcut) | yüzey dili taşınacak |
+| `.kpi` / `.kpis` | `.olcu-karti` / `.olcu-izgarasi` (yeni) | `.kart-izgarasi` var, dili yok |
+| `.kpi-symbol` | `.olcu-simgesi` (yeni) | yok |
+| `.section-head` | `.bolum-basligi` (yeni) | yok |
+| `.eyebrow` | `.ust-etiket` (yeni) | yok |
+| `.tag` | `.rozet` (mevcut) | görünüm taşınacak |
+| `.empty` | `.bos-durum` (mevcut) | kesik çerçeve taşınacak |
+| `.text-action` | `.dugme` (mevcut) | görünüm taşınacak |
+| `.filter-field` / `.period-bar` | `.filtre-alani` / `.filtre-cubugu` (yeni) | yok |
+| `.transaction` / `.tx-*` | `.hareket-tablosu` satırları (mevcut) | yoğunluk/ton taşınacak |
+| `.modal` / `.modal-backdrop` | `.kanit-modali` (`<dialog>`, mevcut) | görünüm `<dialog>`'a uyarlanacak |
+| `.tone-income` / `.tone-expense` | `.yon-artis` / `.yon-azalis` (mevcut) | renk çifti taşınacak |
+
+V1'e özgü ve V2'de karşılığı olmayan, **şimdilik taşınmayacak** olanlar:
+`.donut`, `.cash-chart`, `.slice`, `.chart-legend` (grafik dili),
+`.incoming-*` (belge yükleme akışı — ayrı iş), `.payroll-*`,
+`.account-*`, `.product-*`, `.institution-*` (bunların V2'de kendi
+ekranları var; yerleşimleri bölüm 6'daki T7'de tek tek ele alınacak).
+
+---
+
+## 5. Envanter D — Ekran yapıları
+
+V1'in altı görünümü ve V2'deki karşılıkları:
+
+| V1 görünümü | Yapı | V2 ekranı |
+|---|---|---|
+| Genel Bakış | `hero` + `kpis` (4 ölçü) + `insight-grid` (panel'ler) | `genel-bakis` |
+| Hareketler | `period-bar` + `detail-grid` + `detail-list` (rich-list) | `hareketler` |
+| Finansal Ürünler | `product-grid` + `product-card` + `account-tabs` | `finansal-urunler`, `urun-detay` |
+| Bordrolar | `payroll-cards` + `payroll-sections` + `payroll-overview` | `bordrolar` |
+| Kişisel Borçlar | `debt-cards` + modal + `debt-actions` | `kisi-borclari` |
+| Belge Yükle | `incoming-layout` + `incoming-list` + `incoming-records` | `belge-merkezi` (yükleme yok) |
+
+V2'de fazladan olan ve V1'de deseni bulunmayan ekranlar: `kart-atama`,
+`kart-hareketleri`, `mutabakat`, `yaklasan-odemeler`, `yukumluluklar`.
+Bunlar mevcut bileşen dilinden türetilecek; yeni desen icat edilmeyecek.
+
+---
+
+## 6. Kontrol listesi
+
+Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
+
+### T1 — Token ve tema katmanı
+
+- [ ] T1.1 V1'in açık tema paleti `stil/tema.css` içine Türkçe token adlarıyla taşındı
+- [ ] T1.2 V1'in koyu tema paleti taşındı (`prefers-color-scheme` + `[data-theme]` birlikte)
+- [ ] T1.3 Üç font ailesi (display/body/utility) token olarak tanımlandı
+- [ ] T1.4 `--radius`, `--shadow`, soft renk çiftleri tanımlandı
+- [ ] T1.5 Gövde gradient zemini uygulandı
+- [ ] T1.6 Kontrast ölçüldü; AA sağlamayan token düzeltildi (E-04)
+
+### T2 — Kabuk ve üst bar
+
+- [ ] T2.1 `.ana` kabuk genişliği ve dolgusu V1 ölçüsüne getirildi
+- [ ] T2.2 Üst bar iki yana yaslanan düzene geçti
+- [ ] T2.3 Marka işareti (kare, yuvarlatılmış, gölgeli) eklendi
+- [ ] T2.4 Tazelik çubuğu "canlı hap" görünümüne getirildi
+- [ ] T2.5 Tema seçici eklendi (açık/koyu/sistem, `aria-pressed`, tercih kalıcı)
+
+### T3 — Gezinme
+
+- [ ] T3.1 Gezinme yapışkan, tek satır, yatay kaydırılabilir şeride dönüştü
+- [ ] T3.2 Kaydırma çubuğu gizlendi, blur'lu yarı saydam zemin uygulandı
+- [ ] T3.3 Bağlar hap görünümüne geçti; aktif durum `aria-current` ile taşındı
+- [ ] T3.4 Mobilde dokunma hedefi ≥44px korundu (RS-04)
+
+### T4 — Bileşen dili
+
+- [ ] T4.1 `.kart` panel yüzeyine dönüştü (radius, gölge, kenarlık)
+- [ ] T4.2 Ölçü kartı ve ızgarası eklendi (mobilde 2 sütun)
+- [ ] T4.3 Ölçü simgesi ve renk tonları (olumlu/olumsuz/nötr) eklendi
+- [ ] T4.4 Bölüm başlığı ve üst etiket desenleri eklendi
+- [ ] T4.5 Rozet ve etiket görünümü V1 diline getirildi
+- [ ] T4.6 Boş durum kesik çerçeveli desene geçti
+- [ ] T4.7 Düğme ve form alanı görünümü taşındı (odak halkası korunarak)
+
+### T5 — Liste ve tablo yoğunluğu
+
+- [ ] T5.1 Hareket tablosu satır yoğunluğu ve tipografisi V1 diline getirildi
+- [ ] T5.2 Tutar sütunu utility fontla ve yön rengiyle gösterildi
+- [ ] T5.3 Mobil kart düzeni korunarak V1 satır dili uygulandı (RS-03)
+
+### T6 — Modal
+
+- [ ] T6.1 `<dialog>` V1 modal görünümüne getirildi (blur'lu arka plan, radius 24px)
+- [ ] T6.2 Mobilde alt sayfa (bottom sheet) davranışı eklendi
+- [ ] T6.3 Odak tuzağı ve geri verme davranışı bozulmadan korundu (E-03)
+
+### T7 — Ekran yerleşimleri
+
+- [ ] T7.1 `genel-bakis` ölçü ızgarasına geçti
+- [ ] T7.2 `hareketler` filtre çubuğu + liste düzenine geçti
+- [ ] T7.3 `finansal-urunler` ürün kartı ızgarasına geçti
+- [ ] T7.4 `urun-detay` bölümlü panel düzenine geçti
+- [ ] T7.5 `bordrolar` bordro kartı düzenine geçti
+- [ ] T7.6 `kisi-borclari` borç kartı + olay listesi düzenine geçti
+- [ ] T7.7 `yaklasan-odemeler` ve `takvim` düzeni
+- [ ] T7.8 `yukumluluklar` düzeni
+- [ ] T7.9 `mutabakat` düzeni
+- [ ] T7.10 `kart-atama` düzeni
+- [ ] T7.11 `kart-hareketleri` düzeni
+- [ ] T7.12 `belge-merkezi` düzeni
+
+### T8 — Kapılar
+
+- [ ] T8.1 Mevcut arayüz sözleşme testleri yeşil (F-01..F-06, RS-01..04, E-01..E-10)
+- [ ] T8.2 Kontrast için ölçülebilir bir kapı eklendi
+- [ ] T8.3 Panelde gerçek cihazda görüldü ve kullanıcı kabul etti
+
+---
+
+## 7. İlgili belgeler
+
+- [V2_API_VE_ARAYUZ_SOZLESMESI.md](V2_API_VE_ARAYUZ_SOZLESMESI.md) — bölüm 6 ve 7, bağlayıcı arayüz kuralları
+- [PANEL_ARAYUZ_STANDARDI.md](PANEL_ARAYUZ_STANDARDI.md)
+- [DASHBOARD_TASARIMI.md](DASHBOARD_TASARIMI.md)
