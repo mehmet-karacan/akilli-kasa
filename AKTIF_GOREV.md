@@ -2,7 +2,7 @@
 
 ## Durum
 
-**FAZ C TAMAMLANDI — FAZ D DEVAM EDIYOR**
+**FAZ D TAMAMLANDI — FAZ E DEVAM EDIYOR**
 
 ## Repository
 
@@ -1239,11 +1239,111 @@ hiç çalışmamış olmalı.
 
 ---
 
-## 20. Sonraki görev
+## 20. Faz D — Yapılanlar (2026-08-26)
+
+Kuruma özel gerçek parser'lar yazıldı. **16 parser profili** ve manifestin
+bildirdiği **52 validator kodunun tamamı** kayıtlı.
+
+### 20.1 Yazılan parser'lar
+
+| Modül | Aile | Gerçek belgede sonuç |
+|---|---|---|
+| `halkbank_kredi.py` | Kredi planı XLSX | 23 taksit, I-K1..I-K6 geçti |
+| `hesap_ekstresi.py` | Hesap ekstresi | 259+173 satır, bakiye zinciri kanıtlandı |
+| `kart_ekstresi.py` | Kart ekstresi / dönem içi | 12 belge, **0 KART_BELIRSIZ** |
+| `bordro.py` | Bordro | 44 bordro, 518 kalem, 2022-12..2026-07 |
+| `ucret_bildirimi.py` | Ücret artışı / prim | 6/6 |
+| `gorsel_snapshot.py` | Hesap/kart/kredi/finansal durum | 5 görsel alan çıkardı |
+| `gorsel_tablo.py` | Taksit ekranı / kişi borcu | 3 taksit + 2 borç görseli |
+| `cozumleyici.py` | Kurum/ürün/referans | HMAC tabanlı, tam referans saklanmıyor |
+
+### 20.2 Gerçek belgelerde bulunan on iki şey
+
+Hiçbiri varsayımla çözülmedi; hepsi ölçüldü:
+
+1. **Kredi kolon başlıkları yanıltıcı** — "Toplam Taksit Tutarı" aslında
+   *anapara* bileşeni. Aritmetik kimlikle kanıtlandı.
+2. **Belge kalan plan, orijinal değil** — 24 taksitten 23'ü kalmış,
+   sıralar 2..24. İlk I-K4'üm gerçek dosyayı haksız yere karantinaya aldı.
+3. **Kart numarası iki satıra bölünmüş** (Halkbank) — son dört ikinci
+   satırda; tek satırlık regex kartı asla tanımlayamazdı.
+4. **Kart ekstresi bankanın adını hiç yazmıyor** — sadece marka
+   (`MAXIMILES`, `PARAF`). Marka çapası olmasa 10 belge karantinaya giderdi.
+5. **Aynı banka farklı ailelerde farklı sayı biçimi kullanıyor** —
+   hesap ekstresinde `1.250,00`, kart ekstresinde `1,250.00`.
+6. **Ekstre yönü kuruma göre değişiyor** — Halkbank artan, İş Bankası azalan.
+7. **Bordro iki kolonlu** — satır başına tek çift arayan desen sağ kolonu
+   tamamen kaybediyordu; kalem sayısı 110'dan 518'e çıktı.
+8. **OCR Türkçe diakritikleri düşürüyor** — "Kasım"→"Kasim". Toleranssız
+   desen yılın dört ayını hiç tanımıyordu.
+9. **Ekran görüntülerinde değer etiketin altında**, sağında değil.
+10. **Kur bir para değeri değil, oran** — dört ondalık taşıyor; para
+    normalizasyonu bütün kur değerlerini reddediyordu.
+11. **Etiket alias'ları yıllar arasında değişiyor** — "Ücret Artışınız
+    Hakkında" / "Ücret Artışı".
+12. **B-31 kendi keşif scriptimde ısırdı** — NFC glob 1 dosya, NFD 4,
+    normalize eden 5 buluyor. Faz A'nın glob sözleşmesi bu yüzden
+    güvensizdi; `nfc_esles` eklendi ve import sözleşmesi güncellendi.
+
+### 20.3 Tekrarlayan yöntem
+
+**Semantiği varsaymak yerine invariant'la kanıtlamak.** Bakiye zinciri
+hangi kolonun tutar olduğunu, kredi aritmetiği hangi kolonun anapara
+olduğunu, biçim sayımı hangi locale'in doğru olduğunu kanıtladı. Üçünde
+de ilk sezgi yanlıştı ve kanıt düzeltti.
+
+### 20.4 Açıkça kaydedilen sınır
+
+**V-P2 bordro aritmetik kapısı şu anda hiçbir bordroda çalışmıyor.**
+Toplam satırı çıkarılan metinde `12584,` gibi bölünmüş sayı taşıyor.
+Yanlış okumayı "çelişki" diye raporlamak 44 bordronun çoğunu haksız yere
+karantinaya atardı ve karantina sinyalini değersizleştirirdi. Kalem
+çıkarımı doğru ve etkilenmiyor. Kalıcı çözüm koordinat düzeyinde
+çıkarım gerektiriyor.
+
+---
+
+## 21. Faz E — Devam ediyor (2026-08-26)
+
+### 21.1 Geçen kapılar
 
 ```text
-Faz D: gercek kaynak parser'lari.
-Sira: kurum/urun/referans -> hesap ekstresi ve snapshot ->
-kart ekstresi/donem ici/taksit ekrani -> kredi XLSX ve snapshot ->
-kisi borcu gorseli -> bordro/ucret/prim -> finans disi arsiv siniflandirmasi.
+G3   manifest kapisi: 81/81, fark yok
+G5   ilk gercek import: 80 yazildi, 1 karantina
+     kaynak_dosya 81 | kaynak_isleme 81 | belge_siniflandirma 81
+     kaynak_kayit 1323 | kaynak_karantina 5
+G6   ikinci kosu: yazildi 0, zaten var 81, YENI SATIR 0
+G7   19 invariant kontrolu: hepsi SIFIR
+```
+
+Tek karantina İş Bankası hesap özeti; beş satırda bakiye zinciri
+çelişiyor. **Gerçek bir veri bulgusu, parser hatası değil** — karantinanın
+tam olarak işi.
+
+### 21.2 İdempotency üç katmanı da çalışıyor
+
+```text
+1. kaynak_dosya.sha256 tekilligi
+2. (dosya, isleyici, surum, deneme) tekilligi
+3. ozet_hash determinizm kaniti -> farkli ozet import'u DURDURUYOR
+```
+
+Bulgu B-07 regresyonu doğrulandı: yeni parser sürümü yeni işleme açıyor,
+eski satırlar korunuyor, aynı dosya iki kez kaydedilmiyor.
+
+### 21.3 Faz E'de kalan
+
+- Domain projeksiyonu (`islem`, `islem_ayagi`, `bordro_kaydi`,
+  `kart_ekstresi_satiri` ...) — kanıt zinciri yazıldı, domain henüz boş.
+- Mutabakat motoru (dönem içi ↔ ekstre örtüşmesi, bordro ↔ banka hareketi).
+- G8 shadow parity ve kullanıcı kabulü.
+- G9 cutover, G10 rollback tatbikatı.
+
+---
+
+## 22. Sonraki görev
+
+```text
+Faz E devami: domain projeksiyonu ve mutabakat motoru,
+ardindan G8 parity, G9 cutover, G10 rollback tatbikati.
 ```
