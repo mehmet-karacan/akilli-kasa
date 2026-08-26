@@ -481,6 +481,29 @@ class TestYaklasanOdemeler:
         cevap = istemci.get(f"{ONEK}/takvim", params={"ay": "2026-13"})
         assert cevap.status_code == 400
 
+    def test_yukumluluk_kalani_TURETILIR(self, istemci: TestClient) -> None:
+        """Saklanmis bir kalan, odeme eslesmesi degisince sessizce eskir."""
+
+        self._vade_kur(istemci, gun=3, tutar="1000.00", durum="BEKLIYOR")
+        self._vade_kur(istemci, gun=33, tutar="1500.00", durum="BEKLIYOR")
+        govde = istemci.get(f"{ONEK}/yukumluluklar").json()
+        assert govde["toplam"] == 1
+        satir = govde["yukumluluklar"][0]
+        assert satir["vade_sayisi"] == 2
+        assert satir["bekleyen_vade"] == 2
+        assert satir["kalan_toplam"] == "2500.00"
+        assert govde["kalan_genel_toplam"] == "2500.00"
+
+    def test_tutari_bilinmeyen_vade_kalana_GIRMEZ(self, istemci: TestClient) -> None:
+        """Girseydi kalan oldugundan kucuk gorunur ve bu gorunmezdi."""
+
+        self._vade_kur(istemci, gun=3, tutar="1000.00", durum="BEKLIYOR")
+        self._vade_kur(istemci, gun=10, tutar=None, durum="BELIRSIZ")
+        satir = istemci.get(f"{ONEK}/yukumluluklar").json()["yukumluluklar"][0]
+        assert satir["vade_sayisi"] == 2
+        assert satir["bekleyen_vade"] == 1
+        assert satir["kalan_toplam"] == "1000.00"
+
     def test_takvim_gunleri_gruplar(self, istemci: TestClient) -> None:
         self._vade_kur(istemci, gun=1, tutar="250.00", durum="BEKLIYOR")
         from datetime import date, timedelta

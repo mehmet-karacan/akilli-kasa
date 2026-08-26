@@ -162,6 +162,106 @@ def _vadeleri_getir(
     return [(donem, yukumluluk, urun) for donem, yukumluluk, urun in oturum.execute(sorgu)]
 
 
+class YukumlulukSatiri(V2Sema):
+    """Bir odeme yukumlulugu ve vade ozeti."""
+
+    uuid: str
+    yukumluluk_turu: str
+    tekrar_deseni: str
+    durum: str
+    baslik: str
+    urun: UrunOzeti | None
+    vade_sayisi: int
+    bekleyen_vade: int
+    ilk_vade: date | None
+    son_vade: date | None
+    kalan_toplam: Para
+    para_birimi: str
+
+
+class YukumlulukListesi(V2Sema):
+    """Yukumluluk listesi."""
+
+    yukumluluklar: tuple[YukumlulukSatiri, ...]
+    toplam: int
+    kalan_genel_toplam: Para
+
+
+@router.get("/yukumluluklar", response_model=YukumlulukListesi)
+def yukumluluklari_listele(
+    oturum: Annotated[Session, Depends(v2_oturumu)],
+    durum: Annotated[str | None, Query()] = None,
+) -> YukumlulukListesi:
+    """Yukumluluklari vade ozetiyle dondur.
+
+    `kalan_toplam` SAKLANMIS bir kolondan okunmaz; vadelerden ve
+    onaylanmis odemelerden TURETILIR. Saklanmis bir kalan, bir odeme
+    eslesmesi degistiginde sessizce eskir.
+    """
+
+    sorgu = (
+        select(Yukumluluk, FinansalUrun)
+        .outerjoin(FinansalUrun, FinansalUrun.id == Yukumluluk.finansal_urun_id)
+        .order_by(Yukumluluk.id)
+    )
+    if durum:
+        sorgu = sorgu.where(Yukumluluk.durum == durum)
+    satirlar = list(oturum.execute(sorgu))
+
+    donemler: dict[int, list[YukumlulukDonemi]] = {}
+    for donem in oturum.scalars(select(YukumlulukDonemi).order_by(YukumlulukDonemi.vade_tarihi)):
+        donemler.setdefault(donem.yukumluluk_id, []).append(donem)
+
+    odenenler = _odenen_toplami(
+        oturum, [donem.id for liste in donemler.values() for donem in liste]
+    )
+
+    gorunumler: list[YukumlulukSatiri] = []
+    genel = Decimal("0")
+    for yukumluluk, urun in satirlar:
+        liste = donemler.get(yukumluluk.id, [])
+        kalan = Decimal("0")
+        bekleyen = 0
+        for donem in liste:
+            if donem.toplam_odeme_tutari is None:
+                continue
+            artan = Decimal(str(donem.toplam_odeme_tutari)) - odenenler.get(donem.id, Decimal("0"))
+            if artan > 0 and donem.durum not in {"ODENDI", "IPTAL"}:
+                kalan += artan
+                bekleyen += 1
+        genel += kalan
+        gorunumler.append(
+            YukumlulukSatiri(
+                uuid=str(yukumluluk.uuid),
+                yukumluluk_turu=yukumluluk.yukumluluk_turu,
+                tekrar_deseni=yukumluluk.tekrar_deseni,
+                durum=yukumluluk.durum,
+                baslik=yukumluluk.baslik,
+                urun=(
+                    UrunOzeti(
+                        uuid=str(urun.uuid),
+                        gorunen_ad=urun.gorunen_ad,
+                        urun_turu=urun.urun_turu,
+                    )
+                    if urun is not None
+                    else None
+                ),
+                vade_sayisi=len(liste),
+                bekleyen_vade=bekleyen,
+                ilk_vade=liste[0].vade_tarihi if liste else None,
+                son_vade=liste[-1].vade_tarihi if liste else None,
+                kalan_toplam=kalan,
+                para_birimi=liste[0].para_birimi if liste else "TRY",
+            )
+        )
+
+    return YukumlulukListesi(
+        yukumluluklar=tuple(gorunumler),
+        toplam=len(gorunumler),
+        kalan_genel_toplam=genel,
+    )
+
+
 @router.get("/yaklasan-odemeler", response_model=YaklasanOdemeler)
 def yaklasan_odemeler(
     oturum: Annotated[Session, Depends(v2_oturumu)],
