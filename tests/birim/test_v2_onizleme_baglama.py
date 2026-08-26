@@ -71,6 +71,33 @@ def test_arayuz_v2_onekine_baglanir(monkeypatch) -> None:  # type: ignore[no-unt
     assert ONEK in _bagli_yollar(uygulama)
 
 
+def test_arayuz_dosyalari_dogrulanmadan_onbellekten_sunulmaz(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Bayat bir modul, HATA VERMEDEN yanlis ekrani gosterir.
+
+    Gercekten oldu: yeni `index.html` yeni menu bagini gosterdi, ama
+    onbellekten gelen eski `main.js` o yolu tanimadigi icin bilinmeyen
+    rota varsayilan ekrana dustu. Kullanici bagi gordu, ekrani goremedi
+    ve ortada hata yoktu.
+    """
+
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv(DB_ANAHTARI, "postgresql+psycopg://x:y@127.0.0.1:5432/z")
+    uygulama = FastAPI()
+    v2_yuzeyini_bagla(uygulama)
+
+    if not ARAYUZ_KLASORU.is_dir():
+        return
+    with TestClient(uygulama) as istemci:
+        cevap = istemci.get(f"{ONEK}/kod/main.js")
+
+    assert cevap.status_code == 200
+    assert cevap.headers["cache-control"] == "no-cache"
+    # Dogrulama ucuz olmali; ETag olmadan `no-cache` her seferinde
+    # dosyanin tamamini yeniden indirmek demektir.
+    assert cevap.headers["etag"]
+
+
 def test_v2_arayuzunun_kok_bagi_KOPYALANMAZ(monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """V2 uygulamasi kendi arayuzunu koke baglar; o bag KOPYALANMAMALI.
 
