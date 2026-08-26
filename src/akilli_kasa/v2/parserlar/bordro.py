@@ -57,6 +57,15 @@ from akilli_kasa.v2.ice_aktarma.normalizer import (
 from akilli_kasa.v2.ice_aktarma.sozlesme import HamSatir, ParseSonucu
 from akilli_kasa.v2.ice_aktarma.validator import yaklasik_esit
 
+#: Bordro govdesinin IKI KOLON basligi.
+#:
+#: Kalem turu ETIKET METNINDEN degil KOLON KONUMUNDAN belirlenir.
+#: Etiket alias listesi yillar arasinda degisen kisaltmalari
+#: ("Yemek yrdmı", "Tel. Dstk bdl brut") tutturamaz ve tahmine dayanir;
+#: kolon konumu ise belgenin KENDI YAPISIDIR.
+KAZANC_BASLIGI: Final[re.Pattern[str]] = re.compile(r"(?i)K\s*A\s*Z\s*A\s*N")
+KESINTI_BASLIGI: Final[re.Pattern[str]] = re.compile(r"(?i)M\s*A\s*T\s*R\s*A\s*H")
+
 #: Belge ailesi capasi.
 BORDRO_BASLIGI: Final[re.Pattern[str]] = re.compile(r"(?i)ÜCRET\s+BORDROSU")
 
@@ -120,12 +129,36 @@ KALEM_TURU_ALIASLARI: Final[dict[str, tuple[str, ...]]] = {
     "BILGI": (
         "sgk gunleri",
         "ssk gunleri",
+        "normal gun",
+        "muaf gun",
+        "haftasonu gun",
         "kumulatif gvm",
-        "sgk matrahi",
-        "damga vergisi matr",
-        "gelir vergisi matrahi",
+        "matrah",
+        "matr",
+        "sgk isveren",
+        "isveren primi",
+        "tesvig",
+        "tesvik",
+        "terkin",
+        "sakatlik derecesi",
     ),
 }
+
+#: Kalem turu eslemesinde ONCELIK SIRASI.
+#:
+#: Alt dize eslesmesi tek basina YANLIS SINIFLANDIRIR: "Gelir Vergisi
+#: Matr." etiketi "gelir vergisi" alias'ini icerir ve VERGI MATRAHINI
+#: kesinti sanar. Matrah bir VERGI TABANIDIR, kesinti degildir; tutari
+#: kesintiden buyuktur ve net maasi tamamen bozar.
+#:
+#: BILGI once denenir: matrah, tesvik ve isveren maliyeti kalemleri
+#: kesinti veya kazanc sayilmadan once ayiklanir.
+KALEM_TURU_ONCELIGI: Final[tuple[str, ...]] = (
+    "BILGI",
+    "EK_KESINTI",
+    "YASAL_KESINTI",
+    "KAZANC",
+)
 
 #: Toplam etiketleri: aritmetik kapida kullanilir, kalem olarak yazilmaz.
 TOPLAM_ETIKETLERI: Final[dict[str, tuple[str, ...]]] = {
@@ -142,8 +175,10 @@ def _kalem_turu(etiket: str) -> str | None:
     """Etiketten kalem turunu coz. Bilinmeyen etiket kalem URETMEZ."""
 
     normalize = baslik_normalize(etiket)
-    for tur, aliaslar in KALEM_TURU_ALIASLARI.items():
-        if any(alias in normalize for alias in aliaslar):
+    # Oncelik sirasi ONEMLIDIR: BILGI once denenir ki matrah ve tesvik
+    # kalemleri kesinti/kazanc sayilmasin.
+    for tur in KALEM_TURU_ONCELIGI:
+        if any(alias in normalize for alias in KALEM_TURU_ALIASLARI[tur]):
             return tur
     return None
 
@@ -270,8 +305,26 @@ class InnovanceBordroPdfParserV2:
     #: Cikaricinin duzen modunda calistirilmasi ZORUNLUDUR.
     duzen_modu_gerekli = True
 
+    @staticmethod
+    def _kolon_siniri(sayfalar: list[SayfaMetni]) -> int | None:
+        """Kazanc ve kesinti kolonlarini ayiran karakter konumunu bul.
+
+        Govde basligi "K A Z A N C L A R ... M A T R A H  V E  Y A S A L
+        K E S I N T I" seklindedir; `MATRAH`in basladigi konum siniri
+        verir.
+        """
+
+        for sayfa in sayfalar:
+            for satir in sayfa.satirlar:
+                if not KAZANC_BASLIGI.search(satir):
+                    continue
+                eslesme = KESINTI_BASLIGI.search(satir)
+                if eslesme is not None:
+                    return eslesme.start()
+        return None
+
     def _kalemleri_topla(
-        self, sayfalar: list[SayfaMetni]
+        self, sayfalar: list[SayfaMetni], kolon_siniri: int | None = None
     ) -> tuple[list[BordroKalemi], BordroToplamlari]:
         kalemler: list[BordroKalemi] = []
         toplam_degerleri: dict[str, Decimal] = {}
@@ -300,6 +353,12 @@ class InnovanceBordroPdfParserV2:
                     tur = _kalem_turu(etiket)
                     if tur is None:
                         continue
+                    # KOLON KONUMU etiket metnini EZER: solda kalan her
+                    # tutarli kalem kazanctir, sagda kalan kesinti veya
+                    # bilgidir. Etiket alias'i yalniz BILGI ayrimi icin
+                    # kullanilir.
+                    if kolon_siniri is not None and tur != "BILGI":
+                        tur = "KAZANC" if eslesme.start() < kolon_siniri else "YASAL_KESINTI"
 
                     sira += 1
                     kalemler.append(
@@ -351,7 +410,7 @@ class InnovanceBordroPdfParserV2:
                 )
             )
 
-        kalemler, toplamlar = self._kalemleri_topla(sayfalar)
+        kalemler, toplamlar = self._kalemleri_topla(sayfalar, self._kolon_siniri(sayfalar))
         if not kalemler:
             return ParseSonucu(
                 ihlaller=(
@@ -380,6 +439,18 @@ class InnovanceBordroPdfParserV2:
                     "kalem_turu": kalem.kalem_turu,
                     "donem_yili": yil,
                     "donem_ayi": ay,
+                    # Belgenin BILDIRDIGI toplamlar kanit olarak tasinir;
+                    # projeksiyon bunlari kalem toplamindan TURETMEZ.
+                    "kazanc_toplami": (
+                        str(toplamlar.kazanc_toplami)
+                        if toplamlar.guvenilir and toplamlar.kazanc_toplami
+                        else None
+                    ),
+                    "toplam_odenen": (
+                        str(toplamlar.toplam_odenen)
+                        if toplamlar.guvenilir and toplamlar.toplam_odenen
+                        else None
+                    ),
                 },
                 tutar=abs(kalem.tutar),
                 para_birimi="TRY",
@@ -394,6 +465,7 @@ class InnovanceBordroPdfParserV2:
                 "donem_yili": yil,
                 "donem_ayi": ay,
                 "kalem_sayisi": len(kalemler),
+                "kolon_siniri_bulundu": self._kolon_siniri(sayfalar) is not None,
                 "kazanc_toplami": (
                     str(toplamlar.kazanc_toplami) if toplamlar.kazanc_toplami else None
                 ),
