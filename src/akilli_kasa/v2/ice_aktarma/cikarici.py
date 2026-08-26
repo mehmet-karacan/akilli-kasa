@@ -433,3 +433,64 @@ def capaya_gore_deger(
         return None
     ayni_satir.sort(key=lambda kutu: kutu.x0)
     return " ".join(kutu.metin for kutu in ayni_satir).strip(": ").strip()
+
+
+def capanin_altindaki_deger(
+    kutular: tuple[KelimeKutusu, ...],
+    etiket: str,
+    *,
+    satir_toleransi: int = 12,
+    azami_dikey_mesafe: int = 90,
+    yatay_toleransi: int = 60,
+) -> str | None:
+    """Capa etiketinin ALTINDAKI degeri dondur (kural G-01).
+
+    Ekran goruntulerinde deger cogu zaman etiketin SAGINDA degil
+    ALTINDADIR:
+
+        Hesap Bakiyesi
+        1.234,56 TL
+
+    Yalniz saga bakan arama bu duzende hicbir deger bulamaz.
+
+    Deger, capanin yatay hizasina yakin ve hemen altindaki ilk satirdan
+    okunur; uzak satirlar ILGISIZ kabul edilir.
+    """
+
+    capa = capa_bul(kutular, etiket, satir_toleransi=satir_toleransi)
+    if capa is None:
+        return None
+
+    capa_x = min(kutu.x0 for kutu in capa.kutular)
+    adaylar = [
+        kutu
+        for kutu in kutular
+        if kutu.merkez_y > capa.merkez_y + satir_toleransi
+        and kutu.merkez_y - capa.merkez_y <= azami_dikey_mesafe
+        and abs(kutu.x0 - capa_x) <= yatay_toleransi
+    ]
+    if not adaylar:
+        return None
+
+    en_yakin_y = min(kutu.merkez_y for kutu in adaylar)
+    satir = [kutu for kutu in adaylar if abs(kutu.merkez_y - en_yakin_y) <= satir_toleransi]
+    satir.sort(key=lambda kutu: kutu.x0)
+    return " ".join(kutu.metin for kutu in satir).strip()
+
+
+def capa_degeri(
+    kutular: tuple[KelimeKutusu, ...],
+    etiket: str,
+    *,
+    satir_toleransi: int = 12,
+) -> str | None:
+    """Capa degerini once SAGDA, sonra ALTTA ara.
+
+    Ekran goruntusu duzenleri ikisini de kullanir; tek yone bakan arama
+    belgelerin bir kisminda hicbir deger bulamaz.
+    """
+
+    sagdaki = capaya_gore_deger(kutular, etiket, satir_toleransi=satir_toleransi)
+    if sagdaki:
+        return sagdaki
+    return capanin_altindaki_deger(kutular, etiket, satir_toleransi=satir_toleransi)
