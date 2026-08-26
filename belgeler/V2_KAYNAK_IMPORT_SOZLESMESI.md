@@ -100,6 +100,25 @@ dosya adi uzerinden yurutulen her kontrol yaniltir. `sha256` kontrolu bu
 hatayi yakalar, ancak yol tabanli manifest eslesmesi ve
 `manifest_yol_hmac` tekilligi bozulur.
 
+#### M-01'in ikinci yuzu: glob deseni de bir karsilastirmadir
+
+Faz D'de olculen ikinci bir tuzak: **ham `glob`/`rglob` Turkce desenlerde
+sessiz eksik sonuc verir.** Ayni dizinde ayni desen icin:
+
+```text
+NFC desenli rglob     ->  1 dosya
+NFD desenli rglob     ->  4 dosya
+NFC normalize ederek  ->  5 dosya
+```
+
+Hicbir ham glob dogru DEGILDIR; yalniz **iki tarafi da normalize eden**
+karsilastirma dogrudur. Bu belgenin 2. bolumundeki belge ailesi glob
+sozlesmesi bu yuzden dogrudan `Path.glob` ile uygulanamaz;
+`ice_aktarma.manifest.nfc_esles` uzerinden uygulanmalidir.
+
+Bu tuzak teorik degildir: Faz D kesif calismasinda bes kart ekstresinden
+yalniz biri ham NFC glob ile bulunabilmistir.
+
 ---
 
 ## 2. Belge ailesi -> dedektor -> parser -> hedef eslemesi
