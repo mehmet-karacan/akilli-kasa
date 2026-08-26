@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from akilli_kasa.v2.api.hatalar import ApiHatasi, api_hatasi_isleyici
@@ -41,6 +41,29 @@ ONEK = "/api/v2"
 ARAYUZ_KLASORU = Path("arayuz_v2")
 
 
+def v2_rotalari() -> tuple[APIRouter, ...]:
+    """V2 API router'lari; TEK KAYNAK.
+
+    Hem bagimsiz V2 uygulamasi hem de legacy'ye eklenen onizleme
+    yuzeyi bu listeyi kullanir. Iki yerde ayri liste tutulursa biri
+    sessizce eksik kalir ve fark ancak kullanici bir ucu bulamayinca
+    ortaya cikar.
+    """
+
+    return (
+        bordrolar.router,
+        dashboard.router,
+        hareketler.router,
+        kart_hareketleri.router,
+        kartlar.router,
+        kaynaklar.router,
+        krediler.router,
+        mutabakat.router,
+        odemeler.router,
+        urunler.router,
+    )
+
+
 def v2_uygulamasi_olustur() -> FastAPI:
     """V2 API uygulamasini olustur."""
 
@@ -53,16 +76,8 @@ def v2_uygulamasi_olustur() -> FastAPI:
         ),
     )
     uygulama.add_exception_handler(ApiHatasi, api_hatasi_isleyici)
-    uygulama.include_router(bordrolar.router, prefix=ONEK)
-    uygulama.include_router(dashboard.router, prefix=ONEK)
-    uygulama.include_router(hareketler.router, prefix=ONEK)
-    uygulama.include_router(kart_hareketleri.router, prefix=ONEK)
-    uygulama.include_router(kartlar.router, prefix=ONEK)
-    uygulama.include_router(kaynaklar.router, prefix=ONEK)
-    uygulama.include_router(krediler.router, prefix=ONEK)
-    uygulama.include_router(mutabakat.router, prefix=ONEK)
-    uygulama.include_router(odemeler.router, prefix=ONEK)
-    uygulama.include_router(urunler.router, prefix=ONEK)
+    for router in v2_rotalari():
+        uygulama.include_router(router, prefix=ONEK)
     if ARAYUZ_KLASORU.is_dir():
         # Arayuz KOK'e baglanir ve API yollarindan SONRA gelir; aksi
         # halde statik dosya sunucusu /api/v2 isteklerini de yutar.

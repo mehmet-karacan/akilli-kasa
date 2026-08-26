@@ -33,6 +33,9 @@ Saglik kontrolu: `GET http://127.0.0.1:8000/api/v1/saglik`.
 Yerel panel: `http://127.0.0.1:8000/`.
 Guvenli uzak panel: `https://hesap.mkaracan.com/` (Cloudflare Access girisi gerekir).
 
+- Legacy panel: `https://hesap.mkaracan.com/`
+- V2 onizleme: `https://hesap.mkaracan.com/v2/` (API: `/api/v2`)
+
 ## Yerel PostgreSQL pilotu
 
 SQLite varsayilan ve tek yazma otoritesi olarak kalirken PostgreSQL sema, migration ve

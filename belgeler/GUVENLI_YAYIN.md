@@ -13,4 +13,11 @@
 - Migration uygulanmadan once yerel DB yedegi kullanici tarafindan alinmalidir.
 - Uygulama ici authentication ve multi-tenant ertelenmistir; mevcut dis erisim
   Cloudflare Access ile tek kullaniciya sinirlidir.
+- V2 yuzeyi ayni surecte ve ayni kapinin arkasindadir:
+  `/v2` arayuz, `/api/v2` API. Bu bir CUTOVER DEGILDIR (G9); legacy kok
+  yolda calismaya devam eder ve V2 baglanamazsa legacy DUSMEZ.
+- V2 API'si mutabakat karari ve kart atamasi disinda salt okunurdur;
+  bu iki uc denetim olayi uretir.
+- V2 cevaplarinda kart numarasi uzunlugundaki rakam dizileri maskelenir;
+  ham metin yalniz veritabanindaki kanit zincirinde durur.
 - Force push ve yayinlanmis migration tarihcesini yeniden yazmak yasaktir.
