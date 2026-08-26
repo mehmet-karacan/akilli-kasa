@@ -13,6 +13,11 @@ Iki kural bu betigin tamamini belirler:
   DURDURUR. Bu yuzden aciklama listesi kodda sabittir ve aciklamasiz
   bir fark bulunursa betik BASARISIZ doner.
 
+Kullanici bir hareket kaybini acikca kabul edebilir
+(`--kabul-edilen-hareket`). Kabul BIR SAYIYA baglidir: olculen kayip o
+sayiyi asarsa kapi yeniden kapanir. Boylece yeni bir kayip, eski bir
+kararla sessizce gecemez.
+
 Eski veritabanina SALT OKUNUR rolle baglanilir (G8.1); yazma yetkisi
 konvansiyonla degil, baglantiyla engellenir.
 """
@@ -338,7 +343,7 @@ def _hareket_kaybi(eski: Engine, yeni: Engine, tablo: str) -> HareketKaybi:
     )
 
 
-def calistir(eski_url: str, v2_url: str) -> int:
+def calistir(eski_url: str, v2_url: str, kabul_edilen: int = 0) -> int:
     eski = create_engine(eski_url)
     yeni = v2_engine_olustur(v2_url)
 
@@ -414,10 +419,15 @@ def calistir(eski_url: str, v2_url: str) -> int:
     eski.dispose()
     yeni.dispose()
 
-    if toplam_kayip:
+    if toplam_kayip > kabul_edilen:
         aciklanmayan.append(
-            f"Legacy'de gorulen {toplam_kayip} hareketin V2 kanitinda karsiligi YOK"
+            f"Legacy'de gorulen {toplam_kayip} hareketin V2 kanitinda karsiligi YOK "
+            f"(kabul edilen sinir: {kabul_edilen})"
         )
+    elif toplam_kayip:
+        print()
+        print(f"  Bu kayip KULLANICI TARAFINDAN KABUL EDILDI (sinir: {kabul_edilen}).")
+        print("  Gerekce ve kapsam: belgeler/V2_G8_KABUL_KARARI.md")
 
     print()
     if aciklanmayan:
@@ -434,8 +444,16 @@ def calistir(eski_url: str, v2_url: str) -> int:
 
     print("SONUC: Butun farklar aciklandi (G8.4).")
     print()
-    print("  G8 KAPISI HALA KAPALIDIR: bu rapor teknik yarisini tamamlar,")
-    print("  diger yarisi KULLANICI KABULUDUR ve otomatiklestirilemez.")
+    if kabul_edilen:
+        print("  G8 ACIK: teknik yari bu raporla, diger yari KULLANICI KABULUYLE")
+        print("  tamamlandi. Kabulun gerekcesi ve sinirlari:")
+        print("      belgeler/V2_G8_KABUL_KARARI.md")
+        print()
+        print("  NOT: G11 (eski veritabaninin silinmesi) bu kabulle ACILMAZ;")
+        print("       ayri, acik ve ozel bir onay gerektirir.")
+    else:
+        print("  G8 KAPISI HALA KAPALIDIR: bu rapor teknik yarisini tamamlar,")
+        print("  diger yarisi KULLANICI KABULUDUR ve otomatiklestirilemez.")
     return 0
 
 
@@ -443,6 +461,17 @@ def main(argv: list[str] | None = None) -> int:
     ayristirici = argparse.ArgumentParser(description=__doc__)
     ayristirici.add_argument("--eski-url", default=None)
     ayristirici.add_argument("--v2-url", default=None)
+    ayristirici.add_argument(
+        "--kabul-edilen-hareket",
+        type=int,
+        default=0,
+        dest="kabul_edilen",
+        help=(
+            "Kullanicinin ACIKCA kabul ettigi hareket kaybi siniri. Olculen kayip "
+            "bu sayiyi ASARSA kapi yeniden kapanir; yeni bir kayip eski bir kararla "
+            "sessizce gecemez."
+        ),
+    )
     secenekler = ayristirici.parse_args(argv)
 
     eski_url = secenekler.eski_url or os.environ.get(LEGACY_URL_ANAHTARI, "")
@@ -453,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
             "    set -a; . ./.env.postgres.local; set +a"
         )
     v2_url = secenekler.v2_url or v2_ayarlarini_al().migration_baglantisi()
-    return calistir(eski_url, v2_url)
+    return calistir(eski_url, v2_url, secenekler.kabul_edilen)
 
 
 if __name__ == "__main__":

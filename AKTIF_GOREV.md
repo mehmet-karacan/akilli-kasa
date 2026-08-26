@@ -2,7 +2,7 @@
 
 ## Durum
 
-**FAZ E DEVAM EDIYOR — domain projeksiyonu ve mutabakat motoru tamam**
+**FAZ F DEVAM EDIYOR — G8 acildi, cutover onu acik**
 
 ## Repository
 
@@ -1408,17 +1408,24 @@ tarafta karşılaştırılıyor. Fark **beklenir** (G8.3); açıklanamayan fark
 cutover'ı **durdurur** (G8.4). Her açıklama, ölçülebildiği ölçüde
 sorguyla doğrulanıyor — açıklamanın kendisi de bir iddiadır.
 
-**G8 KAPALI kaldı ve nedeni ciddi:**
+**G8 AÇILDI — bilinen boşlukla kullanıcı kabulü (2026-08-26).**
+
+İlk ölçüm dosya kümesi üzerinden yapılmıştı ve yanıltıcıydı: aynı belge
+yeniden indirildiğinde farklı SHA-256 üretir. Kapı artık **hareket
+düzeyinde ve çokluk korunarak** ölçüyor.
 
 ```text
-Legacy'de islenmis 37 dosya mevcut kaynak kokunde YOK.
-legacy 51 dosya | V2 81 dosya | ORTAK yalnizca 14
+ilk olcum        608 hareket karsiliksiz
+duzeltmeyle     -202 (karantina tasarim hatasi giderildi)
+KABUL EDILEN     389 hareket (70 hesap + 319 kart)
 ```
 
-Salt sayı karşılaştırması bunu gizliyordu. O 37 dosyadan türemiş legacy
-veri V2'de **yeniden üretilemez**; cutover'a geçilirse kaybolur.
-**Karar gerekiyor:** ya o dosyalar kaynak köke eklenecek ya da kayıp
-açıkça kabul edilecek. Bu karar otomatikleştirilemez.
+Kalan boşluğun kaynağı belirlendi: Şubat–Nisan 2026 İş Bankası kredi
+kartı ekstreleri. **Kullanıcı o kartı kapattığı için ekstreler yeniden
+temin edilemeyebilir ve mevcut durumu kabul etmiştir.** Kabul bir sayıya
+bağlıdır; ölçülen kayıp 389'u aşarsa kapı yeniden kapanır.
+
+Gerekçe ve sınırlar: [belgeler/V2_G8_KABUL_KARARI.md](belgeler/V2_G8_KABUL_KARARI.md)
 
 ### 22.2 G10 rollback tatbikatı — GEÇTİ
 
@@ -1478,11 +1485,21 @@ yüzeyinde artık maskeleniyor (kural A-06).
 
 ## 24. Sonraki görev
 
+Kullanıcının verdiği üç karar uygulandı (2026-08-26):
+
 ```text
-1. KARAR GEREKIYOR (G8): legacy'de islenmis 37 dosya mevcut kaynak
-   kokunde yok. Eklenecek mi, kaybi kabul edilecek mi?
-2. Kisi cozumleme onay ucu -> kart ekstresi projeksiyonunu acar.
-3. Mutabakat esigi: skor dagilimi olculdu (0,95: 21 | 0,60: 7).
-   Esik secimi kullanici karari.
-4. Faz G: yatirim ve ajan islevleri (sema hazir, feature flag arkasinda).
+G8         bilinen boslukla KABUL EDILDI (389 hareket)
+kart       5 kart kimliklendirildi; 395 satir artik TAM
+mutabakat  35 adayin tamami onaylandi (31 transfer + 4 bordro bagi)
 ```
+
+Kalan iş:
+
+```text
+G9   cutover (G8 acildi, onu artik acik)
+G11  eski veritabaninin silinmesi -- AYRI ve OZEL onay gerektirir
+Faz G  yatirim ve ajan islevleri (sema hazir, feature flag arkasinda)
+```
+
+**Çalışma kuralı (kullanıcı talimatı, 2026-08-26):** bir sonraki adıma
+geçmeden önce mutlaka kullanıcı onayı alınır.
