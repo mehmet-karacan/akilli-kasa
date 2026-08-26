@@ -12,7 +12,10 @@ import { genelBakisCiz } from "./ekran/genel-bakis.js";
 import { hareketlerCiz } from "./ekran/hareketler.js";
 import { urunlerCiz } from "./ekran/finansal-urunler.js";
 import { urunDetayCiz } from "./ekran/urun-detay.js";
+import { bordrolarCiz } from "./ekran/bordrolar.js";
 import { kartAtamaCiz } from "./ekran/kart-atama.js";
+import { kartHareketleriCiz } from "./ekran/kart-hareketleri.js";
+import { yukumluluklarCiz } from "./ekran/yukumluluklar.js";
 import { mutabakatCiz } from "./ekran/mutabakat.js";
 import { yaklasanOdemelerCiz } from "./ekran/yaklasan-odemeler.js";
 import { anaIcerigeOdaklan, duyur } from "./yardimci/erisilebilirlik.js";
@@ -25,6 +28,9 @@ const GIT_KISAYOLLARI = {
   h: "#/hareketler",
   u: "#/urunler",
   y: "#/odemeler",
+  o: "#/bordrolar",
+  t: "#/kart-hareketleri",
+  l: "#/yukumluluklar",
   m: "#/mutabakat",
   k: "#/kart-atama",
   b: "#/belgeler",
@@ -50,6 +56,12 @@ async function yonlendir() {
       await hareketlerCiz(kap);
     } else if (yol.startsWith("#/odemeler")) {
       await yaklasanOdemelerCiz(kap);
+    } else if (yol.startsWith("#/bordrolar")) {
+      await bordrolarCiz(kap);
+    } else if (yol.startsWith("#/kart-hareketleri")) {
+      await kartHareketleriCiz(kap);
+    } else if (yol.startsWith("#/yukumluluklar")) {
+      await yukumluluklarCiz(kap);
     } else if (yol.startsWith("#/mutabakat")) {
       await mutabakatCiz(kap);
     } else if (yol.startsWith("#/kart-atama")) {

@@ -22,6 +22,14 @@ export const UCLAR = {
   adayKarari: (uuid) => `${TABAN}/mutabakat-adaylari/${encodeURIComponent(uuid)}/karar`,
   kartAdaylari: () => `${TABAN}/kart-adaylari`,
   kartAta: (uuid) => `${TABAN}/kart-hesaplari/${encodeURIComponent(uuid)}/kartlar`,
+  kartlar: () => `${TABAN}/kartlar`,
+  kartHareketleri: (uuid, sorgu) =>
+    yolKur(`/kartlar/${encodeURIComponent(uuid)}/hareketler`, sorgu),
+  kartHesabiHareketleri: (uuid, sorgu) =>
+    yolKur(`/kart-hesaplari/${encodeURIComponent(uuid)}/hareketler`, sorgu),
+  bordrolar: (sorgu) => yolKur("/bordrolar", sorgu),
+  bordro: (uuid) => `${TABAN}/bordrolar/${encodeURIComponent(uuid)}`,
+  yukumluluklar: (sorgu) => yolKur("/yukumluluklar", sorgu),
 };
 
 function yolKur(yol, sorgu) {
