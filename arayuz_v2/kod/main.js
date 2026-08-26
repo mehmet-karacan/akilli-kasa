@@ -12,6 +12,8 @@ import { genelBakisCiz } from "./ekran/genel-bakis.js";
 import { hareketlerCiz } from "./ekran/hareketler.js";
 import { urunlerCiz } from "./ekran/finansal-urunler.js";
 import { urunDetayCiz } from "./ekran/urun-detay.js";
+import { kartAtamaCiz } from "./ekran/kart-atama.js";
+import { mutabakatCiz } from "./ekran/mutabakat.js";
 import { yaklasanOdemelerCiz } from "./ekran/yaklasan-odemeler.js";
 import { anaIcerigeOdaklan, duyur } from "./yardimci/erisilebilirlik.js";
 
@@ -23,6 +25,8 @@ const GIT_KISAYOLLARI = {
   h: "#/hareketler",
   u: "#/urunler",
   y: "#/odemeler",
+  m: "#/mutabakat",
+  k: "#/kart-atama",
   b: "#/belgeler",
 };
 
@@ -46,6 +50,10 @@ async function yonlendir() {
       await hareketlerCiz(kap);
     } else if (yol.startsWith("#/odemeler")) {
       await yaklasanOdemelerCiz(kap);
+    } else if (yol.startsWith("#/mutabakat")) {
+      await mutabakatCiz(kap);
+    } else if (yol.startsWith("#/kart-atama")) {
+      await kartAtamaCiz(kap);
     } else if (yol.startsWith("#/belgeler")) {
       await belgeMerkeziCiz(kap);
     } else {

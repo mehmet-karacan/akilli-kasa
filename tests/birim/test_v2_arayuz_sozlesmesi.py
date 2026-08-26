@@ -80,6 +80,30 @@ def test_native_es_module_kullanilir() -> None:
         assert "require(" not in _kod_metni(yol), yol.name
 
 
+def test_form_alanlarinin_label_bagi_vardir() -> None:
+    """E-08 - Etiketsiz alan, ekran okuyucuda ADSIZ bir kutudur."""
+
+    for yol in (ARAYUZ / "kod" / "ekran").rglob("*.js"):
+        metin = _kod_metni(yol)
+        if 'createElement("input")' not in metin:
+            continue
+        assert "htmlFor" in metin, yol.name
+        assert 'createElement("label")' in metin, yol.name
+
+
+def test_yazan_uclar_ayri_fonksiyondan_gecer() -> None:
+    """Arayuz kodunda "burasi yaziyor" GORUNUR olmali."""
+
+    istemci = _kod_metni(ARAYUZ / "kod" / "api" / "istemci.js")
+    assert "export async function gonder" in istemci
+    assert 'method: "POST"' in istemci
+    # POST yalniz istemci.js icinde kurulur.
+    for yol in ARAYUZ.rglob("*.js"):
+        if yol.name == "istemci.js":
+            continue
+        assert 'method: "POST"' not in _kod_metni(yol), yol.name
+
+
 def test_bilesen_ve_ekran_dogrudan_fetch_yapmaz() -> None:
     """Kural F-04 - Yalniz api/istemci.js fetch yapar.
 

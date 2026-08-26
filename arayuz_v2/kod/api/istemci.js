@@ -42,6 +42,36 @@ export async function getir(url) {
   throw new ApiHatasi("BILINMEYEN_HATA", "Beklenmeyen bir hata olustu.", {}, cevap.status);
 }
 
+/**
+ * Veri gonder.
+ *
+ * Yazan uclar ayri bir fonksiyondan gecer; boylece arayuz kodunda
+ * "burasi yaziyor" gorunur olur ve bir okuma ekranina yanlislikla
+ * yazma eklenmesi gozden kacan bir ayrinti olmaz.
+ */
+export async function gonder(url, govde) {
+  let cevap;
+  try {
+    cevap = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(govde),
+    });
+  } catch {
+    throw new ApiHatasi("AG_HATASI", "Sunucuya ulasilamadi.", {}, 0);
+  }
+
+  const cevapGovde = await cevapGovdesi(cevap);
+  if (cevap.ok) {
+    return cevapGovde;
+  }
+  const hata = cevapGovde && cevapGovde.hata;
+  if (hata && hata.kod) {
+    throw new ApiHatasi(hata.kod, hata.mesaj, hata.detay, cevap.status);
+  }
+  throw new ApiHatasi("BILINMEYEN_HATA", "Beklenmeyen bir hata olustu.", {}, cevap.status);
+}
+
 async function cevapGovdesi(cevap) {
   try {
     return await cevap.json();

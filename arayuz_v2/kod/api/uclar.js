@@ -18,6 +18,10 @@ export const UCLAR = {
   importlar: (sorgu) => yolKur("/importlar", sorgu),
   yaklasanOdemeler: (sorgu) => yolKur("/yaklasan-odemeler", sorgu),
   takvim: (sorgu) => yolKur("/takvim", sorgu),
+  mutabakatAdaylari: (sorgu) => yolKur("/mutabakat-adaylari", sorgu),
+  adayKarari: (uuid) => `${TABAN}/mutabakat-adaylari/${encodeURIComponent(uuid)}/karar`,
+  kartAdaylari: () => `${TABAN}/kart-adaylari`,
+  kartAta: (uuid) => `${TABAN}/kart-hesaplari/${encodeURIComponent(uuid)}/kartlar`,
 };
 
 function yolKur(yol, sorgu) {
