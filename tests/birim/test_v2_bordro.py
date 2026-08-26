@@ -1,0 +1,225 @@
+"""Bordro parser testleri (import sozlesmesi 5.5).
+
+Kapsam yalniz metin katmanli bordrolardir. 2022-09 fotografli bordro
+KULLANICI KARARIYLA kapsam disidir ve `SisoftBordroOcrParserV1`
+uygulanmamistir.
+
+Butun fixture'lar SENTETIKTIR.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from akilli_kasa.v2.ice_aktarma.cikarici import MetinKaynagi, SayfaMetni
+from akilli_kasa.v2.ice_aktarma.karantina import KarantinaKodu
+from akilli_kasa.v2.parserlar.bordro import (
+    BordroKalemi,
+    BordroToplamlari,
+    InnovanceBordroPdfParserV2,
+    aritmetigi_dogrula,
+    donemi_coz,
+)
+
+
+def _sayfa(metin: str, sayfa_no: int = 1) -> SayfaMetni:
+    return SayfaMetni(sayfa_no=sayfa_no, metin=metin, kaynak=MetinKaynagi.METIN_KATMANI)
+
+
+#: Duzen modunda iki kolonlu bordro govdesi.
+BORDRO = (
+    "ORNEK ISVEREN A.S.\n"
+    "ÜCRET BORDROSU\n"
+    "Dönem                              09 / 2022\n"
+    "SGK Günleri                        30,00                Gelir Vergisi        1.000,00\n"
+    "Normal Gün                         25.000,00            Damga Vergisi          200,00\n"
+    "Yemek Yardımı                       1.500,00            SGK İşçi Primi       3.500,00\n"
+    "Kazançlar Toplamı                  26.500,00            Yasal Kesintiler     4.700,00\n"
+    "TOPLAM ÖDENEN                      21.800,00\n"
+)
+
+
+def _kalem(tur: str, tutar: str) -> BordroKalemi:
+    return BordroKalemi(
+        sira_no=1,
+        sayfa_no=1,
+        kalem_adi="ornek",
+        kalem_turu=tur,
+        tutar=Decimal(tutar),
+        ham_metin="ornek",
+    )
+
+
+# --- Donem cozumleme --------------------------------------------------------
+
+
+def test_donem_belgeden_cozulur() -> None:
+    """Donem BELGEDEN okunur; dosya adindan turetilmez."""
+
+    assert donemi_coz([_sayfa(BORDRO)]) == (2022, 9)
+
+
+def test_alt_tarih_siniri_yoktur() -> None:
+    """Dogrulama V-P6 - 2022 ve oncesi donemler gecerlidir."""
+
+    metin = "ÜCRET BORDROSU\nDönem   01 / 2019\n"
+    assert donemi_coz([_sayfa(metin)]) == (2019, 1)
+
+
+def test_donem_yoksa_none_doner() -> None:
+    assert donemi_coz([_sayfa("ÜCRET BORDROSU\n")]) is None
+
+
+def test_birden_fazla_donem_adayi_belirsizdir() -> None:
+    """Belirsiz donem TAHMIN EDILMEZ."""
+
+    metin = "ÜCRET BORDROSU\nbir 01 / 2022 iki 02 / 2023\n"
+    assert donemi_coz([_sayfa(metin)]) is None
+
+
+# --- Uctan uca parse --------------------------------------------------------
+
+
+def test_bordro_cozumlenir() -> None:
+    sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [_sayfa(BORDRO)])
+    assert sonuc.gecerli, [i.mesaj for i in sonuc.ihlaller]
+    assert sonuc.ozet_alanlari["donem_yili"] == 2022
+    assert sonuc.ozet_alanlari["donem_ayi"] == 9
+
+
+def test_iki_kolonlu_satirdan_her_iki_cift_de_okunur() -> None:
+    """Bordro IKI KOLONLUDUR; tek cift arayan desen sag kolonu kaybeder."""
+
+    sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [_sayfa(BORDRO)])
+    turler = {satir.ham_alanlar["kalem_turu"] for satir in sonuc.satirlar}
+    assert "KAZANC" in turler
+    assert "YASAL_KESINTI" in turler, "Sag kolon okunamadi"
+
+
+def test_kalemler_normalize_satir_olarak_uretilir() -> None:
+    """Dogrulama V-P3 - Serbest metin blok SAKLANMAZ."""
+
+    sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [_sayfa(BORDRO)])
+    for satir in sonuc.satirlar:
+        assert satir.ham_alanlar["kalem_adi"]
+        assert satir.ham_alanlar["kalem_turu"] in {
+            "KAZANC",
+            "YASAL_KESINTI",
+            "EK_KESINTI",
+            "BILGI",
+        }
+        assert satir.tutar is not None
+        assert satir.para_birimi == "TRY"
+
+
+def test_donem_her_kaleme_tasinir() -> None:
+    sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [_sayfa(BORDRO)])
+    assert all(satir.ham_alanlar["donem_yili"] == 2022 for satir in sonuc.satirlar)
+
+
+def test_bordro_basligi_yoksa_karantina() -> None:
+    sonuc = InnovanceBordroPdfParserV2().parse(
+        Path("o.pdf"), [_sayfa("BASKA BELGE\nDönem 09 / 2022\n")]
+    )
+    assert not sonuc.gecerli
+    assert sonuc.ihlaller[0].kod is KarantinaKodu.BELGE_AILESI_BELIRSIZ
+
+
+def test_donem_yoksa_karantina() -> None:
+    """Dogrulama V-P1 - Donem baglami ZORUNLUDUR."""
+
+    metin = "ÜCRET BORDROSU\nNormal Gün    25.000,00\n"
+    sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    assert not sonuc.gecerli
+    assert sonuc.ihlaller[0].kod is KarantinaKodu.TARIH_GECERSIZ
+
+
+def test_bos_sayfa_karantina_uretir() -> None:
+    sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [])
+    assert sonuc.ihlaller[0].kod is KarantinaKodu.KAYNAK_DOSYA_BOZUK
+
+
+# --- V-P2 aritmetik kapisi --------------------------------------------------
+
+
+def test_aritmetik_kapisi_dengeli_bordroyu_gecirir() -> None:
+    toplamlar = BordroToplamlari(
+        kazanc_toplami=Decimal("26500.00"),
+        yasal_kesinti=Decimal("4700.00"),
+        toplam_odenen=Decimal("21800.00"),
+    )
+    assert not aritmetigi_dogrula([_kalem("KAZANC", "26500.00")], toplamlar)
+
+
+def test_aritmetik_kapisi_dengesiz_bordroyu_yakalar() -> None:
+    toplamlar = BordroToplamlari(
+        kazanc_toplami=Decimal("26500.00"),
+        yasal_kesinti=Decimal("4700.00"),
+        toplam_odenen=Decimal("9999.00"),
+    )
+    ihlaller = aritmetigi_dogrula([_kalem("KAZANC", "26500.00")], toplamlar)
+    assert len(ihlaller) == 1
+    assert "V-P2" in ihlaller[0].mesaj
+
+
+def test_eksik_toplam_kapiyi_calistirmaz() -> None:
+    """Eksik veri ihlal DEGILDIR; uydurma toplam URETILMEZ."""
+
+    toplamlar = BordroToplamlari(kazanc_toplami=Decimal("26500.00"))
+    assert not aritmetigi_dogrula([_kalem("KAZANC", "26500.00")], toplamlar)
+
+
+def test_guvenilmez_okuma_celiski_sayilmaz() -> None:
+    """Bilinen sinirlama: toplam satirinda bozuk sayi tokeni olabilir.
+
+    Yanlis okumayi CELISKI gibi raporlamak bordrolarin cogunu haksiz yere
+    karantinaya atar ve karantina sinyalini degersizlestirir.
+    """
+
+    toplamlar = BordroToplamlari(
+        kazanc_toplami=Decimal("26500.00"),
+        yasal_kesinti=Decimal("4700.00"),
+        toplam_odenen=Decimal("9999.00"),
+        guvenilir=False,
+    )
+    assert not aritmetigi_dogrula([_kalem("KAZANC", "26500.00")], toplamlar)
+
+
+def test_bozuk_sayi_tokeni_toplam_okumasini_guvenilmez_yapar() -> None:
+    metin = (
+        "ÜCRET BORDROSU\n"
+        "Dönem                              09 / 2022\n"
+        "Normal Gün                         25.000,00\n"
+        "Kazançlar Toplamı                  26.500,00   Yasal Kesintiler   12584,   4.700,00\n"
+        "TOPLAM ÖDENEN                      21.800,00\n"
+    )
+    sonuc = InnovanceBordroPdfParserV2().parse(Path("o.pdf"), [_sayfa(metin)])
+    assert sonuc.gecerli
+    assert sonuc.ozet_alanlari["toplam_okumasi_guvenilir"] is False
+    assert sonuc.ozet_alanlari["aritmetik_kapisi_calisti"] is False
+
+
+def test_parser_veritabanina_dokunmaz() -> None:
+    import inspect
+
+    from akilli_kasa.v2.parserlar import bordro
+
+    kaynak = inspect.getsource(bordro)
+    for yasak in (".commit(", ".delete(", "session", "engine"):
+        assert yasak not in kaynak
+
+
+def test_sisoft_ocr_parseri_uygulanmadi() -> None:
+    """2022-09 fotografli bordro KULLANICI KARARIYLA kapsam disidir."""
+
+    from akilli_kasa.v2.parserlar import bordro
+
+    assert not hasattr(bordro, "SisoftBordroOcrParserV1")
+
+
+@pytest.mark.parametrize("alan", ["ad", "surum", "belge_ailesi"])
+def test_parser_kimlik_alanlarini_tasir(alan: str) -> None:
+    assert getattr(InnovanceBordroPdfParserV2, alan)

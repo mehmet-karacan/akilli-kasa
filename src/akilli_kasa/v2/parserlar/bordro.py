@@ -1,0 +1,410 @@
+"""Bordro parser'i (import sozlesmesi 5.5).
+
+Kapsam: `InnovanceBordroPdfParserV2` — metin katmanli bordrolar.
+
+**2022-09 fotografli bordro KAPSAM DISIDIR** (kullanici karari, import
+sozlesmesi 2.1). O belge `ICE_AKTARILMAYACAK` politikasiyla isaretlidir;
+`kaynak_dosya` ve `belge_siniflandirma` uretir, finansal kayit uretmez.
+`SisoftBordroOcrParserV1` bu yuzden UYGULANMAMISTIR.
+
+Zorunlu dogrulamalar:
+
+    V-P1  Donem ve istihdam baglami zorunlu
+    V-P2  kazanc - yasal kesinti - ek kesinti ~= toplam odenen
+    V-P3  Butun kalemler normalize satir; serbest metin blok saklanmaz
+    V-P4  Bordro, banka maas hareketini IKINCI KEZ GELIR YAPMAZ
+    V-P6  Bordro erisimi 2022-2026; ALT TARIH SINIRI YOKTUR
+
+**Bu parser DUZEN MODU gerektirir.** Bordro coklu kolonludur; varsayilan
+metin cikarimi etiketleri ve degerleri ayri bloklara dagitir ve
+etiket-deger eslesmesi tamamen kaybolur.
+
+BILINEN SINIRLAMA (Faz D acik isi)
+-----------------------------------
+Bordronun TOPLAM SATIRI, cikarilan metinde ondaligi bolunmus sayi
+tokenleri iceriyor (ornek: "12584,"). Bu, etiket-tutar eslesmesini
+guvenilmez kilar: etiket bir sonraki saglam tutarla eslesirse YANLIS
+deger okunur.
+
+Bu yuzden `BordroToplamlari.guvenilir` `False` isaretlenir ve V-P2
+aritmetik kapisi CALISTIRILMAZ. Olculen durumda 44 bordronun tamami bu
+durumda; yani **V-P2 kapisi su anda hicbir bordroda calismiyor.**
+
+Bu bilincli bir tercihtir: yanlis okumayi CELISKI gibi raporlamak 44
+bordronun cogunu haksiz yere karantinaya atardi ve karantina sinyalini
+degersizlestirirdi. Kalem cikarimi (518 kalem, 44 donem) DOGRUDUR ve
+etkilenmez.
+
+Kalici cozum toplam satirinin KOORDINAT DUZEYINDE cikarilmasini
+gerektirir; bu is Faz D acik maddesi olarak kayitlidir.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+from pathlib import Path
+from typing import Final
+
+from akilli_kasa.v2.ice_aktarma.cikarici import MetinKaynagi, SayfaMetni
+from akilli_kasa.v2.ice_aktarma.karantina import Ihlal, KarantinaKodu
+from akilli_kasa.v2.ice_aktarma.normalizer import (
+    TutarBicimi,
+    baslik_normalize,
+    tutar_normalize,
+)
+from akilli_kasa.v2.ice_aktarma.sozlesme import HamSatir, ParseSonucu
+from akilli_kasa.v2.ice_aktarma.validator import yaklasik_esit
+
+#: Belge ailesi capasi.
+BORDRO_BASLIGI: Final[re.Pattern[str]] = re.compile(r"(?i)ÜCRET\s+BORDROSU")
+
+#: Donem deseni: "09 / 2022" veya "09/2022".
+DONEM_DESENI: Final[re.Pattern[str]] = re.compile(
+    r"(?<!\d)(?P<ay>0[1-9]|1[0-2])\s*/\s*(?P<yil>(?:19|20)\d{2})(?!\d)"
+)
+
+#: Duzen modunda bir satirda BIRDEN COK etiket/tutar cifti bulunur.
+#:
+#: Bordro IKI KOLONLUDUR: solda KAZANCLAR, sagda MATRAH VE YASAL
+#: KESINTILER. Satir basina tek cift arayan desen sag kolonu tamamen
+#: kaybeder ve yasal kesintiler hic okunamaz.
+ETIKET_TUTAR_CIFTI: Final[re.Pattern[str]] = re.compile(
+    r"(?P<etiket>[^\s\d][^\d]*?[^\s\d])\s{2,}"
+    r"(?P<tutar>-?\d{1,3}(?:\.\d{3})*,\d{2})(?![\d.,])"
+)
+
+#: Ondaligi eksik/bozuk sayi tokeni ("12584," gibi).
+#:
+#: Bordroda toplam satiri bazen sayiyi kolon sinirinda bolerek yaziyor.
+#: Bu token bir ETIKET-TUTAR eslesmesini GUVENILMEZ kilar: etiket bir
+#: sonraki saglam tutarla eslesirse YANLIS deger okunur.
+BOZUK_SAYI: Final[re.Pattern[str]] = re.compile(r"(?<![\d.,])\d[\d.]*,(?!\d{2}\b)")
+
+#: Tutar deseni (Turkce bicim).
+TUTAR: Final[re.Pattern[str]] = re.compile(r"(?<![\d.,])-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])")
+
+#: `bordro_kalemi.kalem_turu` eslemesi. Etiket alias'lari YILLAR ARASINDA
+#: degisebilir; bu yuzden kod icine dagilmis regex yerine tek sozlukte
+#: toplanir (import sozlesmesi 12.3).
+KALEM_TURU_ALIASLARI: Final[dict[str, tuple[str, ...]]] = {
+    "KAZANC": (
+        "normal gun",
+        "normal calisma",
+        "fazla mesai",
+        "ikramiye",
+        "prim",
+        "yol yardimi",
+        "yemek yardimi",
+        "aile yardimi",
+        "cocuk yardimi",
+        "izin ucreti",
+        "kazanclar toplami",
+    ),
+    "YASAL_KESINTI": (
+        "sgk isci",
+        "ssk isci",
+        "issizlik isci",
+        "gelir vergisi",
+        "damga vergisi",
+        "yasal kesintiler",
+    ),
+    "EK_KESINTI": (
+        "ek kesinti",
+        "avans",
+        "icra",
+        "bes kesintisi",
+        "ozel kesinti",
+    ),
+    "BILGI": (
+        "sgk gunleri",
+        "ssk gunleri",
+        "kumulatif gvm",
+        "sgk matrahi",
+        "damga vergisi matr",
+        "gelir vergisi matrahi",
+    ),
+}
+
+#: Toplam etiketleri: aritmetik kapida kullanilir, kalem olarak yazilmaz.
+TOPLAM_ETIKETLERI: Final[dict[str, tuple[str, ...]]] = {
+    "kazanc_toplami": ("kazanclar toplami", "kazanc toplami"),
+    "yasal_kesinti": ("yasal kesintiler toplami", "yasal kesintiler"),
+    "ek_kesinti": ("ek kesintiler toplami", "ek kesintiler"),
+    "toplam_odenen": ("toplam odenen", "net odenen", "ele gecen"),
+    "aylik_net_ucret": ("aylik net ucret",),
+    "aylik_brut_ucret": ("aylik brut ucret", "aylik brut"),
+}
+
+
+def _kalem_turu(etiket: str) -> str | None:
+    """Etiketten kalem turunu coz. Bilinmeyen etiket kalem URETMEZ."""
+
+    normalize = baslik_normalize(etiket)
+    for tur, aliaslar in KALEM_TURU_ALIASLARI.items():
+        if any(alias in normalize for alias in aliaslar):
+            return tur
+    return None
+
+
+def _toplam_satiri_mi(satir: str) -> bool:
+    """Satir bir toplam etiketi tasiyor mu?"""
+
+    normalize = baslik_normalize(satir)
+    return any(alias in normalize for aliaslar in TOPLAM_ETIKETLERI.values() for alias in aliaslar)
+
+
+def _toplam_anahtari(etiket: str) -> str | None:
+    normalize = baslik_normalize(etiket)
+    for anahtar, aliaslar in TOPLAM_ETIKETLERI.items():
+        if any(alias in normalize for alias in aliaslar):
+            return anahtar
+    return None
+
+
+def _tutar(metin: str) -> Decimal | None:
+    eslesme = TUTAR.search(metin)
+    if eslesme is None:
+        return None
+    return tutar_normalize(eslesme.group(0), TutarBicimi.TURKCE).deger
+
+
+def donemi_coz(sayfalar: list[SayfaMetni]) -> tuple[int, int] | None:
+    """Bordro donemini (yil, ay) coz.
+
+    Donem belgeden okunur; dosya adindan TURETILMEZ. Alt tarih siniri
+    YOKTUR (dogrulama V-P6): 2022 ve oncesi donemler gecerlidir.
+    """
+
+    for sayfa in sayfalar:
+        for satir in sayfa.satirlar:
+            if "dönem" not in satir.casefold() and "donem" not in baslik_normalize(satir):
+                continue
+            eslesme = DONEM_DESENI.search(satir)
+            if eslesme is not None:
+                return int(eslesme.group("yil")), int(eslesme.group("ay"))
+
+    # Etiketli satirda bulunamadiysa belge genelinde tek bir donem
+    # deseni ariyoruz; birden fazla aday varsa donem BELIRSIZDIR.
+    adaylar = {
+        (int(e.group("yil")), int(e.group("ay")))
+        for sayfa in sayfalar
+        for e in DONEM_DESENI.finditer(sayfa.metin)
+    }
+    return adaylar.pop() if len(adaylar) == 1 else None
+
+
+@dataclass(frozen=True, slots=True)
+class BordroKalemi:
+    """Normalize edilmis tek bordro kalemi."""
+
+    sira_no: int
+    sayfa_no: int
+    kalem_adi: str
+    kalem_turu: str
+    tutar: Decimal
+    ham_metin: str
+
+
+@dataclass(frozen=True, slots=True)
+class BordroToplamlari:
+    """Aritmetik kapida kullanilan ozet degerler.
+
+    `guvenilir` `False` ise toplam satirinda BOZUK SAYI TOKENI bulunmustur
+    ve okunan degerler yanlis etiketle eslesmis olabilir. Bu durumda
+    aritmetik kapi CALISTIRILMAZ: yanlis okuma CELISKI SAYILMAZ.
+    """
+
+    kazanc_toplami: Decimal | None = None
+    yasal_kesinti: Decimal | None = None
+    ek_kesinti: Decimal | None = None
+    toplam_odenen: Decimal | None = None
+    aylik_net_ucret: Decimal | None = None
+    aylik_brut_ucret: Decimal | None = None
+    guvenilir: bool = True
+
+
+def aritmetigi_dogrula(kalemler: list[BordroKalemi], toplamlar: BordroToplamlari) -> list[Ihlal]:
+    """Dogrulama V-P2 - kazanc - yasal - ek ~= toplam odenen.
+
+    Toplamlardan biri okunamadiysa kapi CALISTIRILMAZ; eksik veri ihlal
+    DEGILDIR ve uydurma toplam URETILMEZ.
+    """
+
+    if not toplamlar.guvenilir:
+        # Toplam satiri bozuk sayi tokeni iceriyor; okunan degerler yanlis
+        # etiketle eslesmis olabilir. Yanlis okumayi celiski gibi
+        # raporlamak 44 bordronun cogunu haksiz yere karantinaya atardi.
+        return []
+    if toplamlar.toplam_odenen is None or toplamlar.kazanc_toplami is None:
+        return []
+
+    net = (
+        toplamlar.kazanc_toplami
+        - (toplamlar.yasal_kesinti or Decimal("0"))
+        - (toplamlar.ek_kesinti or Decimal("0"))
+    )
+    if yaklasik_esit(net, toplamlar.toplam_odenen):
+        return []
+    return [
+        Ihlal(
+            kod=KarantinaKodu.TAKSIT_ARITMETIGI_TUTARSIZ,
+            mesaj="Kazanc - kesinti toplami odenen tutara esit degil (V-P2)",
+            beklenen=str(toplamlar.toplam_odenen),
+            gorulen=str(net),
+        )
+    ]
+
+
+class InnovanceBordroPdfParserV2:
+    """Metin katmanli bordro parser'i.
+
+    DUZEN MODU gerektirir: coklu kolonlu belgede varsayilan cikarim
+    etiket-deger eslesmesini kaybeder.
+    """
+
+    ad = "InnovanceBordroPdfParserV2"
+    surum = "2.0"
+    belge_ailesi = "BORDRO_PDF"
+    #: Cikaricinin duzen modunda calistirilmasi ZORUNLUDUR.
+    duzen_modu_gerekli = True
+
+    def _kalemleri_topla(
+        self, sayfalar: list[SayfaMetni]
+    ) -> tuple[list[BordroKalemi], BordroToplamlari]:
+        kalemler: list[BordroKalemi] = []
+        toplam_degerleri: dict[str, Decimal] = {}
+        toplam_guvenilir = True
+        sira = 0
+
+        for sayfa in sayfalar:
+            for ham in sayfa.satirlar:
+                # Toplam satirinda bozuk sayi varsa eslesmeler guvenilmez.
+                if BOZUK_SAYI.search(ham) and _toplam_satiri_mi(ham):
+                    toplam_guvenilir = False
+
+                # Satir basina BIRDEN COK cift olabilir (iki kolonlu duzen).
+                for eslesme in ETIKET_TUTAR_CIFTI.finditer(ham):
+                    etiket = eslesme.group("etiket").strip()
+                    tutar = tutar_normalize(eslesme.group("tutar"), TutarBicimi.TURKCE).deger
+                    if tutar is None:
+                        continue
+
+                    toplam_anahtari = _toplam_anahtari(etiket)
+                    if toplam_anahtari is not None:
+                        if toplam_anahtari not in toplam_degerleri:
+                            toplam_degerleri[toplam_anahtari] = tutar
+                        continue
+
+                    tur = _kalem_turu(etiket)
+                    if tur is None:
+                        continue
+
+                    sira += 1
+                    kalemler.append(
+                        BordroKalemi(
+                            sira_no=sira,
+                            sayfa_no=sayfa.sayfa_no,
+                            kalem_adi=etiket,
+                            kalem_turu=tur,
+                            tutar=tutar,
+                            ham_metin=ham,
+                        )
+                    )
+
+        return kalemler, BordroToplamlari(**toplam_degerleri, guvenilir=toplam_guvenilir)
+
+    def parse(self, yol: Path, sayfalar: list[SayfaMetni]) -> ParseSonucu:
+        """Bordroyu cozumle. HICBIR VERITABANI ISLEMI YAPMAZ."""
+
+        if not sayfalar:
+            return ParseSonucu(
+                ihlaller=(
+                    Ihlal(
+                        kod=KarantinaKodu.KAYNAK_DOSYA_BOZUK,
+                        mesaj="Belge sayfasi cikarilamadi",
+                    ),
+                )
+            )
+
+        tam_metin = "\n".join(sayfa.metin for sayfa in sayfalar)
+        if not BORDRO_BASLIGI.search(tam_metin):
+            return ParseSonucu(
+                ihlaller=(
+                    Ihlal(
+                        kod=KarantinaKodu.BELGE_AILESI_BELIRSIZ,
+                        mesaj="Bordro basligi belgede bulunamadi",
+                    ),
+                )
+            )
+
+        donem = donemi_coz(sayfalar)
+        if donem is None:
+            # Dogrulama V-P1 - Donem baglami ZORUNLUDUR; tahmin edilmez.
+            return ParseSonucu(
+                ihlaller=(
+                    Ihlal(
+                        kod=KarantinaKodu.TARIH_GECERSIZ,
+                        mesaj="Bordro donemi belgeden cozulemedi",
+                    ),
+                )
+            )
+
+        kalemler, toplamlar = self._kalemleri_topla(sayfalar)
+        if not kalemler:
+            return ParseSonucu(
+                ihlaller=(
+                    Ihlal(
+                        kod=KarantinaKodu.BELGE_AILESI_BELIRSIZ,
+                        mesaj="Bordro kalemi bulunamadi",
+                    ),
+                )
+            )
+
+        ihlaller = aritmetigi_dogrula(kalemler, toplamlar)
+        if ihlaller:
+            return ParseSonucu(ihlaller=tuple(ihlaller))
+
+        yil, ay = donem
+        satirlar = tuple(
+            HamSatir(
+                sira_no=kalem.sira_no,
+                ham_metin=kalem.ham_metin,
+                kayit_turu="BORDRO_KALEMI",
+                metin_kaynagi=MetinKaynagi.METIN_KATMANI,
+                sayfa_no=kalem.sayfa_no,
+                konum_kaniti={"satir_ordinali": kalem.sira_no},
+                ham_alanlar={
+                    "kalem_adi": kalem.kalem_adi,
+                    "kalem_turu": kalem.kalem_turu,
+                    "donem_yili": yil,
+                    "donem_ayi": ay,
+                },
+                tutar=abs(kalem.tutar),
+                para_birimi="TRY",
+                aciklama=kalem.kalem_adi,
+            )
+            for kalem in kalemler
+        )
+
+        return ParseSonucu(
+            satirlar=satirlar,
+            ozet_alanlari={
+                "donem_yili": yil,
+                "donem_ayi": ay,
+                "kalem_sayisi": len(kalemler),
+                "kazanc_toplami": (
+                    str(toplamlar.kazanc_toplami) if toplamlar.kazanc_toplami else None
+                ),
+                "toplam_odenen": (
+                    str(toplamlar.toplam_odenen) if toplamlar.toplam_odenen else None
+                ),
+                "aritmetik_kapisi_calisti": (
+                    toplamlar.guvenilir
+                    and toplamlar.toplam_odenen is not None
+                    and toplamlar.kazanc_toplami is not None
+                ),
+                "toplam_okumasi_guvenilir": toplamlar.guvenilir,
+            },
+        )

@@ -179,9 +179,27 @@ class PdfSayfaCikarici:
     ad = "pdf_sayfa_cikarici"
     surum = "2.0"
 
-    def __init__(self, *, ocr_etkin: bool = True, dpi: int = OCR_DPI) -> None:
+    def __init__(
+        self,
+        *,
+        ocr_etkin: bool = True,
+        dpi: int = OCR_DPI,
+        duzen_modu: bool = False,
+    ) -> None:
+        """Cikarici olustur.
+
+        `duzen_modu` KOLON YAPISINI KORUR. Coklu kolonlu belgelerde
+        (bordro gibi) varsayilan cikarim etiketleri ve degerleri AYRI
+        BLOKLARA dagitir ve etiket-deger eslesmesi kaybolur. Duzen modu
+        ayni satirda tutar:
+
+            varsayilan : "Adi Soyadi" ... (baska blokta) ... "ORNEK KISI"
+            duzen modu : "Adi Soyadi        ORNEK KISI"
+        """
+
         self.ocr_etkin = ocr_etkin
         self.dpi = dpi
+        self.duzen_modu = duzen_modu
 
     def destekler_mi(self, yol: Path) -> bool:
         return yol.suffix.lower() == ".pdf"
@@ -190,7 +208,13 @@ class PdfSayfaCikarici:
         from pypdf import PdfReader
 
         okuyucu = PdfReader(yol)
-        ham_sayfalar = [(sayfa.extract_text() or "").strip() for sayfa in okuyucu.pages]
+        if self.duzen_modu:
+            ham_sayfalar = [
+                (sayfa.extract_text(extraction_mode="layout") or "").strip()
+                for sayfa in okuyucu.pages
+            ]
+        else:
+            ham_sayfalar = [(sayfa.extract_text() or "").strip() for sayfa in okuyucu.pages]
 
         ocr_gereken = [sira for sira, metin in enumerate(ham_sayfalar) if not _metin_dolu_mu(metin)]
         ocr_goruntuleri = self._ocr_goruntuleri(yol, ocr_gereken, len(ham_sayfalar))
