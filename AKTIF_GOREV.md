@@ -1399,10 +1399,90 @@ tamamı sıfırdan yeniden üretildi.
 
 ---
 
-## 22. Sonraki görev
+## 22. Faz E kapıları — Yapılanlar (2026-08-26)
+
+### 22.1 G8 shadow parity
+
+Eski runtime salt okunur bağlantıyla okunuyor ve dokuz ortak ölçü iki
+tarafta karşılaştırılıyor. Fark **beklenir** (G8.3); açıklanamayan fark
+cutover'ı **durdurur** (G8.4). Her açıklama, ölçülebildiği ölçüde
+sorguyla doğrulanıyor — açıklamanın kendisi de bir iddiadır.
+
+**G8 KAPALI kaldı ve nedeni ciddi:**
 
 ```text
-Faz E kapanisi: G8 shadow parity olcumu ve kullanici kabulu,
-ardindan G9 cutover, G10 rollback tatbikati.
-Sonra Faz F (/api/v2 ve moduler arayuz).
+Legacy'de islenmis 37 dosya mevcut kaynak kokunde YOK.
+legacy 51 dosya | V2 81 dosya | ORTAK yalnizca 14
+```
+
+Salt sayı karşılaştırması bunu gizliyordu. O 37 dosyadan türemiş legacy
+veri V2'de **yeniden üretilemez**; cutover'a geçilirse kaybolur.
+**Karar gerekiyor:** ya o dosyalar kaynak köke eklenecek ya da kayıp
+açıkça kabul edilecek. Bu karar otomatikleştirilemez.
+
+### 22.2 G10 rollback tatbikatı — GEÇTİ
+
+Tatbikat 0,12 saniye sürdü (hedef 15 dakika) ve iki gerçek hatayı
+gerçek olaydan **önce** ortaya çıkardı: yanlış rol kullanılıyordu ve
+kilit sınaması sahte geçiyordu. Yetkiler tatbikat sonunda birebir
+(376 yetkinin tamamı) eski hâline döndürüldü ve bu karşılaştırmayla
+kanıtlandı.
+
+---
+
+## 23. Faz F — Yapılanlar (2026-08-26)
+
+### 23.1 `/api/v2` ve modüler arayüz
+
+Dokuz uç: dashboard, hareketler (+ kanıt drilldown), finansal ürünler
+(+ detay), krediler, kaynaklar, importlar, yaklaşan ödemeler, takvim,
+mutabakat adayları. Sözleşme kuralları A-01..A-10 **testle** zorunlu
+(41 sözleşme testi).
+
+Arayüz tek dosyadan 20 dosyaya bölündü; legacy 525 satır ve en uzun
+satırı 4068 karakterdi (B-27). Yeni en büyük dosya 145 satır. F-01..F-06,
+RS-01..RS-04 ve E-01..E-10 kriterlerinin tamamı test kapısında (60 test).
+
+### 23.2 Dashboard'ın en önemli özelliği: hesaplayamadığını söylemesi
+
+```text
+toplam_varlik  -58.051,01   (3 hesaptan yalnizca 1'inin ekstresi var)
+toplam_borc    null         (kart ekstresi kisi kapisina takili)
+net_varlik     null         (varlik ya da borc bilinmeden hesaplanamaz)
+donem_gideri   2.313.543,90 (27 transfer adayi dahil, 72.381,28 TL)
+```
+
+Eksik veriden toplam uydurmak, finans ekranında sessizce yanlış bilgi
+vermektir. Her `null` değerin gerekçesi cevabın `kapsam` bloğunda yazar.
+
+### 23.3 Mutabakat kararı — V2'nin tek yazan yüzeyi
+
+Onay, iki belgede ayrı görünen tek olayı birleştirir: iki ayaklı yeni
+bir TRANSFER yazılır, eski tek ayaklı işlemler IPTAL edilir. Gerçek
+veride doğrulandı — 537,00 TL'lik kart ödemesi birleştirildi ve dönem
+gideri tam olarak 537,00 TL azaldı. Sonra veri kullanıcının bıraktığı
+hâle döndürüldü: **hangi adayın onaylanacağı kullanıcının kararıdır.**
+
+### 23.4 Gizlilik bulgusu: açıklamalarda tam kart numarası
+
+```text
+-537,00 15.195,096587830090947373 Kredi Kart Odeme
+                ^^^^^^^^^^^^^^^^ bakiyeye yapisik 16 hane
+```
+
+Banka hareket açıklamaları tam kart numarası içeriyor ve API bunu olduğu
+gibi dönüyordu. Ham metin kanıttır ve kaynak zincirinde durur; API
+yüzeyinde artık maskeleniyor (kural A-06).
+
+---
+
+## 24. Sonraki görev
+
+```text
+1. KARAR GEREKIYOR (G8): legacy'de islenmis 37 dosya mevcut kaynak
+   kokunde yok. Eklenecek mi, kaybi kabul edilecek mi?
+2. Kisi cozumleme onay ucu -> kart ekstresi projeksiyonunu acar.
+3. Mutabakat esigi: skor dagilimi olculdu (0,95: 21 | 0,60: 7).
+   Esik secimi kullanici karari.
+4. Faz G: yatirim ve ajan islevleri (sema hazir, feature flag arkasinda).
 ```
