@@ -1,8 +1,8 @@
 # V1 Tasarım Dilinin V2'ye Taşınması
 
-**Durum: tasarım dili, ikon seti, hareket satırı, filtre çubuğu, ürün ve
-bordro kartları tamam; altı ekran kaldı. Ölçülen kapsama: V2 CSS
-(%55: 23.170/41.880), ikon 21/21 (2026-08-27).**
+**Durum: on iki ekranın tamamı V1 düzenine geçti. Ölçülen kapsama:
+V2 CSS 23.356 bayt / V1 41.880 bayt (%56), ikon 21/21, ekran 12/12
+(2026-08-27). Kalan tek madde kullanıcı kabulü (T8.3).**
 
 Bu belge yarıda kalan işi kurtarmak içindir. Her satır tek bir iştir ve
 tamamlandığında burada işaretlenir. Kontrol listesi bölüm 6'dadır.
@@ -237,15 +237,15 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 - [x] T7.2 `hareketler` liste düzeni + filtre çubuğu (ürün, başlangıç, bitiş —
       üçü de API'de destekli; kategori filtresi veri olmadığı için yok)
 - [x] T7.3 `finansal-urunler` ürün kartı ızgarasına geçti (ikon + tür + 3 ölçü)
-- [ ] T7.4 `urun-detay` bölümlü panel düzenine geçti
+- [x] T7.4 `urun-detay` giriş bloğu + ölçü ızgarası + değer satırlarına geçti
 - [x] T7.5 `bordrolar` bordro kartı düzenine geçti (tablo → kart; net sağ üstte)
-- [ ] T7.6 `kisi-borclari` borç kartı + olay listesi düzenine geçti
-- [ ] T7.7 `yaklasan-odemeler` ve `takvim` düzeni
-- [ ] T7.8 `yukumluluklar` düzeni
-- [ ] T7.9 `mutabakat` düzeni
-- [ ] T7.10 `kart-atama` düzeni
-- [ ] T7.11 `kart-hareketleri` düzeni
-- [ ] T7.12 `belge-merkezi` düzeni
+- [x] T7.6 `kisi-borclari` veri kartı düzenine geçti (borç ve kanıt kartları)
+- [x] T7.7 `yaklasan-odemeler` ölçü ızgarası + grup kartlarına geçti
+- [x] T7.8 `yukumluluklar` ölçü ızgarası + veri kartına geçti
+- [x] T7.9 `mutabakat` skor ölçüleri + aday kartlarına geçti
+- [x] T7.10 `kart-atama` veri kartı + ikon rozetine geçti
+- [x] T7.11 `kart-hareketleri` filtre çubuğu + ölçü ızgarasına geçti
+- [x] T7.12 `belge-merkezi` giriş bloğu + durum ölçülerine geçti
 
 ### T8 — Kapılar
 
@@ -278,6 +278,22 @@ değerleri taşınmadı; taşınan, V1'in o kırılımlarda yaptığı iştir.
 
 **Sınıf adları taşınmadı.** V1 İngilizce ve sunumsal (`.kpi`, `.panel`),
 V2 Türkçe ve semantiktir (`.olcu-karti`, `.kart`). Taşınan görünümdür.
+
+---
+
+## 6.3 Taşıma sırasında çıkan iki kural ihlali
+
+**`toFixed` kullanmıştım.** Kişi borçlarının TRY toplamını almak için
+`Number(...).toFixed(2)` yazdım; bu hem F-06 kapısını kırıyor hem de
+parayı kayan noktaya sokuyordu. Yerine `bicimleme.js` içine `paraTopla`
+eklendi: toplama **kuruş tamsayısı** (BigInt) üzerinden yapılıyor,
+sonuç yine string dönüyor. Arayüzde toplama kaçınılmaz olduğunda bile
+`Number`'a çevrilmez.
+
+**Ortak bileşen çıkarıldı.** `hero`, `kpi` ve `payroll-card` desenleri
+on iki ekrana kopyalanacaktı; `bilesen/olcu.js` içinde tek yerde durur.
+Kopyalansaydı bir ölçünün yazı boyutu bir ekranda değişir, ötekilerde
+kalırdı — aynı sayı iki ekranda iki farklı şey gibi görünürdü.
 
 ---
 

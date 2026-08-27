@@ -10,21 +10,22 @@ import { getir } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { tarihBicimle } from "../yardimci/bicimleme.js";
+import { girisBlogu, olcuIzgarasi, olcuKarti } from "../bilesen/olcu.js";
 
 export async function belgeMerkeziCiz(kap) {
   const veri = await getir(UCLAR.importlar({ limit: 50 }));
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Belge Merkezi";
-  kap.append(baslik);
+  kap.append(
+    girisBlogu(
+      "KANIT",
+      "Belge Merkezi",
+      "Eski parser surumlerinin kosulari da gorunur: kanit zinciri " +
+        "APPEND_ONLY'dir ve hangi kosunun canonical akisa girdigi gizlenmez.",
+    ),
+  );
 
-  const ozet = document.createElement("p");
-  const dagilim = Object.entries(veri.durum_dagilimi)
-    .map(([ad, adet]) => `${ad}: ${adet}`)
-    .join(" • ");
-  ozet.textContent = `Toplam ${veri.toplam} isleme kosusu — ${dagilim}`;
-  kap.append(ozet);
+  kap.append(durumOlculeri(veri));
 
   const kabi = document.createElement("div");
   kabi.className = "tablo-kabi";
@@ -52,6 +53,24 @@ export async function belgeMerkeziCiz(kap) {
   tablo.append(govde);
   kabi.append(tablo);
   kap.append(kabi);
+}
+
+/**
+ * Durum dagilimi olcu kartlarina cevrilir.
+ *
+ * Karantina AYRI bir olcudur: bir belgenin karantinada olmasi, o
+ * belgenin okunamadigi anlamina gelmez -- kanitin CELISKILI oldugu
+ * anlamina gelir ve toplamlarin icinde eritilmemelidir.
+ */
+function durumOlculeri(veri) {
+  const dagilim = veri.durum_dagilimi || {};
+  const karantina = dagilim.KARANTINA || 0;
+  return olcuIzgarasi([
+    olcuKarti("Isleme kosusu", String(veri.toplam), "count", null),
+    olcuKarti("Tamamlandi", String(dagilim.TAMAMLANDI || 0), "bank", "olumlu"),
+    olcuKarti("Karantina", String(karantina), "search", karantina > 0 ? "olumsuz" : null),
+    olcuKarti("Durum turu", String(Object.keys(dagilim).length), "other", null),
+  ]);
 }
 
 function kosuSatiri(kosu) {

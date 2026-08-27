@@ -11,14 +11,20 @@ import { UCLAR } from "../api/uclar.js";
 import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { paraBicimle, tarihBicimle, yonMetni } from "../yardimci/bicimleme.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
+import { girisBlogu, olcuIzgarasi, olcuKarti, paraOlcusu } from "../bilesen/olcu.js";
 
 export async function kartHareketleriCiz(kap) {
   const kartlar = await getir(UCLAR.kartlar());
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Kart Hareketleri";
-  kap.append(baslik);
+  kap.append(
+    girisBlogu(
+      "KART",
+      "Kart Hareketleri",
+      "Hesap gorunumu karti belirsiz satirlari dahil eder, tekil kart " +
+        "gorunumu etmez; fark kapsam uyarisiyla olculur.",
+    ),
+  );
 
   if (kartlar.length === 0) {
     const bos = document.createElement("p");
@@ -34,8 +40,8 @@ export async function kartHareketleriCiz(kap) {
 }
 
 function kartSecici(kartlar, icerik) {
-  const bolum = document.createElement("section");
-  bolum.className = "kart";
+  const bolum = document.createElement("div");
+  bolum.className = "filtre-cubugu";
 
   const etiket = document.createElement("label");
   etiket.htmlFor = "kart-secici";
@@ -71,15 +77,12 @@ async function kartiGoster(icerik, kartUuid) {
 }
 
 function ozetBolumu(veri) {
-  const izgara = document.createElement("div");
-  izgara.className = "kart-izgarasi";
-  izgara.append(
-    kucukKart("Kart", veri.kart ? veri.kart.gorunen_ad : "—"),
-    kucukKart("Kart hesabi", veri.kart_hesabi.gorunen_ad),
-    kucukKart("Harcama", paraBicimle(veri.toplam.harcama, veri.toplam.para_birimi)),
-    kucukKart("Odeme", paraBicimle(veri.toplam.odeme, veri.toplam.para_birimi)),
-  );
-  return izgara;
+  return olcuIzgarasi([
+    olcuKarti("Kart", veri.kart ? veri.kart.gorunen_ad : "—", "card", null),
+    olcuKarti("Kart hesabi", veri.kart_hesabi.gorunen_ad, "bank", null),
+    paraOlcusu("Harcama", veri.toplam.harcama, veri.toplam.para_birimi, "expense", "olumsuz"),
+    paraOlcusu("Odeme", veri.toplam.odeme, veri.toplam.para_birimi, "income", "olumlu"),
+  ]);
 }
 
 function kapsamBolumu(uyari) {
@@ -145,18 +148,6 @@ function satirOlustur(satir) {
   tutar.className = satir.yon === "+" ? "sayi yon-artis" : "sayi yon-azalis";
   tr.append(tutar);
   return tr;
-}
-
-function kucukKart(baslik, deger) {
-  const kart = document.createElement("section");
-  kart.className = "kart";
-  const ust = document.createElement("h3");
-  ust.textContent = baslik;
-  const govde = document.createElement("p");
-  govde.className = "buyuk-deger";
-  govde.textContent = deger;
-  kart.append(ust, govde);
-  return kart;
 }
 
 function hucre(baslik, metin) {

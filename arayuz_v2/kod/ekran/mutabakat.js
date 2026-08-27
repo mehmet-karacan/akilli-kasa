@@ -8,24 +8,29 @@
 
 import { getir, gonder } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
-import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
+import {
+  degerSatiri,
+  girisBlogu,
+  kartListesi,
+  olcuIzgarasi,
+  olcuKarti,
+  veriKarti,
+} from "../bilesen/olcu.js";
 
 export async function mutabakatCiz(kap) {
   const veri = await getir(UCLAR.mutabakatAdaylari({ durum: "ACIK", limit: 50 }));
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Mutabakat Adaylari";
-  kap.append(baslik);
-
-  const not = document.createElement("p");
-  not.className = "kapsam-notu";
-  not.textContent =
-    "Otomatik onay kapalidir. Esik, gercek skor dagilimi gorulmeden secilemez; " +
-    "her aday tek tek karara baglanir.";
-  kap.append(not);
+  kap.append(
+    girisBlogu(
+      "KARAR",
+      "Mutabakat Adaylari",
+      "Otomatik onay kapalidir. Esik, gercek skor dagilimi gorulmeden " +
+        "secilemez; her aday tek tek karara baglanir.",
+    ),
+  );
 
   kap.append(dagilimBolumu(veri));
 
@@ -37,55 +42,48 @@ export async function mutabakatCiz(kap) {
     return;
   }
 
+  const liste = kartListesi();
   for (const aday of veri.adaylar) {
-    kap.append(adayKarti(aday, kap));
+    liste.append(adayKarti(aday, kap));
   }
+  kap.append(liste);
 }
 
+/** Skor dagilimi: esik secilmeden once GORULMESI gereken sey. */
 function dagilimBolumu(veri) {
-  const bolum = document.createElement("section");
-  bolum.className = "kart";
-  const baslik = document.createElement("h3");
-  baslik.textContent = "Skor dagilimi";
-  bolum.append(baslik);
-
-  const liste = document.createElement("ul");
-  for (const [skor, adet] of Object.entries(veri.skor_dagilimi)) {
-    const oge = document.createElement("li");
-    oge.textContent = `Skor ${skor}: ${adet} aday`;
-    liste.append(oge);
+  const girdiler = Object.entries(veri.skor_dagilimi);
+  if (girdiler.length === 0) {
+    return olcuIzgarasi([olcuKarti("Acik aday", String(veri.adaylar.length), "count", null)]);
   }
-  bolum.append(liste);
-  return bolum;
+  return olcuIzgarasi(
+    girdiler.map(([skor, adet]) =>
+      olcuKarti(`Skor ${skor}`, `${adet} aday`, "count", Number(skor) >= 0.9 ? "olumlu" : null),
+    ),
+  );
 }
 
 function adayKarti(aday, kap) {
-  const kart = document.createElement("section");
-  kart.className = "kart";
-
-  const baslik = document.createElement("h3");
-  baslik.textContent = aday.aday_turu.replace(/_/g, " ");
-  baslik.append(" ", rozetOlustur(`Skor ${aday.skor}`, "bilgi"));
-  kart.append(baslik);
-
-  if (aday.gerekce) {
-    const gerekce = document.createElement("p");
-    gerekce.textContent = aday.gerekce;
-    kart.append(gerekce);
-  }
+  const kart = veriKarti({
+    baslik: aday.aday_turu.replace(/_/g, " "),
+    altBaslik: aday.gerekce || null,
+    vurguEtiketi: "Skor",
+    vurguDegeri: String(aday.skor),
+    vurguTonu: aday.skor >= 0.9 ? "yon-artis" : null,
+  });
 
   for (const [etiket, taraf] of [
-    ["Sol", aday.sol],
-    ["Sag", aday.sag],
+    ["Sol taraf", aday.sol],
+    ["Sag taraf", aday.sag],
   ]) {
     if (!taraf) {
       continue;
     }
-    const satir = document.createElement("p");
-    satir.textContent =
-      `${etiket}: ${tarihBicimle(taraf.islem_tarihi)} • ` +
-      `${paraBicimle(taraf.tutar)} • ${taraf.aciklama || "—"}`;
-    kart.append(satir);
+    kart.append(
+      degerSatiri(
+        `${etiket}: ${tarihBicimle(taraf.islem_tarihi)} — ${taraf.aciklama || "—"}`,
+        paraBicimle(taraf.tutar),
+      ),
+    );
   }
 
   kart.append(kararDugmeleri(aday, kap));

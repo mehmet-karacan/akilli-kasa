@@ -15,6 +15,7 @@ import { UCLAR } from "../api/uclar.js";
 import { ikonOlustur } from "../bilesen/ikon.js";
 import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
+import { girisBlogu } from "../bilesen/olcu.js";
 
 /** Urun turunun ikonu. Bilinmeyen tur `other` ikonuna duser. */
 const TUR_IKONU = {
@@ -29,9 +30,14 @@ export async function urunlerCiz(kap, { urunSecildi }) {
   tazelikCubuguCiz(veri.veri_tazeligi);
 
   kap.textContent = "";
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Finansal Urunler";
-  kap.append(baslik);
+  kap.append(
+    girisBlogu(
+      "URUN",
+      "Finansal Urunler",
+      `${veri.urunler.length} urun. Gosterim adi gercek numara tasimaz; ` +
+        "yalniz son dort hane gorunur.",
+    ),
+  );
 
   if (veri.urunler.length === 0) {
     const bos = document.createElement("p");

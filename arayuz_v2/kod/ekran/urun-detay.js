@@ -10,19 +10,27 @@ import { getir } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { hareketTablosuCiz } from "../bilesen/hareket-tablosu.js";
 import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
-import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
+import { tarihBicimle } from "../yardimci/bicimleme.js";
+import {
+  degerSatiri,
+  girisBlogu,
+  olcuIzgarasi,
+  olcuKarti,
+  paraOlcusu,
+} from "../bilesen/olcu.js";
 
 export async function urunDetayCiz(kap, uuid) {
   const urun = await getir(UCLAR.urun(uuid));
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = urun.gorunen_ad;
-  kap.append(baslik);
-
-  const altBaslik = document.createElement("p");
-  altBaslik.textContent = `${urun.kurum.ad} • ${urun.urun_turu.replace(/_/g, " ")}`;
-  kap.append(altBaslik);
+  kap.append(
+    girisBlogu(
+      urun.urun_turu.replace(/_/g, " "),
+      urun.gorunen_ad,
+      `${urun.kurum.ad}. Gosterim adi gercek numara tasimaz; yalniz son ` +
+        "dort hane gorunur ve o da maskeli referans kanitindan gelir.",
+    ),
+  );
 
   kap.append(ozetBolumu(urun));
   kap.append(referansBolumu(urun));
@@ -48,16 +56,13 @@ export async function urunDetayCiz(kap, uuid) {
 
 function ozetBolumu(urun) {
   const ozet = urun.hareket_ozeti;
-  const bolum = document.createElement("section");
-  bolum.className = "kart-izgarasi";
-  bolum.append(
-    kucukKart("Hareket sayisi", String(ozet.hareket_sayisi)),
-    kucukKart("Giris toplami", paraBicimle(ozet.giris_toplami, ozet.para_birimi)),
-    kucukKart("Cikis toplami", paraBicimle(ozet.cikis_toplami, ozet.para_birimi)),
-    kucukKart("Ilk hareket", tarihBicimle(ozet.ilk_hareket_tarihi)),
-    kucukKart("Son hareket", tarihBicimle(ozet.son_hareket_tarihi)),
-  );
-  return bolum;
+  return olcuIzgarasi([
+    olcuKarti("Hareket sayisi", String(ozet.hareket_sayisi), "count", null),
+    paraOlcusu("Giris toplami", ozet.giris_toplami, ozet.para_birimi, "income", "olumlu"),
+    paraOlcusu("Cikis toplami", ozet.cikis_toplami, ozet.para_birimi, "expense", "olumsuz"),
+    olcuKarti("Ilk hareket", tarihBicimle(ozet.ilk_hareket_tarihi), "calendar", null),
+    olcuKarti("Son hareket", tarihBicimle(ozet.son_hareket_tarihi), "calendar", null),
+  ]);
 }
 
 function referansBolumu(urun) {
@@ -93,13 +98,11 @@ function kaliteBolumu(urun) {
   baslik.textContent = "Veri kalitesi";
   bolum.append(baslik);
 
-  const liste = document.createElement("ul");
-  liste.append(
-    madde(`Kanit dosyasi: ${kalite.kanit_dosya_sayisi}`),
-    madde(`Son kanit tarihi: ${tarihBicimle(kalite.son_kanit_tarihi)}`),
-    madde(`Referans kaniti: ${kalite.referans_sayisi}`),
+  bolum.append(
+    degerSatiri("Kanit dosyasi", String(kalite.kanit_dosya_sayisi)),
+    degerSatiri("Son kanit tarihi", tarihBicimle(kalite.son_kanit_tarihi)),
+    degerSatiri("Referans kaniti", String(kalite.referans_sayisi)),
   );
-  bolum.append(liste);
   return bolum;
 }
 
@@ -124,22 +127,4 @@ async function krediBolumu(uuid) {
     bolum.append(ozet);
   }
   return bolum;
-}
-
-function kucukKart(baslik, deger) {
-  const kart = document.createElement("section");
-  kart.className = "kart";
-  const ust = document.createElement("h3");
-  ust.textContent = baslik;
-  const govde = document.createElement("p");
-  govde.className = "buyuk-deger";
-  govde.textContent = deger;
-  kart.append(ust, govde);
-  return kart;
-}
-
-function madde(metin) {
-  const oge = document.createElement("li");
-  oge.textContent = metin;
-  return oge;
 }

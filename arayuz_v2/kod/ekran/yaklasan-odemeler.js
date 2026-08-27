@@ -5,10 +5,22 @@
  * yukumluluk vardir ve kullanicinin eksik veriyi gormesi bir kabul
  * kriteridir; listeden dusurmek sorunu ortadan kaldirmaz, yalnizca
  * gorunmez kilar.
+ *
+ * Duzen V1'in kart dilinden: ustte olculer, altta grup kartlari.
  */
 
 import { getir } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
+import {
+  degerSatiri,
+  girisBlogu,
+  kartListesi,
+  olcuIzgarasi,
+  olcuKarti,
+  paraOlcusu,
+  veriKarti,
+} from "../bilesen/olcu.js";
+import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 
 const GRUP_BASLIKLARI = {
@@ -18,28 +30,50 @@ const GRUP_BASLIKLARI = {
   belirsiz: "Belirsiz (kaynakta eksik)",
 };
 
+/** Gecikmis olan bir vade, gelecekteki vadelerden daha aciltir. */
+const GRUP_TONU = {
+  gecikmis: "olumsuz",
+  belirsiz: "olumsuz",
+};
+
 export async function yaklasanOdemelerCiz(kap) {
   const veri = await getir(UCLAR.yaklasanOdemeler({ ufuk_gunu: 90 }));
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Yaklasan Odemeler";
-  kap.append(baslik);
+  kap.append(
+    girisBlogu(
+      "TAKVIM",
+      "Yaklasan Odemeler",
+      `${tarihBicimle(veri.ufuk.baslangic)} – ${tarihBicimle(veri.ufuk.bitis)} ufku. ` +
+        "Tutari ya da vadesi bilinmeyen yukumluluk gizlenmez.",
+    ),
+  );
 
-  const ozet = document.createElement("p");
-  ozet.textContent =
-    `${tarihBicimle(veri.ufuk.baslangic)} – ${tarihBicimle(veri.ufuk.bitis)} • ` +
-    `${veri.toplam.adet} vade • ${paraBicimle(veri.toplam.tutar, veri.toplam.para_birimi)}`;
-  kap.append(ozet);
+  kap.append(
+    olcuIzgarasi([
+      olcuKarti("Vade sayisi", String(veri.toplam.adet), "calendar", null),
+      paraOlcusu(
+        "Toplam tutar",
+        veri.toplam.tutar,
+        veri.toplam.para_birimi,
+        "bill",
+        "olumsuz",
+      ),
+      olcuKarti("Gecikmis", String(veri.gruplar.gecikmis.length), "count", "olumsuz"),
+      olcuKarti("Belirsiz", String(veri.gruplar.belirsiz.length), "search", null),
+    ]),
+  );
 
+  const liste = kartListesi();
   let vadeVar = false;
   for (const [anahtar, vadeler] of Object.entries(veri.gruplar)) {
     if (vadeler.length === 0) {
       continue;
     }
     vadeVar = true;
-    kap.append(grupBolumu(GRUP_BASLIKLARI[anahtar] || anahtar, vadeler));
+    liste.append(grupKarti(anahtar, vadeler));
   }
+  kap.append(liste);
 
   if (!vadeVar) {
     const bos = document.createElement("p");
@@ -49,32 +83,28 @@ export async function yaklasanOdemelerCiz(kap) {
   }
 }
 
-function grupBolumu(baslik, vadeler) {
-  const bolum = document.createElement("section");
-  bolum.className = "kart";
+function grupKarti(anahtar, vadeler) {
+  const toplam = vadeler.reduce((birikim, vade) => birikim + (vade.kalan === null ? 0 : 1), 0);
+  const kart = veriKarti({
+    baslik: GRUP_BASLIKLARI[anahtar] || anahtar,
+    altBaslik: `${vadeler.length} vade`,
+    vurguEtiketi: "Tutari bilinen",
+    vurguDegeri: `${toplam}/${vadeler.length}`,
+    vurguTonu: GRUP_TONU[anahtar] === "olumsuz" ? "yon-azalis" : null,
+  });
 
-  const ust = document.createElement("h3");
-  ust.textContent = `${baslik} (${vadeler.length})`;
-  bolum.append(ust);
-
-  const liste = document.createElement("ul");
   for (const vade of vadeler) {
-    liste.append(vadeMaddesi(vade));
+    kart.append(vadeSatiri(vade));
   }
-  bolum.append(liste);
-  return bolum;
+  return kart;
 }
 
-function vadeMaddesi(vade) {
-  const oge = document.createElement("li");
+function vadeSatiri(vade) {
   const tarih = vade.vade_tarihi ? tarihBicimle(vade.vade_tarihi) : "Vade bilinmiyor";
   const kalan = vade.kalan === null ? "Tutar bilinmiyor" : paraBicimle(vade.kalan);
-  oge.textContent = `${tarih} — ${vade.baslik} — ${kalan}`;
+  const satir = degerSatiri(`${tarih} — ${vade.baslik}`, kalan);
   if (vade.aciklama) {
-    const not = document.createElement("span");
-    not.className = "rozet rozet-uyari";
-    not.textContent = vade.aciklama;
-    oge.append(" ", not);
+    satir.append(" ", rozetOlustur(vade.aciklama, "uyari"));
   }
-  return oge;
+  return satir;
 }

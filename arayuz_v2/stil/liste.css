@@ -266,13 +266,13 @@
   white-space: nowrap;
 }
 
-/* Bordro karti: V1'in `.payroll-card`'i. */
-.bordro-listesi {
+/* Veri karti: V1'in `.payroll-card`'i. Bordroya ozgu degil. */
+.kart-listesi {
   display: grid;
   gap: 0.9rem;
 }
 
-.bordro-karti {
+.veri-karti {
   padding: 1.25rem;
   border: 1px solid var(--cizgi);
   border-radius: 18px;
@@ -280,41 +280,52 @@
   box-shadow: var(--golge-kart);
 }
 
-.bordro-basi {
+.veri-karti-basi {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.9rem;
 }
 
-.bordro-basi h3 {
+.veri-karti-kimlik {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.veri-karti-kimlik .ikon-rozeti {
+  flex: 0 0 auto;
+}
+
+.veri-karti-basi h3 {
   margin: 0 0 0.2rem;
   font-size: 1rem;
 }
 
-.bordro-basi p {
+.veri-karti-basi p {
   margin: 0;
   color: var(--ikincil-metin);
   font-size: 0.68rem;
 }
 
-.bordro-neti {
+.veri-vurgusu {
   text-align: right;
 }
 
-.bordro-neti span {
+.veri-vurgusu span {
   display: block;
   color: var(--ikincil-metin);
   font-size: 0.6rem;
 }
 
-.bordro-neti strong {
+.veri-vurgusu strong {
   display: block;
   margin-top: 0.2rem;
   font: 650 1.05rem/1.2 var(--tek-aralik);
 }
 
-.bordro-satiri {
+.deger-satiri {
   display: flex;
   justify-content: space-between;
   gap: 0.7rem;
@@ -323,11 +334,11 @@
   font-size: 0.7rem;
 }
 
-.bordro-satiri:first-of-type {
+.deger-satiri:first-of-type {
   border-top: 0;
 }
 
-.bordro-satiri b {
+.deger-satiri b {
   font-family: var(--tek-aralik);
   white-space: nowrap;
 }
@@ -341,11 +352,11 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .bordro-basi {
+  .veri-karti-basi {
     display: grid;
   }
 
-  .bordro-neti {
+  .veri-vurgusu {
     text-align: left;
   }
 }

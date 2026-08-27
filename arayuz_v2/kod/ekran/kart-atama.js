@@ -10,19 +10,13 @@ import { getir, gonder } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
+import { degerSatiri, girisBlogu, kartListesi, veriKarti } from "../bilesen/olcu.js";
 
 export async function kartAtamaCiz(kap) {
   const veri = await getir(UCLAR.kartAdaylari());
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Kart Atama";
-  kap.append(baslik);
-
-  const not = document.createElement("p");
-  not.className = "kapsam-notu";
-  not.textContent = veri.kapi_notu;
-  kap.append(not);
+  kap.append(girisBlogu("KAPI", "Kart Atama", veri.kapi_notu));
 
   if (veri.adaylar.length === 0) {
     const bos = document.createElement("p");
@@ -32,27 +26,28 @@ export async function kartAtamaCiz(kap) {
     return;
   }
 
+  const liste = kartListesi();
   for (const aday of veri.adaylar) {
-    kap.append(adayKarti(aday, kap));
+    liste.append(adayKarti(aday, kap));
   }
+  kap.append(liste);
 }
 
 function adayKarti(aday, kap) {
-  const kart = document.createElement("section");
-  kart.className = "kart";
+  const kart = veriKarti({
+    baslik: `${aday.kart_hesabi_adi} — kart ****${aday.kart_sonu}`,
+    altBaslik: `${aday.kart_formu} • ${aday.hamil_turu}`,
+    ikon: "card",
+    vurguEtiketi: "Kanit satiri",
+    vurguDegeri: String(aday.satir_sayisi),
+    vurguTonu: null,
+  });
 
-  const baslik = document.createElement("h3");
-  baslik.textContent = `${aday.kart_hesabi_adi} — kart ****${aday.kart_sonu}`;
-  if (aday.atanmis_mi) {
-    baslik.append(" ", rozetOlustur("Atanmis", "bilgi"));
-  } else {
-    baslik.append(" ", rozetOlustur("Atanmayi bekliyor", "uyari"));
-  }
-  kart.append(baslik);
-
-  const bilgi = document.createElement("p");
-  bilgi.textContent = `${aday.kart_formu} • ${aday.hamil_turu} • ${aday.satir_sayisi} satir`;
-  kart.append(bilgi);
+  const durum = degerSatiri("Durum", "");
+  durum.lastChild.append(
+    rozetOlustur(aday.atanmis_mi ? "Atanmis" : "Atanmayi bekliyor", aday.atanmis_mi ? "bilgi" : "uyari"),
+  );
+  kart.append(durum);
 
   if (aday.ham_baglam) {
     const kanit = document.createElement("p");

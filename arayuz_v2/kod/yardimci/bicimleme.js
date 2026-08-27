@@ -42,6 +42,37 @@ export function oranBicimle(deger) {
   return String(deger).replace(".", ONDALIK_AYIRACI);
 }
 
+/**
+ * Para stringlerini KURUS TAMSAYISI uzerinden topla.
+ *
+ * Toplama arayuzde kacinilmaz oldugunda bile `Number`'a cevrilmez:
+ * cift duyarlikli kayan nokta, yeterince kalem toplandiginda kurus
+ * hesabini sessizce bozar. Sonuc yine string doner ve `paraBicimle`
+ * ile gosterilir.
+ */
+export function paraTopla(degerler) {
+  let kurus = 0n;
+  for (const deger of degerler) {
+    if (deger === null || deger === undefined || deger === "") {
+      continue;
+    }
+    kurus += _kurusaCevir(String(deger));
+  }
+  const eksi = kurus < 0n;
+  const mutlak = eksi ? -kurus : kurus;
+  const kalan = String(mutlak % 100n).padStart(2, "0");
+  return `${eksi ? "-" : ""}${mutlak / 100n}.${kalan}`;
+}
+
+function _kurusaCevir(metin) {
+  const eksi = metin.startsWith("-");
+  const mutlak = eksi ? metin.slice(1) : metin;
+  const [tam, ondalik = ""] = mutlak.split(".");
+  const iki = `${ondalik}00`.slice(0, 2);
+  const deger = BigInt(tam || "0") * 100n + BigInt(iki);
+  return eksi ? -deger : deger;
+}
+
 /** ISO tarihi gg.aa.yyyy olarak goster. */
 export function tarihBicimle(iso) {
   if (!iso) {

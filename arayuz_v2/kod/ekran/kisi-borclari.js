@@ -15,8 +15,17 @@
 import { getir, gonder } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
-import { oranBicimle, paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
+import { oranBicimle, paraBicimle, paraTopla, tarihBicimle } from "../yardimci/bicimleme.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
+import {
+  degerSatiri,
+  girisBlogu,
+  kartListesi,
+  olcuIzgarasi,
+  olcuKarti,
+  paraOlcusu,
+  veriKarti,
+} from "../bilesen/olcu.js";
 
 export async function kisiBorclariCiz(kap) {
   const [borclar, adayVerisi] = await Promise.all([
@@ -25,16 +34,32 @@ export async function kisiBorclariCiz(kap) {
   ]);
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Kisi Borclari";
-  kap.append(baslik);
-
-  const not = document.createElement("p");
-  not.className = "kapsam-notu";
-  not.textContent = adayVerisi.kapi_notu;
-  kap.append(not);
-
+  kap.append(girisBlogu("KAPI", "Kisi Borclari", adayVerisi.kapi_notu));
+  kap.append(olculer(borclar, adayVerisi));
   kap.append(borcBolumu(borclar), adayBolumu(adayVerisi, bilinenKisiler(borclar), kap));
+}
+
+/**
+ * Ekranin olculeri.
+ *
+ * TRY toplami YALNIZ kurulmus borclardan gelir; taraflari atanmamis
+ * kanit bir borc DEGILDIR ve toplama girmemelidir.
+ */
+function olculer(borclar, adayVerisi) {
+  const tryToplam = paraTopla(borclar.map((borc) => borc.toplam_try));
+  const olayToplam = borclar.reduce((birikim, borc) => birikim + borc.kullandirimlar.length, 0);
+  return olcuIzgarasi([
+    olcuKarti("Kurulmus borc", String(borclar.length), "transfer", null),
+    olcuKarti("Bekleyen kanit", String(adayVerisi.atanmamis_borc), "search", "olumsuz"),
+    olcuKarti("Borc olayi", String(olayToplam), "count", null),
+    paraOlcusu(
+      "Kurulmus borclarin TRY karsiligi",
+      borclar.length === 0 ? null : tryToplam,
+      "TRY",
+      "finance",
+      null,
+    ),
+  ]);
 }
 
 /** Kurulmus iliskilerde gecen kisiler; yeni kayit acmadan secilebilsinler. */
@@ -62,36 +87,32 @@ function borcBolumu(borclar) {
     bolum.append(bos);
     return bolum;
   }
+  const liste = kartListesi();
   for (const borc of borclar) {
-    bolum.append(borcKarti(borc));
+    liste.append(borcKarti(borc));
   }
+  bolum.append(liste);
   return bolum;
 }
 
 function borcKarti(borc) {
-  const kart = document.createElement("section");
-  kart.className = "kart";
+  const kart = veriKarti({
+    baslik: `${borc.alacakli.gorunen_ad} alacakli — ${borc.borclu.gorunen_ad} borclu`,
+    altBaslik: borc.durum.replace(/_/g, " "),
+    ikon: "transfer",
+    vurguEtiketi: "Toplam",
+    vurguDegeri: paraBicimle(borc.toplam_asil_miktar, borc.deger_birimi),
+    vurguTonu: null,
+  });
 
-  const baslik = document.createElement("h4");
-  baslik.textContent = `${borc.alacakli.gorunen_ad} alacakli — ${borc.borclu.gorunen_ad} borclu`;
-  baslik.append(" ", rozetOlustur(borc.durum.replace(/_/g, " "), "bilgi"));
-  kart.append(baslik);
-
-  const toplam = document.createElement("p");
-  toplam.className = "buyuk-deger";
-  toplam.textContent = paraBicimle(borc.toplam_asil_miktar, borc.deger_birimi);
-  kart.append(toplam);
-
-  const liste = document.createElement("ul");
-  liste.append(
-    madde(`TRY karsiligi: ${paraBicimle(borc.toplam_try)}`),
-    madde(`Baslangic: ${tarihBicimle(borc.baslangic_tarihi)}`),
-    madde(`Olay sayisi: ${borc.kullandirimlar.length}`),
+  kart.append(
+    degerSatiri("TRY karsiligi", paraBicimle(borc.toplam_try)),
+    degerSatiri("Baslangic", tarihBicimle(borc.baslangic_tarihi)),
+    degerSatiri("Olay sayisi", String(borc.kullandirimlar.length)),
   );
   if (borc.aciklama) {
-    liste.append(madde(`Aciklama: ${borc.aciklama}`));
+    kart.append(degerSatiri("Aciklama", borc.aciklama));
   }
-  kart.append(liste);
 
   if (borc.deger_birimi !== "TRY") {
     const not = document.createElement("p");
@@ -166,41 +187,34 @@ function adayBolumu(veri, kisiler, kap) {
     return bolum;
   }
 
-  const ozet = document.createElement("p");
-  ozet.textContent = `${veri.adaylar.length} kanit • ${veri.atanmamis_borc} taraflarini bekliyor.`;
-  bolum.append(ozet);
-
+  const liste = kartListesi();
   veri.adaylar.forEach((aday, sira) => {
-    bolum.append(adayKarti(aday, sira, kisiler, kap));
+    liste.append(adayKarti(aday, sira, kisiler, kap));
   });
+  bolum.append(liste);
   return bolum;
 }
 
 function adayKarti(aday, sira, kisiler, kap) {
-  const kart = document.createElement("section");
-  kart.className = "kart";
+  const kart = veriKarti({
+    baslik: aday.kaynak_gorunen_ad,
+    altBaslik:
+      `${aday.olay_sayisi} olay • ` +
+      `${tarihBicimle(aday.ilk_olay)} – ${tarihBicimle(aday.son_olay)}`,
+    ikon: "search",
+    vurguEtiketi: "Toplam",
+    vurguDegeri: paraBicimle(aday.toplam_asil_miktar, aday.doviz_birimi),
+    vurguTonu: null,
+  });
 
-  const baslik = document.createElement("h4");
-  baslik.textContent = aday.kaynak_gorunen_ad;
-  if (aday.atanmis_mi) {
-    baslik.append(" ", rozetOlustur("Atanmis", "bilgi"));
-  } else {
-    baslik.append(" ", rozetOlustur("Taraflari bekliyor", "uyari"));
-  }
-  kart.append(baslik);
-
-  const donem = document.createElement("p");
-  donem.textContent =
-    `${aday.olay_sayisi} olay • ` +
-    `${tarihBicimle(aday.ilk_olay)} – ${tarihBicimle(aday.son_olay)}`;
-  kart.append(donem);
-
-  const liste = document.createElement("ul");
-  liste.append(
-    madde(`Toplam: ${paraBicimle(aday.toplam_asil_miktar, aday.doviz_birimi)}`),
-    madde(`TRY karsiligi: ${paraBicimle(aday.toplam_try)}`),
+  const durum = degerSatiri("Durum", "");
+  durum.lastChild.append(
+    rozetOlustur(
+      aday.atanmis_mi ? "Atanmis" : "Taraflari bekliyor",
+      aday.atanmis_mi ? "bilgi" : "uyari",
+    ),
   );
-  kart.append(liste);
+  kart.append(durum, degerSatiri("TRY karsiligi", paraBicimle(aday.toplam_try)));
 
   if (!aday.atanmis_mi) {
     kart.append(atamaFormu(aday, sira, kisiler, kap));
@@ -325,12 +339,6 @@ function alanOlustur(kapsayici, kimlik, etiketMetni, zorunlu = true) {
   alan.required = zorunlu;
   kapsayici.append(etiket, alan);
   return alan;
-}
-
-function madde(metin) {
-  const oge = document.createElement("li");
-  oge.textContent = metin;
-  return oge;
 }
 
 function hucre(baslik, metin) {

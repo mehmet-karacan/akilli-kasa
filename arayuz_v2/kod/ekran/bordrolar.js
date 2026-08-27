@@ -10,6 +10,7 @@ import { getir } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
+import { degerSatiri, girisBlogu, kartListesi, veriKarti } from "../bilesen/olcu.js";
 
 const AY_ADLARI = [
   "Ocak", "Subat", "Mart", "Nisan", "Mayis", "Haziran",
@@ -20,9 +21,13 @@ export async function bordrolarCiz(kap) {
   const veri = await getir(UCLAR.bordrolar({}));
   kap.textContent = "";
 
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Bordrolar";
-  kap.append(baslik);
+  kap.append(
+    girisBlogu(
+      "BORDRO",
+      "Bordrolar",
+      "Tarih filtresinin alt siniri yoktur; 2022 donemi de listede.",
+    ),
+  );
 
   if (veri.toplam === 0) {
     const bos = document.createElement("p");
@@ -39,8 +44,7 @@ export async function bordrolarCiz(kap) {
   kap.append(ozet);
 
   const detay = document.createElement("div");
-  const liste = document.createElement("div");
-  liste.className = "bordro-listesi";
+  const liste = kartListesi();
   for (const bordro of veri.bordrolar) {
     liste.append(bordroKarti(bordro, detay));
   }
@@ -55,34 +59,17 @@ export async function bordrolarCiz(kap) {
  * hicbirinde aritmetik kimlik saglanmiyor ve fark gizlenmez.
  */
 function bordroKarti(bordro, detayKabi) {
-  const kart = document.createElement("section");
-  kart.className = "bordro-karti";
+  const kart = veriKarti({
+    baslik: `${AY_ADLARI[bordro.donem_ayi - 1]} ${bordro.donem_yili}`,
+    altBaslik: `${bordro.kalem_sayisi} kalem`,
+    vurguEtiketi: "Net odenen",
+    vurguDegeri: paraBicimle(bordro.net_odenen, bordro.para_birimi),
+    vurguTonu: "yon-artis",
+  });
 
-  const bas = document.createElement("div");
-  bas.className = "bordro-basi";
-
-  const solKutu = document.createElement("div");
-  const baslik = document.createElement("h3");
-  baslik.textContent = `${AY_ADLARI[bordro.donem_ayi - 1]} ${bordro.donem_yili}`;
-  const alt = document.createElement("p");
-  alt.textContent = `${bordro.kalem_sayisi} kalem`;
-  solKutu.append(baslik, alt);
-
-  const net = document.createElement("div");
-  net.className = "bordro-neti";
-  const etiket = document.createElement("span");
-  etiket.textContent = "Net odenen";
-  const deger = document.createElement("strong");
-  deger.className = "yon-artis";
-  deger.textContent = paraBicimle(bordro.net_odenen, bordro.para_birimi);
-  net.append(etiket, deger);
-
-  bas.append(solKutu, net);
-  kart.append(bas);
-
-  kart.append(bordroSatiri("Brut kazanc", paraBicimle(bordro.brut_kazanc, bordro.para_birimi)));
+  kart.append(degerSatiri("Brut kazanc", paraBicimle(bordro.brut_kazanc, bordro.para_birimi)));
   kart.append(
-    bordroSatiri("Odeme tarihi", bordro.odeme_tarihi ? tarihBicimle(bordro.odeme_tarihi) : "—"),
+    degerSatiri("Odeme tarihi", bordro.odeme_tarihi ? tarihBicimle(bordro.odeme_tarihi) : "—"),
   );
 
   const dugme = document.createElement("button");
@@ -98,17 +85,6 @@ function bordroKarti(bordro, detayKabi) {
   });
   kart.append(dugme);
   return kart;
-}
-
-function bordroSatiri(etiket, deger) {
-  const satir = document.createElement("div");
-  satir.className = "bordro-satiri";
-  const sol = document.createElement("span");
-  sol.textContent = etiket;
-  const sag = document.createElement("b");
-  sag.textContent = deger;
-  satir.append(sol, sag);
-  return satir;
 }
 
 function detayBolumu(detay) {

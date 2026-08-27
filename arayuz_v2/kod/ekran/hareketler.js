@@ -21,12 +21,18 @@ import { hareketTablosuCiz } from "../bilesen/hareket-tablosu.js";
 import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
+import { girisBlogu } from "../bilesen/olcu.js";
 
 export async function hareketlerCiz(kap, secenekler = {}) {
   kap.textContent = "";
-  const baslik = document.createElement("h2");
-  baslik.textContent = "Hareketler";
-  kap.append(baslik);
+  kap.append(
+    girisBlogu(
+      "DEFTER",
+      "Hareketler",
+      "Canonical hareket defteri. Tarih filtresinin alt siniri yoktur; " +
+        "kanit 2022'ye kadar gider.",
+    ),
+  );
 
   const durum = {
     imlec: null,
