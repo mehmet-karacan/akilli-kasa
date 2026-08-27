@@ -16,7 +16,7 @@ export function rozetOlustur(metin, tur = "bilgi") {
 /** Bir hareketin kaynak niteligini rozete cevir. */
 export function kaynakNiteligiRozeti(nitelik) {
   if (nitelik === "GECICI_DONEM_ICI") {
-    return rozetOlustur("Gecici (donem ici)", "uyari");
+    return rozetOlustur("Geçici (dönem içi)", "uyari");
   }
   if (nitelik === "MANUEL") {
     return rozetOlustur("Manuel", "bilgi");

@@ -21,15 +21,15 @@ export async function kartHareketleriCiz(kap) {
     girisBlogu(
       "KART",
       "Kart Hareketleri",
-      "Hesap gorunumu karti belirsiz satirlari dahil eder, tekil kart " +
-        "gorunumu etmez; fark kapsam uyarisiyla olculur.",
+      "Hesap görünümü kartı belirsiz satırları dahil eder, tekil kart " +
+        "görünümü etmez; fark kapsam uyarısıyla ölçülür.",
     ),
   );
 
   if (kartlar.length === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Henuz kimliklendirilmis kart yok. Kart Atama ekranina bakin.";
+    bos.textContent = "Henüz kimliklendirilmiş kart yok. Kart Atama ekranına bakın.";
     kap.append(bos);
     return;
   }
@@ -68,20 +68,20 @@ async function kartiGoster(icerik, kartUuid) {
   if (veri.satirlar.length === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Bu kartta hareket bulunamadi.";
+    bos.textContent = "Bu kartta hareket bulunamadı.";
     icerik.append(bos);
     return;
   }
   icerik.append(satirTablosu(veri.satirlar));
-  duyur(`${veri.satirlar.length} kart hareketi yuklendi.`);
+  duyur(`${veri.satirlar.length} kart hareketi yüklendi.`);
 }
 
 function ozetBolumu(veri) {
   return olcuIzgarasi([
     olcuKarti("Kart", veri.kart ? veri.kart.gorunen_ad : "—", "card", null),
-    olcuKarti("Kart hesabi", veri.kart_hesabi.gorunen_ad, "bank", null),
+    olcuKarti("Kart hesabı", veri.kart_hesabi.gorunen_ad, "bank", null),
     paraOlcusu("Harcama", veri.toplam.harcama, veri.toplam.para_birimi, "expense", "olumsuz"),
-    paraOlcusu("Odeme", veri.toplam.odeme, veri.toplam.para_birimi, "income", "olumlu"),
+    paraOlcusu("Ödeme", veri.toplam.odeme, veri.toplam.para_birimi, "income", "olumlu"),
   ]);
 }
 
@@ -102,12 +102,12 @@ function satirTablosu(satirlar) {
   tablo.className = "hareket-tablosu";
 
   const yazi = document.createElement("caption");
-  yazi.textContent = "Kart ekstresi satirlari";
+  yazi.textContent = "Kart ekstresi satırları";
   tablo.append(yazi);
 
   const ust = document.createElement("thead");
   const baslikSatiri = document.createElement("tr");
-  for (const ad of ["Tarih", "Aciklama", "Tur", "Yon", "Tutar"]) {
+  for (const ad of ["Tarih", "Açıklama", "Tür", "Yön", "Tutar"]) {
     const hucre = document.createElement("th");
     hucre.scope = "col";
     hucre.textContent = ad;
@@ -129,7 +129,7 @@ function satirOlustur(satir) {
   const tr = document.createElement("tr");
   tr.append(hucre("Tarih", tarihBicimle(satir.islem_tarihi)));
 
-  const aciklama = hucre("Aciklama", satir.aciklama || "—");
+  const aciklama = hucre("Açıklama", satir.aciklama || "—");
   if (satir.toplam_taksit) {
     aciklama.append(
       " ",
@@ -141,8 +141,8 @@ function satirOlustur(satir) {
   }
   tr.append(aciklama);
 
-  tr.append(hucre("Tur", satir.satir_turu.replace(/_/g, " ")));
-  tr.append(hucre("Yon", yonMetni(satir.yon)));
+  tr.append(hucre("Tür", satir.satir_turu.replace(/_/g, " ")));
+  tr.append(hucre("Yön", yonMetni(satir.yon)));
 
   const tutar = hucre("Tutar", paraBicimle(satir.tutar, satir.para_birimi));
   tutar.className = satir.yon === "+" ? "sayi yon-artis" : "sayi yon-azalis";

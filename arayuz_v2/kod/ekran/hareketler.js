@@ -22,6 +22,7 @@ import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
 import { girisBlogu } from "../bilesen/olcu.js";
+import { donemAraligi } from "../durum/magaza.js";
 
 export async function hareketlerCiz(kap, secenekler = {}) {
   kap.textContent = "";
@@ -29,16 +30,19 @@ export async function hareketlerCiz(kap, secenekler = {}) {
     girisBlogu(
       "DEFTER",
       "Hareketler",
-      "Canonical hareket defteri. Tarih filtresinin alt siniri yoktur; " +
-        "kanit 2022'ye kadar gider.",
+      "Bütün hesap ve kartların tek defteri. Tarih filtresinin alt sınırı " +
+        "yoktur; kanıt 2022'ye kadar gider.",
     ),
   );
 
+  // Ust cubukta secilen donem buraya VARSAYILAN olarak duser; ekranin
+  // kendi tarih alanlari onu daraltabilir.
+  const aralik = donemAraligi();
   const durum = {
     imlec: null,
     urun: secenekler.urun || null,
-    baslangic: null,
-    bitis: null,
+    baslangic: aralik.baslangic,
+    bitis: aralik.bitis,
   };
 
   const liste = document.createElement("div");
@@ -54,7 +58,7 @@ async function filtreCubugu(durum, liste) {
   urunAlani.id = "filtre-urun";
   const hepsi = document.createElement("option");
   hepsi.value = "";
-  hepsi.textContent = "Tum urunler";
+  hepsi.textContent = "Tüm ürünler";
   urunAlani.append(hepsi);
   for (const urun of await urunSecenekleri()) {
     const secenek = document.createElement("option");
@@ -63,10 +67,10 @@ async function filtreCubugu(durum, liste) {
     secenek.selected = urun.uuid === durum.urun;
     urunAlani.append(secenek);
   }
-  form.append(etiketle("filtre-urun", "Urun"), urunAlani);
+  form.append(etiketle("filtre-urun", "Ürün"), urunAlani);
 
-  const baslangic = tarihAlani(form, "filtre-baslangic", "Baslangic");
-  const bitis = tarihAlani(form, "filtre-bitis", "Bitis");
+  const baslangic = tarihAlani(form, "filtre-baslangic", "Başlangıç", durum.baslangic);
+  const bitis = tarihAlani(form, "filtre-bitis", "Bitiş", durum.bitis);
 
   const dugme = document.createElement("button");
   dugme.type = "submit";
@@ -109,10 +113,13 @@ function etiketle(kimlik, metin) {
 }
 
 /** E-08: Butun form alanlarinin <label> bagi vardir. */
-function tarihAlani(form, kimlik, metin) {
+function tarihAlani(form, kimlik, metin, deger) {
   const alan = document.createElement("input");
   alan.id = kimlik;
   alan.type = "date";
+  if (deger) {
+    alan.value = deger;
+  }
   form.append(etiketle(kimlik, metin), alan);
   return alan;
 }
@@ -140,21 +147,21 @@ async function sayfaYukle(liste, durum, ilk) {
   if (veri.hareketler.length === 0 && ilk) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Bu filtreyle hareket bulunamadi.";
+    bos.textContent = "Bu filtreyle hareket bulunamadı.";
     liste.append(bos);
     return;
   }
 
   liste.append(
     hareketTablosuCiz(veri.hareketler, {
-      baslik: "Canonical hareket defteri",
+      baslik: "Hareket defteri",
       kanitAcildi: async (uuid, tetikleyen) => {
         const detay = await getir(UCLAR.hareket(uuid));
         kanitPaneliniAc(detay, tetikleyen);
       },
     }),
   );
-  duyur(`${veri.hareketler.length} hareket yuklendi.`);
+  duyur(`${veri.hareketler.length} hareket yüklendi.`);
 
   if (veri.next_cursor) {
     const dugme = document.createElement("button");

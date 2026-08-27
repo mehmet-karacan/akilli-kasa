@@ -130,9 +130,9 @@ def borc_adaylarini_listele(
         ),
         atanmamis_borc=sum(1 for aday in adaylar if not aday.atanmis_mi),
         kapi_notu=(
-            "Borcun taraflari ve YONU kullanici kararidir (dogrulama V-B2). "
-            "Kim kime borclu yanlis kurulursa iki kisinin mali gecmisi ters "
-            "cevrilir; ad benzerligiyle otomatik kurulmaz."
+            "Borcun tarafları ve YÖNÜ kullanıcı kararıdır. Kim kime borçlu "
+            "yanlış kurulursa iki kişinin mali geçmişi ters çevrilir; ad "
+            "benzerliğiyle otomatik kurulmaz."
         ),
     )
 

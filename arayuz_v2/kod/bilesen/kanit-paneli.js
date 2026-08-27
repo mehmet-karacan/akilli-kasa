@@ -18,7 +18,7 @@ export function kanitPaneliniAc(detay, tetikleyen) {
   if (!detay.kanitlar || detay.kanitlar.length === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Bu hareket icin kanit kaydi bulunamadi.";
+    bos.textContent = "Bu hareket için kanıt kaydı bulunamadı.";
     govde.append(bos);
   }
 

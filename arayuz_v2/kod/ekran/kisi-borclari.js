@@ -34,7 +34,7 @@ export async function kisiBorclariCiz(kap) {
   ]);
   kap.textContent = "";
 
-  kap.append(girisBlogu("KAPI", "Kisi Borclari", adayVerisi.kapi_notu));
+  kap.append(girisBlogu("KAPI", "Kişi Borçları", adayVerisi.kapi_notu));
   kap.append(olculer(borclar, adayVerisi));
   kap.append(borcBolumu(borclar), adayBolumu(adayVerisi, bilinenKisiler(borclar), kap));
 }
@@ -49,11 +49,11 @@ function olculer(borclar, adayVerisi) {
   const tryToplam = paraTopla(borclar.map((borc) => borc.toplam_try));
   const olayToplam = borclar.reduce((birikim, borc) => birikim + borc.kullandirimlar.length, 0);
   return olcuIzgarasi([
-    olcuKarti("Kurulmus borc", String(borclar.length), "transfer", null),
-    olcuKarti("Bekleyen kanit", String(adayVerisi.atanmamis_borc), "search", "olumsuz"),
-    olcuKarti("Borc olayi", String(olayToplam), "count", null),
+    olcuKarti("Kurulmuş borç", String(borclar.length), "transfer", null),
+    olcuKarti("Bekleyen kanıt", String(adayVerisi.atanmamis_borc), "search", "olumsuz"),
+    olcuKarti("Borç olayı", String(olayToplam), "count", null),
     paraOlcusu(
-      "Kurulmus borclarin TRY karsiligi",
+      "Kurulmuş borçların TRY karşılığı",
       borclar.length === 0 ? null : tryToplam,
       "TRY",
       "finance",
@@ -77,13 +77,13 @@ function bilinenKisiler(borclar) {
 function borcBolumu(borclar) {
   const bolum = document.createElement("section");
   const baslik = document.createElement("h3");
-  baslik.textContent = "Kurulmus borclar";
+  baslik.textContent = "Kurulmuş borçlar";
   bolum.append(baslik);
 
   if (borclar.length === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Taraflari atanmis borc yok; asagidaki kanit kullanici kararini bekliyor.";
+    bos.textContent = "Tarafları atanmış borç yok; aşağıdaki kanıt kullanıcı kararını bekliyor.";
     bolum.append(bos);
     return bolum;
   }
@@ -97,7 +97,7 @@ function borcBolumu(borclar) {
 
 function borcKarti(borc) {
   const kart = veriKarti({
-    baslik: `${borc.alacakli.gorunen_ad} alacakli — ${borc.borclu.gorunen_ad} borclu`,
+    baslik: `${borc.alacakli.gorunen_ad} alacaklı — ${borc.borclu.gorunen_ad} borçlu`,
     altBaslik: borc.durum.replace(/_/g, " "),
     ikon: "transfer",
     vurguEtiketi: "Toplam",
@@ -106,20 +106,20 @@ function borcKarti(borc) {
   });
 
   kart.append(
-    degerSatiri("TRY karsiligi", paraBicimle(borc.toplam_try)),
-    degerSatiri("Baslangic", tarihBicimle(borc.baslangic_tarihi)),
-    degerSatiri("Olay sayisi", String(borc.kullandirimlar.length)),
+    degerSatiri("TRY karşılığı", paraBicimle(borc.toplam_try)),
+    degerSatiri("Başlangıç", tarihBicimle(borc.baslangic_tarihi)),
+    degerSatiri("Olay sayısı", String(borc.kullandirimlar.length)),
   );
   if (borc.aciklama) {
-    kart.append(degerSatiri("Aciklama", borc.aciklama));
+    kart.append(degerSatiri("Açıklama", borc.aciklama));
   }
 
   if (borc.deger_birimi !== "TRY") {
     const not = document.createElement("p");
     not.className = "kapsam-notu";
     not.textContent =
-      "TRY karsiligi her olayin KENDI TARIHINDEKI kuruyla toplanmistir; " +
-      "borcun bugunku TRY karsiligi degildir.";
+      "TRY karşılığı her olayın KENDİ TARİHİNDEKİ kuruyla toplanmıştır; " +
+      "borcun bugünkü TRY karşılığı değildir.";
     kart.append(not);
   }
 
@@ -134,12 +134,12 @@ function kullandirimTablosu(borc) {
   tablo.className = "hareket-tablosu";
 
   const yazi = document.createElement("caption");
-  yazi.textContent = `${borc.borclu.gorunen_ad} borc olaylari`;
+  yazi.textContent = `${borc.borclu.gorunen_ad} borç olayları`;
   tablo.append(yazi);
 
   const ust = document.createElement("thead");
   const baslikSatiri = document.createElement("tr");
-  for (const ad of ["Tarih", "Miktar", "Kur", "TRY karsiligi", "Aciklama"]) {
+  for (const ad of ["Tarih", "Miktar", "Kur", "TRY karşılığı", "Açıklama"]) {
     const hucre = document.createElement("th");
     hucre.scope = "col";
     hucre.textContent = ad;
@@ -166,23 +166,23 @@ function kullandirimSatiri(kullandirim, birim) {
   const kur = hucre("Kur", oranBicimle(kullandirim.kur));
   kur.className = "sayi";
   tr.append(kur);
-  const karsilik = hucre("TRY karsiligi", paraBicimle(kullandirim.try_karsiligi));
+  const karsilik = hucre("TRY karşılığı", paraBicimle(kullandirim.try_karsiligi));
   karsilik.className = "sayi";
   tr.append(karsilik);
-  tr.append(hucre("Aciklama", kullandirim.aciklama || "—"));
+  tr.append(hucre("Açıklama", kullandirim.aciklama || "—"));
   return tr;
 }
 
 function adayBolumu(veri, kisiler, kap) {
   const bolum = document.createElement("section");
   const baslik = document.createElement("h3");
-  baslik.textContent = "Atanmayi bekleyen kanit";
+  baslik.textContent = "Atanmayı bekleyen kanıt";
   bolum.append(baslik);
 
   if (veri.adaylar.length === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Kanitta kisi borcu bulunamadi.";
+    bos.textContent = "Kanıtta kişi borcu bulunamadı.";
     bolum.append(bos);
     return bolum;
   }
@@ -210,11 +210,11 @@ function adayKarti(aday, sira, kisiler, kap) {
   const durum = degerSatiri("Durum", "");
   durum.lastChild.append(
     rozetOlustur(
-      aday.atanmis_mi ? "Atanmis" : "Taraflari bekliyor",
+      aday.atanmis_mi ? "Atanmış" : "Tarafları bekliyor",
       aday.atanmis_mi ? "bilgi" : "uyari",
     ),
   );
-  kart.append(durum, degerSatiri("TRY karsiligi", paraBicimle(aday.toplam_try)));
+  kart.append(durum, degerSatiri("TRY karşılığı", paraBicimle(aday.toplam_try)));
 
   if (!aday.atanmis_mi) {
     kart.append(atamaFormu(aday, sira, kisiler, kap));
@@ -229,23 +229,23 @@ function atamaFormu(aday, sira, kisiler, kap) {
   const uyari = document.createElement("p");
   uyari.className = "kapsam-notu";
   uyari.textContent =
-    "Kisi zaten listede varsa SECIN; ayni insan icin ikinci bir kayit acmak " +
-    "onun mali gecmisini ikiye boler.";
+    "Kişi zaten listede varsa SEÇİN; aynı insan için ikinci bir kayıt açmak " +
+    "onun mali geçmişini ikiye böler.";
   form.append(uyari);
 
-  const alacakli = tarafAlani(form, `${onek}-alacakli`, "Alacakli — parayi VEREN taraf", kisiler);
-  const borclu = tarafAlani(form, `${onek}-borclu`, "Borclu — parayi ALAN taraf", kisiler);
+  const alacakli = tarafAlani(form, `${onek}-alacakli`, "Alacaklı — parayı VEREN taraf", kisiler);
+  const borclu = tarafAlani(form, `${onek}-borclu`, "Borçlu — parayı ALAN taraf", kisiler);
 
   const birim = document.createElement("p");
-  birim.textContent = `Deger birimi: ${aday.doviz_birimi} (kanittan)`;
+  birim.textContent = `Değer birimi: ${aday.doviz_birimi} (kanıttan)`;
   form.append(birim);
 
-  const aciklama = alanOlustur(form, `${onek}-aciklama`, "Aciklama (istege bagli)", false);
+  const aciklama = alanOlustur(form, `${onek}-aciklama`, "Açıklama (isteğe bağlı)", false);
 
   const dugme = document.createElement("button");
   dugme.type = "submit";
   dugme.className = "dugme";
-  dugme.textContent = "Taraflari ata";
+  dugme.textContent = "Tarafları ata";
   form.append(dugme);
 
   form.addEventListener("submit", async (olay) => {
@@ -259,7 +259,7 @@ function atamaFormu(aday, sira, kisiler, kap) {
         ...alacakli.deger("alacakli"),
         ...borclu.deger("borclu"),
       });
-      duyur(`${aday.kaynak_gorunen_ad} borcunun taraflari atandi.`);
+      duyur(`${aday.kaynak_gorunen_ad} borcunun tarafları atandı.`);
       await kisiBorclariCiz(kap);
     } catch (hata) {
       dugme.disabled = false;
@@ -276,7 +276,7 @@ function atamaFormu(aday, sira, kisiler, kap) {
 /**
  * Borcun bir tarafi: ya bilinen bir kisi secilir ya da yeni kisi acilir.
  *
- * Yeni kisi alanlari yalniz "Yeni kisi" secildiginde ZORUNLUDUR; aksi
+ * Yeni kisi alanlari yalniz "Yeni kişi" secildiginde ZORUNLUDUR; aksi
  * halde mevcut bir kisi secildiginde form bos ad yuzunden gonderilemez.
  */
 function tarafAlani(form, onek, etiketMetni, kisiler) {
@@ -287,12 +287,12 @@ function tarafAlani(form, onek, etiketMetni, kisiler) {
 
   const secimEtiketi = document.createElement("label");
   secimEtiketi.htmlFor = `${onek}-kisi`;
-  secimEtiketi.textContent = "Kisi";
+  secimEtiketi.textContent = "Kişi";
   const secim = document.createElement("select");
   secim.id = `${onek}-kisi`;
   const yeniSecenek = document.createElement("option");
   yeniSecenek.value = "";
-  yeniSecenek.textContent = "Yeni kisi";
+  yeniSecenek.textContent = "Yeni kişi";
   secim.append(yeniSecenek);
   for (const kisi of kisiler) {
     const secenek = document.createElement("option");

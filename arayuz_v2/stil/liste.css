@@ -53,6 +53,18 @@
    Tabloyu div'lere cevirmek `<caption>` ve `<th scope>`'u kaybettirirdi
    (E-06); kaybedilen sey gorunmez ama ekran okuyucuda tablo baslikla
    birlikte okunmaz olurdu. */
+/* V1'in listesinde sutun basligi SATIRI yoktur; satir kendini
+   anlatir. Baslik yine de DOM'da durur ve ekran okuyucuya okunur
+   (E-06) -- yalniz gozden gizlenir. */
+.hareket-tablosu thead th {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .hareket-tablosu td {
   border-bottom: 0;
   border-top: 1px solid var(--cizgi);
@@ -124,67 +136,7 @@
   vertical-align: middle;
 }
 
-/* Hero: V1 genel bakisinin giris blogu. */
-.hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
-  margin-bottom: 1.1rem;
-  padding: 1.6rem 1.7rem;
-  border: 1px solid var(--cizgi);
-  border-radius: var(--yuvarlak);
-  background: var(--yuzey);
-  box-shadow: var(--golge-kart);
-}
-
-.hero h2 {
-  margin: 0 0 0.4rem;
-  font-size: clamp(1.4rem, 3vw, 1.9rem);
-}
-
-.hero p {
-  margin: 0;
-  color: var(--ikincil-metin);
-  font-size: 0.82rem;
-  max-width: 46ch;
-}
-
-/* Filtre cubugu: V1'in `.period-bar`'i. */
-.filtre-cubugu {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  align-items: end;
-  gap: 0.6rem;
-  margin-bottom: 1rem;
-  padding: 0.85rem 0.9rem;
-  border: 1px solid var(--cizgi);
-  border-radius: 16px;
-  background: var(--serit-zemin);
-  box-shadow: 0 7px 22px rgb(27 49 83 / 5%);
-  backdrop-filter: blur(14px);
-}
-
-.filtre-cubugu label {
-  margin: 0 0 0.25rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  font-size: 0.62rem;
-}
-
-.filtre-cubugu input,
-.filtre-cubugu select {
-  max-width: none;
-  min-height: 40px;
-  background: var(--yuzey);
-}
-
 @media (max-width: 640px) {
-  .hero {
-    flex-direction: column;
-    padding: 1.2rem;
-  }
-
   .hareket-tablosu .ikon-hucresi,
   .hareket-tablosu .hap-etiket {
     display: none;
@@ -360,3 +312,4 @@
     text-align: left;
   }
 }
+

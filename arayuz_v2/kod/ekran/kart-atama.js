@@ -21,7 +21,7 @@ export async function kartAtamaCiz(kap) {
   if (veri.adaylar.length === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Kanitta kart bulunamadi.";
+    bos.textContent = "Kanıtta kart bulunamadı.";
     kap.append(bos);
     return;
   }
@@ -38,14 +38,14 @@ function adayKarti(aday, kap) {
     baslik: `${aday.kart_hesabi_adi} — kart ****${aday.kart_sonu}`,
     altBaslik: `${aday.kart_formu} • ${aday.hamil_turu}`,
     ikon: "card",
-    vurguEtiketi: "Kanit satiri",
+    vurguEtiketi: "Kanıt satırı",
     vurguDegeri: String(aday.satir_sayisi),
     vurguTonu: null,
   });
 
   const durum = degerSatiri("Durum", "");
   durum.lastChild.append(
-    rozetOlustur(aday.atanmis_mi ? "Atanmis" : "Atanmayi bekliyor", aday.atanmis_mi ? "bilgi" : "uyari"),
+    rozetOlustur(aday.atanmis_mi ? "Atanmış" : "Atanmayı bekliyor", aday.atanmis_mi ? "bilgi" : "uyari"),
   );
   kart.append(durum);
 
@@ -64,8 +64,8 @@ function adayKarti(aday, kap) {
 
 function atamaFormu(aday, kap) {
   const form = document.createElement("form");
-  const adAlani = alanOlustur(form, `ad-${aday.kart_sonu}`, "Kart hamili adi");
-  const soyadAlani = alanOlustur(form, `soyad-${aday.kart_sonu}`, "Kart hamili soyadi");
+  const adAlani = alanOlustur(form, `ad-${aday.kart_sonu}`, "Kart hamili adı");
+  const soyadAlani = alanOlustur(form, `soyad-${aday.kart_sonu}`, "Kart hamili soyadı");
 
   const dugme = document.createElement("button");
   dugme.type = "submit";
@@ -85,7 +85,7 @@ function atamaFormu(aday, kap) {
         ad: adAlani.value,
         soyad: soyadAlani.value,
       });
-      duyur(`Kart ****${aday.kart_sonu} atandi.`);
+      duyur(`Kart ****${aday.kart_sonu} atandı.`);
       await kartAtamaCiz(kap);
     } catch (hata) {
       dugme.disabled = false;

@@ -124,10 +124,9 @@ def kart_adaylarini_listele(
         adaylar=tuple(gorunumler),
         atanmamis_kart=atanmamis,
         kapi_notu=(
-            "Kart hamili adi belgede yazar ama iki belgedeki ayni adin ayni kisi "
-            "oldugu otomatik kabul EDILMEZ. Atama kullanici kararidir "
-            "(dogrulama V-B2); atanmamis kartin ekstre satirlari kart kimligi "
-            "TASIMAZ."
+            "Kart hamili adı belgede yazar ama iki belgedeki aynı adın aynı kişi "
+            "olduğu otomatik kabul EDİLMEZ. Atama kullanıcı kararıdır; "
+            "atanmamış kartın ekstre satırları kart kimliği TAŞIMAZ."
         ),
     )
 

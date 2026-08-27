@@ -123,9 +123,9 @@ def kredi_detayi(
         para_birimi=sozlesme.para_birimi,
         planlar=plan_gorunumleri,
         kapsam_notu=(
-            "Listelenen taksit sayisi toplam taksitten az olabilir: belge o gun "
-            "itibariyla KALAN plani gosterir, odenmis taksitler bu plana ait "
-            "degildir."
+            "Listelenen taksit sayısı toplam taksitten az olabilir: belge o gün "
+            "itibarıyla KALAN planı gösterir, ödenmiş taksitler bu plana ait "
+            "değildir."
         ),
     )
 

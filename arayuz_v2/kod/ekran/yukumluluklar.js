@@ -26,17 +26,17 @@ export async function yukumluluklarCiz(kap) {
 
   kap.append(
     girisBlogu(
-      "YUKUMLULUK",
-      "Yukumlulukler",
-      "Kalan toplam saklanmis bir kolondan degil, vadelerden ve onaylanmis " +
-        "odemelerden turetilir.",
+      "YÜKÜMLÜLÜK",
+      "Yükümlülükler",
+      "Kalan toplam saklanmış bir kolondan değil, vadelerden ve onaylanmış " +
+        "ödemelerden türetilir.",
     ),
   );
 
   if (veri.toplam === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Kayitli yukumluluk yok.";
+    bos.textContent = "Kayıtlı yükümlülük yok.";
     kap.append(bos);
     return;
   }
@@ -71,9 +71,9 @@ function yukumlulukKarti(yukumluluk) {
   });
 
   kart.append(
-    degerSatiri("Vade sayisi", String(yukumluluk.vade_sayisi)),
+    degerSatiri("Vade sayısı", String(yukumluluk.vade_sayisi)),
     degerSatiri("Bekleyen vade", String(yukumluluk.bekleyen_vade)),
-    degerSatiri("Ilk vade", tarihBicimle(yukumluluk.ilk_vade)),
+    degerSatiri("İlk vade", tarihBicimle(yukumluluk.ilk_vade)),
     degerSatiri("Son vade", tarihBicimle(yukumluluk.son_vade)),
   );
 
@@ -82,8 +82,8 @@ function yukumlulukKarti(yukumluluk) {
     not.className = "kapsam-notu";
     const fark = yukumluluk.vade_sayisi - yukumluluk.bekleyen_vade;
     not.textContent =
-      `${fark} vade kalan toplama girmiyor: odenmis ya da tutari kaynakta ` +
-      "bulunmayan vadeler toplama katilmaz.";
+      `${fark} vade kalan toplama girmiyor: ödenmiş ya da tutarı kaynakta ` +
+      "bulunmayan vadeler toplama katılmaz.";
     kart.append(not);
   }
   return kart;

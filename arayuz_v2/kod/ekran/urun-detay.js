@@ -27,13 +27,11 @@ export async function urunDetayCiz(kap, uuid) {
     girisBlogu(
       urun.urun_turu.replace(/_/g, " "),
       urun.gorunen_ad,
-      `${urun.kurum.ad}. Gosterim adi gercek numara tasimaz; yalniz son ` +
-        "dort hane gorunur ve o da maskeli referans kanitindan gelir.",
+      `${urun.kurum.ad}`,
     ),
   );
 
   kap.append(ozetBolumu(urun));
-  kap.append(referansBolumu(urun));
   kap.append(kaliteBolumu(urun));
 
   if (urun.urun_turu === "KREDI") {
@@ -57,37 +55,12 @@ export async function urunDetayCiz(kap, uuid) {
 function ozetBolumu(urun) {
   const ozet = urun.hareket_ozeti;
   return olcuIzgarasi([
-    olcuKarti("Hareket sayisi", String(ozet.hareket_sayisi), "count", null),
-    paraOlcusu("Giris toplami", ozet.giris_toplami, ozet.para_birimi, "income", "olumlu"),
-    paraOlcusu("Cikis toplami", ozet.cikis_toplami, ozet.para_birimi, "expense", "olumsuz"),
-    olcuKarti("Ilk hareket", tarihBicimle(ozet.ilk_hareket_tarihi), "calendar", null),
+    olcuKarti("Hareket sayısı", String(ozet.hareket_sayisi), "count", null),
+    paraOlcusu("Giriş toplamı", ozet.giris_toplami, ozet.para_birimi, "income", "olumlu"),
+    paraOlcusu("Çıkış toplamı", ozet.cikis_toplami, ozet.para_birimi, "expense", "olumsuz"),
+    olcuKarti("İlk hareket", tarihBicimle(ozet.ilk_hareket_tarihi), "calendar", null),
     olcuKarti("Son hareket", tarihBicimle(ozet.son_hareket_tarihi), "calendar", null),
   ]);
-}
-
-function referansBolumu(urun) {
-  const bolum = document.createElement("section");
-  bolum.className = "kart";
-  const baslik = document.createElement("h3");
-  baslik.textContent = "Maskeli referanslar";
-  bolum.append(baslik);
-
-  if (urun.referanslar.length === 0) {
-    const bos = document.createElement("p");
-    bos.className = "bos-durum";
-    bos.textContent = "Bu urunun maskeli referans kaniti yok; kimlik dosya bazinda ayrilmis.";
-    bolum.append(bos);
-    return bolum;
-  }
-
-  const liste = document.createElement("ul");
-  for (const referans of urun.referanslar) {
-    const oge = document.createElement("li");
-    oge.textContent = `${referans.referans_turu.replace(/_/g, " ")}: ****${referans.referans_sonu}`;
-    liste.append(oge);
-  }
-  bolum.append(liste);
-  return bolum;
 }
 
 function kaliteBolumu(urun) {
@@ -99,9 +72,9 @@ function kaliteBolumu(urun) {
   bolum.append(baslik);
 
   bolum.append(
-    degerSatiri("Kanit dosyasi", String(kalite.kanit_dosya_sayisi)),
-    degerSatiri("Son kanit tarihi", tarihBicimle(kalite.son_kanit_tarihi)),
-    degerSatiri("Referans kaniti", String(kalite.referans_sayisi)),
+    degerSatiri("Kanıt dosyası", String(kalite.kanit_dosya_sayisi)),
+    degerSatiri("Son kanıt tarihi", tarihBicimle(kalite.son_kanit_tarihi)),
+    degerSatiri("Referans kanıtı", String(kalite.referans_sayisi)),
   );
   return bolum;
 }
@@ -110,7 +83,7 @@ async function krediBolumu(uuid) {
   const bolum = document.createElement("section");
   bolum.className = "kart";
   const baslik = document.createElement("h3");
-  baslik.textContent = "Kredi plani";
+  baslik.textContent = "Kredi planı";
   bolum.append(baslik);
 
   const kredi = await getir(UCLAR.kredi(uuid));

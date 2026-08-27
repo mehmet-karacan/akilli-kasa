@@ -172,9 +172,9 @@ def bordro_detayi(
         ),
         kalem_toplamlari=toplamlar,
         kapsam_notu=(
-            "Brut ve net degerler belgenin BILDIRDIGI toplamlardir; kalem "
-            "toplamindan TURETILMEZ. Bordro govdesinde matrah ve tesvik "
-            "kalemleri de bulunur ve toplama katilirsa net maas bozulur."
+            "Brüt ve net değerler belgenin BİLDİRDİĞİ toplamlardır; kalem "
+            "toplamından TÜRETİLMEZ. Bordro gövdesinde matrah ve teşvik "
+            "kalemleri de bulunur ve toplama katılırsa net maaş bozulur."
         ),
     )
 

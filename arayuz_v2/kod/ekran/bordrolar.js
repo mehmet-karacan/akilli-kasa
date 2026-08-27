@@ -13,8 +13,8 @@ import { duyur } from "../yardimci/erisilebilirlik.js";
 import { degerSatiri, girisBlogu, kartListesi, veriKarti } from "../bilesen/olcu.js";
 
 const AY_ADLARI = [
-  "Ocak", "Subat", "Mart", "Nisan", "Mayis", "Haziran",
-  "Temmuz", "Agustos", "Eylul", "Ekim", "Kasim", "Aralik",
+  "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+  "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
 ];
 
 export async function bordrolarCiz(kap) {
@@ -25,14 +25,14 @@ export async function bordrolarCiz(kap) {
     girisBlogu(
       "BORDRO",
       "Bordrolar",
-      "Tarih filtresinin alt siniri yoktur; 2022 donemi de listede.",
+      "Tarih filtresinin alt sınırı yoktur; 2022 dönemi de listede.",
     ),
   );
 
   if (veri.toplam === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Henuz bordro projelenmedi.";
+    bos.textContent = "Henüz bordro projelenmedi.";
     kap.append(bos);
     return;
   }
@@ -62,14 +62,14 @@ function bordroKarti(bordro, detayKabi) {
   const kart = veriKarti({
     baslik: `${AY_ADLARI[bordro.donem_ayi - 1]} ${bordro.donem_yili}`,
     altBaslik: `${bordro.kalem_sayisi} kalem`,
-    vurguEtiketi: "Net odenen",
+    vurguEtiketi: "Net ödenen",
     vurguDegeri: paraBicimle(bordro.net_odenen, bordro.para_birimi),
     vurguTonu: "yon-artis",
   });
 
-  kart.append(degerSatiri("Brut kazanc", paraBicimle(bordro.brut_kazanc, bordro.para_birimi)));
+  kart.append(degerSatiri("Brüt kazanç", paraBicimle(bordro.brut_kazanc, bordro.para_birimi)));
   kart.append(
-    degerSatiri("Odeme tarihi", bordro.odeme_tarihi ? tarihBicimle(bordro.odeme_tarihi) : "—"),
+    degerSatiri("Ödeme tarihi", bordro.odeme_tarihi ? tarihBicimle(bordro.odeme_tarihi) : "—"),
   );
 
   const dugme = document.createElement("button");
@@ -80,7 +80,7 @@ function bordroKarti(bordro, detayKabi) {
     const detay = await getir(UCLAR.bordro(bordro.uuid));
     detayKabi.textContent = "";
     detayKabi.append(detayBolumu(detay));
-    duyur(`${detay.kalemler.length} bordro kalemi yuklendi.`);
+    duyur(`${detay.kalemler.length} bordro kalemi yüklendi.`);
     detayKabi.scrollIntoView({ block: "nearest" });
   });
   kart.append(dugme);
@@ -116,7 +116,7 @@ function detayBolumu(detay) {
 
   const ust = document.createElement("thead");
   const satir = document.createElement("tr");
-  for (const ad of ["Tur", "Kalem", "Tutar"]) {
+  for (const ad of ["Tür", "Kalem", "Tutar"]) {
     const hucre = document.createElement("th");
     hucre.scope = "col";
     hucre.textContent = ad;
@@ -128,7 +128,7 @@ function detayBolumu(detay) {
   const govde = document.createElement("tbody");
   for (const kalem of detay.kalemler) {
     const tr = document.createElement("tr");
-    tr.append(hucre("Tur", kalem.kalem_turu.replace(/_/g, " ")));
+    tr.append(hucre("Tür", kalem.kalem_turu.replace(/_/g, " ")));
     tr.append(hucre("Kalem", kalem.kalem_adi));
     const tutar = hucre("Tutar", paraBicimle(kalem.tutar, kalem.para_birimi));
     tutar.className = "sayi";

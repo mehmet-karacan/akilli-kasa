@@ -6,14 +6,20 @@
    TASINMADI: V2'nin kirilim sozlesmesi testle zorunludur (RS-01).
    Tasinar olan V1'in o kirilimlarda YAPTIGI seydir. */
 
+/* Kabuk: V1'in `.shell`'i. Genislik TEK yerde tanimlanir; ust bar,
+   gezinme, donem cubugu ve icerik ayni kenara hizalanir. */
+.kabuk {
+  width: min(1240px, 100% - 2.5rem);
+  margin: 0 auto;
+  padding: 1.75rem 0 4rem;
+}
+
 .ust-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1.25rem;
-  width: min(1240px, 100% - 2.5rem);
-  margin: 0 auto;
-  padding: 1.5rem 0 0.25rem;
+  margin-bottom: 1.4rem;
 }
 
 .marka {
@@ -69,8 +75,7 @@
   z-index: 10;
   display: flex;
   gap: 0.3rem;
-  width: min(1240px, 100% - 2.5rem);
-  margin: 0.5rem auto 0;
+  margin: 0 0 1rem;
   padding: 0.32rem;
   overflow-x: auto;
   border: 1px solid var(--cizgi);
@@ -87,9 +92,63 @@
 }
 
 .ana {
-  width: min(1240px, 100% - 2.5rem);
-  margin: 0 auto;
-  padding: 1.25rem 0 4rem;
+  display: block;
+}
+
+/* Donem cubugu: V1'in `.period-bar`'i. Gezinmenin hemen altinda ve
+   yapiskan; secilen donem BUTUN ekranlar icin gecerlidir. */
+.donem-cubugu {
+  position: sticky;
+  top: 4.4rem;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) 120px 140px;
+  align-items: end;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 16px;
+  background: var(--serit-zemin);
+  box-shadow: 0 7px 22px rgb(27 49 83 / 5%);
+  backdrop-filter: blur(14px);
+}
+
+.donem-cubugu:empty {
+  display: none;
+}
+
+.donem-basligi h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.donem-basligi p {
+  margin: 0;
+  color: var(--ikincil-metin);
+  font-size: 0.7rem;
+}
+
+.donem-cubugu label {
+  margin: 0 0 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.62rem;
+}
+
+.donem-cubugu select {
+  max-width: none;
+  min-height: 40px;
+  background: var(--yuzey);
+}
+
+.alt-bilgi {
+  margin-top: 2.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--cizgi);
+  color: var(--ikincil-metin);
+  font-size: 0.7rem;
+  text-align: center;
 }
 
 .kart-izgarasi {
@@ -120,10 +179,19 @@
 }
 
 @media (max-width: 640px) {
-  .ust-bar,
-  .gezinme,
-  .ana {
+  .kabuk {
     width: min(1240px, 100% - 1.25rem);
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  .donem-cubugu {
+    position: relative;
+    top: auto;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .donem-basligi {
+    grid-column: 1 / -1;
   }
 
   .ust-bar {
@@ -141,10 +209,6 @@
     width: 34px;
     height: 34px;
     border-radius: 11px;
-  }
-
-  .ana {
-    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 
   .kart-izgarasi {

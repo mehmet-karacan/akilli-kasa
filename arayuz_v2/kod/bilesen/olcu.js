@@ -44,7 +44,7 @@ export function olcuIzgarasi(kartlar) {
 /**
  * Olcu karti.
  *
- * `deger` null ise "Hesaplanamadi" yazilir ve SAYI GIBI gosterilmez.
+ * `deger` null ise "Hesaplanamadı" yazilir ve SAYI GIBI gosterilmez.
  * Ton degerin isaretinden degil ANLAMINDAN gelir: pozitif bir borc iyi
  * haber degildir. Simge susleme oldugu icin ekran okuyucudan gizlenir;
  * anlami etiket tasir (E-05).
@@ -65,7 +65,7 @@ export function olcuKarti(baslik, deger, ikon, ton) {
   const govde = document.createElement("p");
   govde.className = "buyuk-deger";
   if (deger === null || deger === undefined || deger === "") {
-    govde.textContent = "Hesaplanamadi";
+    govde.textContent = "Hesaplanamadı";
     govde.classList.add("hesaplanamadi");
   } else {
     govde.textContent = deger;

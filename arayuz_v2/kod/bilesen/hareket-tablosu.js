@@ -19,7 +19,7 @@ import { paraBicimle, tarihBicimle, yonMetni, zamanBicimle } from "../yardimci/b
 import { ikonOlustur } from "./ikon.js";
 import { kaynakNiteligiRozeti } from "./kalite-rozeti.js";
 
-const BASLIKLAR = ["Hareket", "Tutar", "Kanit"];
+const BASLIKLAR = ["Hareket", "Tutar", "Kanıt"];
 
 export function hareketTablosuCiz(hareketler, { baslik, kanitAcildi }) {
   const kap = document.createElement("div");
@@ -81,11 +81,11 @@ function satirOlustur(hareket, kanitAcildi) {
   satir.append(tutarHucresi);
 
   const kanitHucresi = document.createElement("td");
-  kanitHucresi.dataset.baslik = "Kanit";
+  kanitHucresi.dataset.baslik = "Kanıt";
   const dugme = document.createElement("button");
   dugme.type = "button";
   dugme.className = "dugme";
-  dugme.textContent = `Kanit (${hareket.kanit_sayisi})`;
+  dugme.textContent = `Kanıt (${hareket.kanit_sayisi})`;
   dugme.addEventListener("click", () => kanitAcildi(hareket.uuid, dugme));
   kanitHucresi.append(dugme);
   satir.append(kanitHucresi);

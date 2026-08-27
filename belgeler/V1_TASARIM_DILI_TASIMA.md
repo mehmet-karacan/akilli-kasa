@@ -1,6 +1,7 @@
 # V1 Tasarım Dilinin V2'ye Taşınması
 
-**Durum: on iki ekranın tamamı V1 düzenine geçti. Ölçülen kapsama:
+**Durum: on iki ekran V1 düzeninde; kabuk, dönem çubuğu ve Türkçe metin
+geçişi tamam. Ölçülen kapsama:
 V2 CSS 23.356 bayt / V1 41.880 bayt (%56), ikon 21/21, ekran 12/12
 (2026-08-27). Kalan tek madde kullanıcı kabulü (T8.3).**
 
@@ -252,6 +253,19 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 - [x] T8.1 Mevcut arayüz sözleşme testleri yeşil (F-01..F-06, RS-01..04, E-01..E-10)
 - [x] T8.2 Kontrast için ölçülebilir bir kapı eklendi
 - [ ] T8.3 Panelde gerçek cihazda görüldü ve kullanıcı kabul etti
+
+### T9 — V1'e birebir yaklaşma (kullanıcı talebi, 2026-08-27)
+
+- [x] T9.1 Kabuk yapısı V1'in `shell`'i oldu; genişlik tek yerde
+- [x] T9.2 Global dönem çubuğu (Yıl/Ay) eklendi; seçim bütün ekranlarda geçerli
+- [x] T9.3 Alt bilgi (footer) eklendi
+- [x] T9.4 Tablo başlık satırı görsel olarak gizlendi (V1'de liste var, başlık satırı yok)
+- [x] T9.5 Panoya iki sütunlu içgörü ızgarası: son hareketler + veri kapsamı
+- [x] T9.6 Ürünler kuruma göre gruplandı (V1'in `bank-group`'u)
+- [x] T9.7 Ekrandaki bütün metinler Türkçe karakterle yazıldı
+- [x] T9.8 API'nin ekrana bastığı metinler (kapı notu, kapsam gerekçesi) Türkçeleştirildi
+- [x] T9.9 Maskeli referanslar bölümü kaldırıldı
+- [ ] T9.10 V1'in grafikleri — kategori uçları yazılmadan yapılamaz
 
 ---
 

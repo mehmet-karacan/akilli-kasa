@@ -3,53 +3,60 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Akilli Kasa V2</title>
+    <title>Akıllı Kasa V2</title>
     <link rel="stylesheet" href="stil/temel.css" />
     <link rel="stylesheet" href="stil/tema.css" />
     <link rel="stylesheet" href="stil/duzen.css" />
     <link rel="stylesheet" href="stil/bilesen.css" />
     <link rel="stylesheet" href="stil/liste.css" />
+    <link rel="stylesheet" href="stil/yerlesim.css" />
   </head>
   <body>
-    <a class="atlama-bagi" href="#ana">Ana icerige atla</a>
+    <a class="atlama-bagi" href="#ana">Ana içeriğe atla</a>
 
-    <header class="ust-bar">
+    <div class="kabuk">
+      <header class="ust-bar">
       <h1 class="marka">
         <span class="marka-isareti" id="marka-isareti" aria-hidden="true"></span>
-        Akilli Kasa <span class="surum-rozeti">V2</span>
+        Akıllı Kasa <span class="surum-rozeti">V2</span>
       </h1>
       <div class="ust-eylemler">
         <div id="tazelik" class="tazelik-cubugu" role="status" aria-live="polite"></div>
         <div class="tema-secici" role="group" aria-label="Tema tercihi">
           <button type="button" class="tema-dugmesi" data-tema="sistem">Sistem</button>
-          <button type="button" class="tema-dugmesi" data-tema="light">Acik</button>
+          <button type="button" class="tema-dugmesi" data-tema="light">Açık</button>
           <button type="button" class="tema-dugmesi" data-tema="dark">Koyu</button>
         </div>
       </div>
-    </header>
+      </header>
 
-    <nav class="gezinme" aria-label="Ana gezinme">
-        <a class="gezinme-bagi" href="#/genel-bakis" data-ekran="genel-bakis">Genel Bakis</a>
+      <nav class="gezinme" aria-label="Ana gezinme">
+        <a class="gezinme-bagi" href="#/genel-bakis" data-ekran="genel-bakis">Genel Bakış</a>
         <a class="gezinme-bagi" href="#/hareketler" data-ekran="hareketler">Hareketler</a>
-        <a class="gezinme-bagi" href="#/urunler" data-ekran="urunler">Finansal Urunler</a>
+        <a class="gezinme-bagi" href="#/urunler" data-ekran="urunler">Finansal Ürünler</a>
         <a class="gezinme-bagi" href="#/kart-hareketleri" data-ekran="kart-hareketleri">Kart Hareketleri</a>
         <a class="gezinme-bagi" href="#/bordrolar" data-ekran="bordrolar">Bordrolar</a>
-        <a class="gezinme-bagi" href="#/odemeler" data-ekran="odemeler">Yaklasan Odemeler</a>
-        <a class="gezinme-bagi" href="#/yukumluluklar" data-ekran="yukumluluklar">Yukumlulukler</a>
-        <a class="gezinme-bagi" href="#/kisi-borclari" data-ekran="kisi-borclari">Kisi Borclari</a>
+        <a class="gezinme-bagi" href="#/odemeler" data-ekran="odemeler">Yaklaşan Ödemeler</a>
+        <a class="gezinme-bagi" href="#/yukumluluklar" data-ekran="yukumluluklar">Yükümlülükler</a>
+        <a class="gezinme-bagi" href="#/kisi-borclari" data-ekran="kisi-borclari">Kişi Borçları</a>
         <a class="gezinme-bagi" href="#/mutabakat" data-ekran="mutabakat">Mutabakat</a>
         <a class="gezinme-bagi" href="#/kart-atama" data-ekran="kart-atama">Kart Atama</a>
         <a class="gezinme-bagi" href="#/belgeler" data-ekran="belgeler">Belge Merkezi</a>
-    </nav>
+      </nav>
 
-    <main id="ana" class="ana" tabindex="-1">
-      <div id="ekran" class="ekran"></div>
-    </main>
+      <section id="donem-cubugu" class="donem-cubugu" aria-label="Donem secimi"></section>
+
+      <main id="ana" class="ana" tabindex="-1">
+        <div id="ekran" class="ekran"></div>
+      </main>
+
+      <footer class="alt-bilgi">Akıllı Kasa V2 — kanıta dayalı finans paneli</footer>
+    </div>
 
     <div id="duyuru" class="gorsel-gizli" role="status" aria-live="polite"></div>
 
     <dialog id="kanit-modali" class="kanit-modali" aria-labelledby="kanit-basligi">
-      <h2 id="kanit-basligi">Kanit</h2>
+      <h2 id="kanit-basligi">Kanıt</h2>
       <div id="kanit-govde"></div>
       <button type="button" id="kanit-kapat" class="dugme">Kapat</button>
     </dialog>

@@ -24,9 +24,9 @@ import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 
 const GRUP_BASLIKLARI = {
-  gecikmis: "Gecikmis",
+  gecikmis: "Gecikmiş",
   bu_hafta: "Bu hafta",
-  bu_ay: "Ufuk icinde",
+  bu_ay: "Ufuk içinde",
   belirsiz: "Belirsiz (kaynakta eksik)",
 };
 
@@ -43,15 +43,15 @@ export async function yaklasanOdemelerCiz(kap) {
   kap.append(
     girisBlogu(
       "TAKVIM",
-      "Yaklasan Odemeler",
+      "Yaklaşan Ödemeler",
       `${tarihBicimle(veri.ufuk.baslangic)} – ${tarihBicimle(veri.ufuk.bitis)} ufku. ` +
-        "Tutari ya da vadesi bilinmeyen yukumluluk gizlenmez.",
+        "Tutarı ya da vadesi bilinmeyen yükümlülük gizlenmez.",
     ),
   );
 
   kap.append(
     olcuIzgarasi([
-      olcuKarti("Vade sayisi", String(veri.toplam.adet), "calendar", null),
+      olcuKarti("Vade sayısı", String(veri.toplam.adet), "calendar", null),
       paraOlcusu(
         "Toplam tutar",
         veri.toplam.tutar,
@@ -59,7 +59,7 @@ export async function yaklasanOdemelerCiz(kap) {
         "bill",
         "olumsuz",
       ),
-      olcuKarti("Gecikmis", String(veri.gruplar.gecikmis.length), "count", "olumsuz"),
+      olcuKarti("Gecikmiş", String(veri.gruplar.gecikmis.length), "count", "olumsuz"),
       olcuKarti("Belirsiz", String(veri.gruplar.belirsiz.length), "search", null),
     ]),
   );
@@ -78,7 +78,7 @@ export async function yaklasanOdemelerCiz(kap) {
   if (!vadeVar) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Bu ufukta odenecek vade bulunmuyor.";
+    bos.textContent = "Bu ufukta ödenecek vade bulunmuyor.";
     kap.append(bos);
   }
 }
@@ -88,7 +88,7 @@ function grupKarti(anahtar, vadeler) {
   const kart = veriKarti({
     baslik: GRUP_BASLIKLARI[anahtar] || anahtar,
     altBaslik: `${vadeler.length} vade`,
-    vurguEtiketi: "Tutari bilinen",
+    vurguEtiketi: "Tutarı bilinen",
     vurguDegeri: `${toplam}/${vadeler.length}`,
     vurguTonu: GRUP_TONU[anahtar] === "olumsuz" ? "yon-azalis" : null,
   });

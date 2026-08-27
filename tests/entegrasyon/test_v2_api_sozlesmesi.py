@@ -652,7 +652,7 @@ class TestBordroUclari:
         self._bordro_kur(istemci)
         liste = istemci.get(f"{ONEK}/bordrolar").json()
         detay = istemci.get(f"{ONEK}/bordrolar/{liste['bordrolar'][0]['uuid']}").json()
-        assert "TURETILMEZ" in detay["kapsam_notu"]
+        assert "TÜRETİLMEZ" in detay["kapsam_notu"]
         assert detay["brut_kazanc"] == "38779.87"
 
     def test_bilinmeyen_bordro_hata_doner(self, istemci: TestClient) -> None:

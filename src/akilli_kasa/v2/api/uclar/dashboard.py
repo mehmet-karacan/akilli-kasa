@@ -143,9 +143,9 @@ def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzet
             KapsamNotu(
                 alan="toplam_varlik",
                 neden=(
-                    f"{toplam_hesap} banka hesabindan {ekstreli_hesap} tanesinin "
-                    "bakiye zinciri kanitlanmis ekstresi var. Ekstresi olmayan "
-                    "hesabin bakiyesi BILINMEZ ve sifir sayilmaz."
+                    f"{toplam_hesap} banka hesabından {ekstreli_hesap} tanesinin "
+                    "bakiye zinciri kanıtlanmış ekstresi var. Ekstresi olmayan "
+                    "hesabın bakiyesi BİLİNMEZ ve sıfır sayılmaz."
                 ),
             )
         )
@@ -158,8 +158,8 @@ def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzet
             KapsamNotu(
                 alan="toplam_borc",
                 neden=(
-                    f"{toplam_kart} kart hesabi var ama hicbirinin ekstresi "
-                    "projelenmedi; borc BILINMEZ ve sifir sayilmaz."
+                    f"{toplam_kart} kart hesabı var ama hiçbirinin ekstresi "
+                    "projelenmedi; borç BİLİNMEZ ve sıfır sayılmaz."
                 ),
             )
         )
@@ -168,8 +168,8 @@ def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzet
             KapsamNotu(
                 alan="toplam_borc",
                 neden=(
-                    f"{toplam_kart} kart hesabindan {ekstreli_kart} tanesinin "
-                    "ekstresi projelendi. Ekstresi olmayan kartin borcu BILINMEZ."
+                    f"{toplam_kart} kart hesabından {ekstreli_kart} tanesinin "
+                    "ekstresi projelendi. Ekstresi olmayan kartın borcu BİLİNMEZ."
                 ),
             )
         )
@@ -179,7 +179,7 @@ def _varliklari_hesapla(oturum: Session, kapsam: list[KapsamNotu]) -> VarlikOzet
         kapsam.append(
             KapsamNotu(
                 alan="net_varlik",
-                neden="Varlik ya da borc bilinmeden net varlik HESAPLANAMAZ.",
+                neden="Varlık ya da borç bilinmeden net varlık HESAPLANAMAZ.",
             )
         )
     return VarlikOzeti(

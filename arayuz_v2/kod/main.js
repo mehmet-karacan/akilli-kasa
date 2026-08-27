@@ -8,6 +8,7 @@
 
 import { ApiHatasi } from "./api/istemci.js";
 import { ikonOlustur } from "./bilesen/ikon.js";
+import { donemCubuguCiz } from "./bilesen/donem-cubugu.js";
 import { belgeMerkeziCiz } from "./ekran/belge-merkezi.js";
 import { genelBakisCiz } from "./ekran/genel-bakis.js";
 import { hareketlerCiz } from "./ekran/hareketler.js";
@@ -101,7 +102,7 @@ function hatayiGoster(kap, hata) {
   if (hata instanceof ApiHatasi) {
     kutu.textContent = `${hata.kod}: ${hata.message}`;
   } else {
-    kutu.textContent = "Beklenmeyen bir hata olustu.";
+    kutu.textContent = "Beklenmeyen bir hata oluştu.";
   }
   kap.append(kutu);
   duyur(kutu.textContent);
@@ -132,6 +133,22 @@ function modaliBagla() {
   }
 }
 
+/**
+ * Donem cubugu bir kez cizilir, secim degistiginde ekran YENIDEN
+ * yuklenir. Cubugun kendisi yeniden cizilmez; aksi halde kullanicinin
+ * odagi her secimde kaybolur.
+ */
+async function donemiBagla() {
+  const kap = document.getElementById("donem-cubugu");
+  if (!kap) {
+    return;
+  }
+  await donemCubuguCiz(kap, () => {
+    donemiBagla();
+    yonlendir();
+  });
+}
+
 window.addEventListener("hashchange", yonlendir);
 function markayiCiz() {
   const isaret = document.getElementById("marka-isareti");
@@ -143,6 +160,7 @@ function markayiCiz() {
 window.addEventListener("DOMContentLoaded", () => {
   markayiCiz();
   temayiBagla();
+  donemiBagla();
   kisayollariBagla();
   modaliBagla();
   yonlendir();

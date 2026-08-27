@@ -20,8 +20,8 @@ export async function belgeMerkeziCiz(kap) {
     girisBlogu(
       "KANIT",
       "Belge Merkezi",
-      "Eski parser surumlerinin kosulari da gorunur: kanit zinciri " +
-        "APPEND_ONLY'dir ve hangi kosunun canonical akisa girdigi gizlenmez.",
+      "Eski ayrıştırıcı sürümlerinin koşuları da görünür: kanıt zinciri " +
+        "yalnızca eklenir ve hangi koşunun canonical akışa girdiği gizlenmez.",
     ),
   );
 
@@ -32,12 +32,12 @@ export async function belgeMerkeziCiz(kap) {
   const tablo = document.createElement("table");
 
   const yazi = document.createElement("caption");
-  yazi.textContent = "Son import kosulari";
+  yazi.textContent = "Son içe aktarma koşuları";
   tablo.append(yazi);
 
   const ustBaslik = document.createElement("thead");
   const satir = document.createElement("tr");
-  for (const ad of ["Parser", "Surum", "Aile", "Durum", "Kayit", "Bitis"]) {
+  for (const ad of ["Parser", "Sürüm", "Aile", "Durum", "Kayıt", "Bitiş"]) {
     const hucre = document.createElement("th");
     hucre.scope = "col";
     hucre.textContent = ad;
@@ -66,17 +66,17 @@ function durumOlculeri(veri) {
   const dagilim = veri.durum_dagilimi || {};
   const karantina = dagilim.KARANTINA || 0;
   return olcuIzgarasi([
-    olcuKarti("Isleme kosusu", String(veri.toplam), "count", null),
-    olcuKarti("Tamamlandi", String(dagilim.TAMAMLANDI || 0), "bank", "olumlu"),
+    olcuKarti("İşleme koşusu", String(veri.toplam), "count", null),
+    olcuKarti("Tamamlandı", String(dagilim.TAMAMLANDI || 0), "bank", "olumlu"),
     olcuKarti("Karantina", String(karantina), "search", karantina > 0 ? "olumsuz" : null),
-    olcuKarti("Durum turu", String(Object.keys(dagilim).length), "other", null),
+    olcuKarti("Durum türü", String(Object.keys(dagilim).length), "other", null),
   ]);
 }
 
 function kosuSatiri(kosu) {
   const satir = document.createElement("tr");
   satir.append(hucre("Parser", kosu.isleyici_adi));
-  satir.append(hucre("Surum", kosu.isleyici_surumu));
+  satir.append(hucre("Sürüm", kosu.isleyici_surumu));
   satir.append(hucre("Aile", kosu.belge_ailesi || "—"));
 
   const durumHucresi = document.createElement("td");
@@ -88,10 +88,10 @@ function kosuSatiri(kosu) {
   }
   satir.append(durumHucresi);
 
-  const kayitHucresi = hucre("Kayit", String(kosu.uretilen_kayit_sayisi));
+  const kayitHucresi = hucre("Kayıt", String(kosu.uretilen_kayit_sayisi));
   kayitHucresi.className = "sayi";
   satir.append(kayitHucresi);
-  satir.append(hucre("Bitis", tarihBicimle(kosu.bitis_zamani)));
+  satir.append(hucre("Bitiş", tarihBicimle(kosu.bitis_zamani)));
   return satir;
 }
 

@@ -26,9 +26,9 @@ export async function mutabakatCiz(kap) {
   kap.append(
     girisBlogu(
       "KARAR",
-      "Mutabakat Adaylari",
-      "Otomatik onay kapalidir. Esik, gercek skor dagilimi gorulmeden " +
-        "secilemez; her aday tek tek karara baglanir.",
+      "Mutabakat Adayları",
+      "Otomatik onay kapalıdır. Eşik, gerçek skor dağılımı görülmeden " +
+        "seçilemez; her aday tek tek karara bağlanır.",
     ),
   );
 
@@ -53,7 +53,7 @@ export async function mutabakatCiz(kap) {
 function dagilimBolumu(veri) {
   const girdiler = Object.entries(veri.skor_dagilimi);
   if (girdiler.length === 0) {
-    return olcuIzgarasi([olcuKarti("Acik aday", String(veri.adaylar.length), "count", null)]);
+    return olcuIzgarasi([olcuKarti("Açık aday", String(veri.adaylar.length), "count", null)]);
   }
   return olcuIzgarasi(
     girdiler.map(([skor, adet]) =>
@@ -73,7 +73,7 @@ function adayKarti(aday, kap) {
 
   for (const [etiket, taraf] of [
     ["Sol taraf", aday.sol],
-    ["Sag taraf", aday.sag],
+    ["Sağ taraf", aday.sag],
   ]) {
     if (!taraf) {
       continue;

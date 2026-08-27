@@ -28,7 +28,7 @@ export async function getir(url) {
   try {
     cevap = await fetch(url, { headers: { Accept: "application/json" } });
   } catch (hata) {
-    throw new ApiHatasi("AG_HATASI", "Sunucuya ulasilamadi.", {}, 0);
+    throw new ApiHatasi("AG_HATASI", "Sunucuya ulaşılamadı.", {}, 0);
   }
 
   const govde = await cevapGovdesi(cevap);
@@ -39,7 +39,7 @@ export async function getir(url) {
   if (hata && hata.kod) {
     throw new ApiHatasi(hata.kod, hata.mesaj, hata.detay, cevap.status);
   }
-  throw new ApiHatasi("BILINMEYEN_HATA", "Beklenmeyen bir hata olustu.", {}, cevap.status);
+  throw new ApiHatasi("BILINMEYEN_HATA", "Beklenmeyen bir hata oluştu.", {}, cevap.status);
 }
 
 /**
@@ -58,7 +58,7 @@ export async function gonder(url, govde) {
       body: JSON.stringify(govde),
     });
   } catch {
-    throw new ApiHatasi("AG_HATASI", "Sunucuya ulasilamadi.", {}, 0);
+    throw new ApiHatasi("AG_HATASI", "Sunucuya ulaşılamadı.", {}, 0);
   }
 
   const cevapGovde = await cevapGovdesi(cevap);
@@ -69,7 +69,7 @@ export async function gonder(url, govde) {
   if (hata && hata.kod) {
     throw new ApiHatasi(hata.kod, hata.mesaj, hata.detay, cevap.status);
   }
-  throw new ApiHatasi("BILINMEYEN_HATA", "Beklenmeyen bir hata olustu.", {}, cevap.status);
+  throw new ApiHatasi("BILINMEYEN_HATA", "Beklenmeyen bir hata oluştu.", {}, cevap.status);
 }
 
 async function cevapGovdesi(cevap) {

@@ -11,10 +11,16 @@ import { getir } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
-import { girisBlogu, olcuIzgarasi, paraOlcusu } from "../bilesen/olcu.js";
+import { degerSatiri, girisBlogu, olcuIzgarasi, paraOlcusu } from "../bilesen/olcu.js";
+import { donemAraligi } from "../durum/magaza.js";
+import { hareketTablosuCiz } from "../bilesen/hareket-tablosu.js";
+import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
 
 export async function genelBakisCiz(kap) {
-  const veri = await getir(UCLAR.dashboard({}));
+  const aralik = donemAraligi();
+  const veri = await getir(
+    UCLAR.dashboard({ donem_baslangici: aralik.baslangic, donem_bitisi: aralik.bitis }),
+  );
   tazelikCubuguCiz(veri.veri_tazeligi);
 
   kap.textContent = "";
@@ -23,9 +29,9 @@ export async function genelBakisCiz(kap) {
   kap.append(
     girisBlogu(
       "PANO",
-      "Genel Bakis",
-      `${bas} – ${bit} donemi. Hesaplanamayan degerler gerekcesiyle ` +
-        "birlikte gosterilir; bos birakilmaz.",
+      "Genel Bakış",
+      `${bas} – ${bit} dönemi. Hesaplanamayan değerler gerekçesiyle ` +
+        "birlikte gösterilir; boş bırakılmaz.",
     ),
   );
 
@@ -33,21 +39,23 @@ export async function genelBakisCiz(kap) {
   const donem = veri.donem_ozeti;
   kap.append(
     olcuIzgarasi([
-      paraOlcusu("Toplam Varlik", varlik.toplam_varlik, varlik.para_birimi, "bank", null),
-      paraOlcusu("Toplam Borc", varlik.toplam_borc, varlik.para_birimi, "card", "olumsuz"),
-      paraOlcusu("Net Varlik", varlik.net_varlik, varlik.para_birimi, "finance", null),
-      paraOlcusu("Donem Geliri", donem.donem_geliri, donem.para_birimi, "income", "olumlu"),
-      paraOlcusu("Donem Gideri", donem.donem_gideri, donem.para_birimi, "expense", "olumsuz"),
+      paraOlcusu("Toplam Varlık", varlik.toplam_varlik, varlik.para_birimi, "bank", null),
+      paraOlcusu("Toplam Borç", varlik.toplam_borc, varlik.para_birimi, "card", "olumsuz"),
+      paraOlcusu("Net Varlık", varlik.net_varlik, varlik.para_birimi, "finance", null),
+      paraOlcusu("Dönem Geliri", donem.donem_geliri, donem.para_birimi, "income", "olumlu"),
+      paraOlcusu("Dönem Gideri", donem.donem_gideri, donem.para_birimi, "expense", "olumsuz"),
     ]),
   );
+
+  kap.append(await icgoruIzgarasi(veri, aralik));
 
   if (donem.transfer_adayi_sayisi > 0) {
     kap.append(
       kapsamNotu(
-        `Donem gideri, mutabakati onaylanmamis ${donem.transfer_adayi_sayisi} transfer ` +
-          `adayini iceriyor (${paraBicimle(donem.transfer_adayi_tutari, donem.para_birimi)}). ` +
-          "Kart borcu odemesi bir gider degil transferdir; iki ayagi birlestirilene kadar " +
-          "tek yonlu cikis olarak gorunur.",
+        `Dönem gideri, mutabakatı onaylanmamış ${donem.transfer_adayi_sayisi} transfer ` +
+          `adayını içeriyor (${paraBicimle(donem.transfer_adayi_tutari, donem.para_birimi)}). ` +
+          "Kart borcu ödemesi bir gider değil transferdir; iki ayağı birleştirilene kadar " +
+          "tek yönlü çıkış olarak görünür.",
       ),
     );
   }
@@ -58,6 +66,70 @@ export async function genelBakisCiz(kap) {
 }
 
 
+
+/**
+ * Iki sutunlu icgoru izgarasi: solda son hareketler, sagda kapsam.
+ *
+ * V1'de bu alanda kategori dagilimi ve nakit akis grafigi vardi; ikisi
+ * de V2 API'sinde KARSILIGI OLMAYAN veriye dayanir (kategori kirilimi
+ * ve aylik seri ucu yok). Bos bir grafik cizmek yerine, var olan
+ * kanittan cikan iki sey gosteriliyor.
+ */
+async function icgoruIzgarasi(veri, aralik) {
+  const izgara = document.createElement("div");
+  izgara.className = "icgoru-izgarasi";
+
+  const sol = document.createElement("section");
+  sol.className = "kart";
+  const solBaslik = document.createElement("h3");
+  solBaslik.textContent = "Son hareketler";
+  sol.append(solBaslik);
+
+  try {
+    const hareketler = await getir(
+      UCLAR.hareketler({ baslangic: aralik.baslangic, bitis: aralik.bitis, limit: 8 }),
+    );
+    if (hareketler.hareketler.length === 0) {
+      const bos = document.createElement("p");
+      bos.className = "bos-durum";
+      bos.textContent = "Bu dönemde hareket yok.";
+      sol.append(bos);
+    } else {
+      sol.append(
+        hareketTablosuCiz(hareketler.hareketler, {
+          baslik: "Dönemin son hareketleri",
+          kanitAcildi: async (uuid, tetikleyen) => {
+            const detay = await getir(UCLAR.hareket(uuid));
+            kanitPaneliniAc(detay, tetikleyen);
+          },
+        }),
+      );
+    }
+  } catch {
+    const uyari = document.createElement("p");
+    uyari.className = "bos-durum";
+    uyari.textContent = "Hareketler yüklenemedi; panonun geri kalanı geçerlidir.";
+    sol.append(uyari);
+  }
+
+  const sag = document.createElement("section");
+  sag.className = "kart";
+  const sagBaslik = document.createElement("h3");
+  sagBaslik.textContent = "Veri kapsamı";
+  sag.append(sagBaslik);
+
+  const tazelik = veri.veri_tazeligi || {};
+  sag.append(
+    degerSatiri("Son içe aktarma", tarihBicimle(tazelik.son_import_zamani)),
+    degerSatiri("En eski kanıt", tarihBicimle(tazelik.en_eski_kanit_tarihi)),
+    degerSatiri("En yeni kanıt", tarihBicimle(tazelik.en_yeni_kanit_tarihi)),
+    degerSatiri("Açık mutabakat adayı", String(tazelik.acik_mutabakat_adayi ?? "—")),
+    degerSatiri("Kartı belirsiz satır", String(tazelik.kart_belirsiz_satir ?? "—")),
+  );
+
+  izgara.append(sol, sag);
+  return izgara;
+}
 
 function kapsamNotu(metin) {
   const not = document.createElement("p");

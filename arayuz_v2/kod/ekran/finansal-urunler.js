@@ -32,27 +32,67 @@ export async function urunlerCiz(kap, { urunSecildi }) {
   kap.textContent = "";
   kap.append(
     girisBlogu(
-      "URUN",
-      "Finansal Urunler",
-      `${veri.urunler.length} urun. Gosterim adi gercek numara tasimaz; ` +
-        "yalniz son dort hane gorunur.",
+      "ÜRÜN",
+      "Finansal Ürünler",
+      `${veri.urunler.length} ürün.`,
     ),
   );
 
   if (veri.urunler.length === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Henuz finansal urun turetilmedi.";
+    bos.textContent = "Henüz finansal ürün türetilmedi.";
     kap.append(bos);
     return;
   }
 
+  for (const [kurum, urunler] of kurumaGore(veri.urunler)) {
+    kap.append(kurumGrubu(kurum, urunler, urunSecildi));
+  }
+}
+
+/** Urunler kuruma gore gruplanir: V1'in banka grubu deseni. */
+function kurumaGore(urunler) {
+  const gruplar = new Map();
+  for (const urun of urunler) {
+    const ad = urun.kurum.ad;
+    if (!gruplar.has(ad)) {
+      gruplar.set(ad, []);
+    }
+    gruplar.get(ad).push(urun);
+  }
+  return [...gruplar.entries()].sort((a, b) => a[0].localeCompare(b[0], "tr"));
+}
+
+function kurumGrubu(kurum, urunler, urunSecildi) {
+  const grup = document.createElement("section");
+  grup.className = "kurum-grubu";
+
+  const bas = document.createElement("div");
+  bas.className = "kurum-basi";
+
+  const isaret = document.createElement("span");
+  isaret.className = "ikon-rozeti notr";
+  isaret.append(ikonOlustur("bank"));
+
+  const metin = document.createElement("div");
+  const ad = document.createElement("h3");
+  ad.textContent = kurum;
+  const alt = document.createElement("p");
+  const hareket = urunler.reduce((toplam, urun) => toplam + urun.hareket_sayisi, 0);
+  alt.textContent = `${urunler.length} ürün • ${hareket} hareket`;
+  metin.append(ad, alt);
+
+  bas.append(isaret, metin);
+  grup.append(bas);
+
   const izgara = document.createElement("div");
   izgara.className = "urun-izgarasi";
-  for (const urun of veri.urunler) {
+  for (const urun of urunler) {
     izgara.append(urunKarti(urun, urunSecildi));
   }
-  kap.append(izgara);
+  grup.append(izgara);
+  return grup;
 }
 
 function urunKarti(urun, urunSecildi) {

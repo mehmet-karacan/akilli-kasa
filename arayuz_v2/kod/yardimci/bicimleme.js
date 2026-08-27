@@ -103,5 +103,5 @@ export function zamanBicimle(iso) {
 
 /** Yon isaretini metne cevir. Anlam yalniz renkle tasinmaz (E-05). */
 export function yonMetni(yon) {
-  return yon === "+" ? "Giris" : "Cikis";
+  return yon === "+" ? "Giriş" : "Çıkış";
 }

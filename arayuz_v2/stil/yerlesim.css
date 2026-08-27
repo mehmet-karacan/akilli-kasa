@@ -1,0 +1,108 @@
+/* Ekran duzeyi yerlesim desenleri.
+
+   V1'in `hero`, `period-bar`, `insight-grid` ve `bank-group` desenleri.
+   `liste.css`ten ayrildi: o dosya 400 satir sinirina (F-02) dayanmisti
+   ve sinir, dosyanin okunamaz hale gelmesini engellemek icin var. */
+
+/* Hero: V1 genel bakisinin giris blogu. */
+.hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.1rem;
+  padding: 1.6rem 1.7rem;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yuvarlak);
+  background: var(--yuzey);
+  box-shadow: var(--golge-kart);
+}
+
+.hero h2 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+
+.hero p {
+  margin: 0;
+  color: var(--ikincil-metin);
+  font-size: 0.82rem;
+  max-width: 46ch;
+}
+
+/* Filtre cubugu: V1'in `.period-bar`'i. */
+.filtre-cubugu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 16px;
+  background: var(--serit-zemin);
+  box-shadow: 0 7px 22px rgb(27 49 83 / 5%);
+  backdrop-filter: blur(14px);
+}
+
+.filtre-cubugu label {
+  margin: 0 0 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.62rem;
+}
+
+.filtre-cubugu input,
+.filtre-cubugu select {
+  max-width: none;
+  min-height: 40px;
+  background: var(--yuzey);
+}
+
+/* Icgoru izgarasi: V1'in `insight-grid`'i. */
+.icgoru-izgarasi {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+/* Kurum grubu: V1'in `bank-group`'u. */
+.kurum-grubu {
+  margin-bottom: 1.1rem;
+  padding: 1.1rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 19px;
+  background: var(--zemin);
+}
+
+.kurum-basi {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.9rem;
+}
+
+.kurum-basi h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.kurum-basi p {
+  margin: 0;
+  color: var(--ikincil-metin);
+  font-size: 0.7rem;
+}
+
+@media (max-width: 1024px) {
+  .icgoru-izgarasi {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero {
+    flex-direction: column;
+    padding: 1.2rem;
+  }
+}
