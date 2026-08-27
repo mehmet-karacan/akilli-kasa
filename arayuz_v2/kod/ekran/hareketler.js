@@ -5,6 +5,14 @@
  * imleci kullanir. Sayfa numarasi hesaplanmaz: araya yeni satir
  * girdiginde numaralar kayar ve kullanici bir hareketi hic gormeden
  * gecebilir.
+ *
+ * Filtre cubugu V1'in `period-bar`'indan tasindi. Yalniz UCUN GERCEKTEN
+ * DESTEKLEDIGI uc alan var: urun, baslangic, bitis. V1'in kategori
+ * filtresi tasinmadi -- V2'nin hareket ucunda kategori YOK ve calismayan
+ * bir filtre, kullanicinin veriyi yanlis okumasina yol acar.
+ *
+ * Tarih filtresinin ALT SINIRI YOKTUR (kural A-07): kanit 2022'ye kadar
+ * gider ve daha eski bir donem istenirse istek reddedilmez.
  */
 
 import { getir } from "../api/istemci.js";
@@ -20,15 +28,99 @@ export async function hareketlerCiz(kap, secenekler = {}) {
   baslik.textContent = "Hareketler";
   kap.append(baslik);
 
-  const liste = document.createElement("div");
-  kap.append(liste);
+  const durum = {
+    imlec: null,
+    urun: secenekler.urun || null,
+    baslangic: null,
+    bitis: null,
+  };
 
-  const durum = { imlec: null, urun: secenekler.urun || null };
+  const liste = document.createElement("div");
+  kap.append(await filtreCubugu(durum, liste), liste);
   await sayfaYukle(liste, durum, true);
 }
 
+async function filtreCubugu(durum, liste) {
+  const form = document.createElement("form");
+  form.className = "filtre-cubugu";
+
+  const urunAlani = document.createElement("select");
+  urunAlani.id = "filtre-urun";
+  const hepsi = document.createElement("option");
+  hepsi.value = "";
+  hepsi.textContent = "Tum urunler";
+  urunAlani.append(hepsi);
+  for (const urun of await urunSecenekleri()) {
+    const secenek = document.createElement("option");
+    secenek.value = urun.uuid;
+    secenek.textContent = urun.gorunen_ad;
+    secenek.selected = urun.uuid === durum.urun;
+    urunAlani.append(secenek);
+  }
+  form.append(etiketle("filtre-urun", "Urun"), urunAlani);
+
+  const baslangic = tarihAlani(form, "filtre-baslangic", "Baslangic");
+  const bitis = tarihAlani(form, "filtre-bitis", "Bitis");
+
+  const dugme = document.createElement("button");
+  dugme.type = "submit";
+  dugme.className = "dugme";
+  dugme.textContent = "Uygula";
+  form.append(dugme);
+
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    durum.urun = urunAlani.value || null;
+    durum.baslangic = baslangic.value || null;
+    durum.bitis = bitis.value || null;
+    durum.imlec = null;
+    await sayfaYukle(liste, durum, true);
+  });
+  return form;
+}
+
+/**
+ * Urun secenekleri.
+ *
+ * Urun listesi alinamazsa filtre cubugu YINE de cizilir: tarih
+ * filtreleri urun listesinden bagimsizdir ve bir ucun sessizce
+ * bosalmasi butun ekrani goturmemelidir.
+ */
+async function urunSecenekleri() {
+  try {
+    const veri = await getir(UCLAR.urunler());
+    return veri.urunler;
+  } catch {
+    return [];
+  }
+}
+
+function etiketle(kimlik, metin) {
+  const etiket = document.createElement("label");
+  etiket.htmlFor = kimlik;
+  etiket.textContent = metin;
+  return etiket;
+}
+
+/** E-08: Butun form alanlarinin <label> bagi vardir. */
+function tarihAlani(form, kimlik, metin) {
+  const alan = document.createElement("input");
+  alan.id = kimlik;
+  alan.type = "date";
+  form.append(etiketle(kimlik, metin), alan);
+  return alan;
+}
+
 async function sayfaYukle(liste, durum, ilk) {
-  const veri = await getir(UCLAR.hareketler({ cursor: durum.imlec, urun: durum.urun, limit: 50 }));
+  const veri = await getir(
+    UCLAR.hareketler({
+      cursor: durum.imlec,
+      urun: durum.urun,
+      baslangic: durum.baslangic,
+      bitis: durum.bitis,
+      limit: 50,
+    }),
+  );
   tazelikCubuguCiz(veri.veri_tazeligi);
 
   if (ilk) {

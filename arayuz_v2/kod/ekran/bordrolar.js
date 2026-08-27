@@ -8,7 +8,7 @@
 
 import { getir } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
-import { paraBicimle } from "../yardimci/bicimleme.js";
+import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
 
 const AY_ADLARI = [
@@ -39,57 +39,52 @@ export async function bordrolarCiz(kap) {
   kap.append(ozet);
 
   const detay = document.createElement("div");
-  kap.append(tabloOlustur(veri.bordrolar, detay));
-  kap.append(detay);
+  const liste = document.createElement("div");
+  liste.className = "bordro-listesi";
+  for (const bordro of veri.bordrolar) {
+    liste.append(bordroKarti(bordro, detay));
+  }
+  kap.append(liste, detay);
 }
 
-function tabloOlustur(bordrolar, detayKabi) {
-  const kabi = document.createElement("div");
-  kabi.className = "tablo-kabi";
-  const tablo = document.createElement("table");
+/**
+ * Bordro karti: V1'in `.payroll-card`'i.
+ *
+ * Net odenen sag ustte ve buyuk; belgenin bildirdigi toplam odur.
+ * Kalem toplami ile bu deger BIRBIRINDEN TURETILMEZ -- 44 bordronun
+ * hicbirinde aritmetik kimlik saglanmiyor ve fark gizlenmez.
+ */
+function bordroKarti(bordro, detayKabi) {
+  const kart = document.createElement("section");
+  kart.className = "bordro-karti";
 
-  const yazi = document.createElement("caption");
-  yazi.textContent = "Bordro donemleri";
-  tablo.append(yazi);
+  const bas = document.createElement("div");
+  bas.className = "bordro-basi";
 
-  const ust = document.createElement("thead");
-  const baslikSatiri = document.createElement("tr");
-  for (const ad of ["Donem", "Brut", "Net", "Kalem", ""]) {
-    const hucre = document.createElement("th");
-    hucre.scope = "col";
-    hucre.textContent = ad;
-    baslikSatiri.append(hucre);
-  }
-  ust.append(baslikSatiri);
-  tablo.append(ust);
+  const solKutu = document.createElement("div");
+  const baslik = document.createElement("h3");
+  baslik.textContent = `${AY_ADLARI[bordro.donem_ayi - 1]} ${bordro.donem_yili}`;
+  const alt = document.createElement("p");
+  alt.textContent = `${bordro.kalem_sayisi} kalem`;
+  solKutu.append(baslik, alt);
 
-  const govde = document.createElement("tbody");
-  for (const bordro of bordrolar) {
-    govde.append(satirOlustur(bordro, detayKabi));
-  }
-  tablo.append(govde);
-  kabi.append(tablo);
-  return kabi;
-}
+  const net = document.createElement("div");
+  net.className = "bordro-neti";
+  const etiket = document.createElement("span");
+  etiket.textContent = "Net odenen";
+  const deger = document.createElement("strong");
+  deger.className = "yon-artis";
+  deger.textContent = paraBicimle(bordro.net_odenen, bordro.para_birimi);
+  net.append(etiket, deger);
 
-function satirOlustur(bordro, detayKabi) {
-  const satir = document.createElement("tr");
-  satir.append(hucre("Donem", `${AY_ADLARI[bordro.donem_ayi - 1]} ${bordro.donem_yili}`));
+  bas.append(solKutu, net);
+  kart.append(bas);
 
-  const brut = hucre("Brut", paraBicimle(bordro.brut_kazanc, bordro.para_birimi));
-  brut.className = "sayi";
-  satir.append(brut);
+  kart.append(bordroSatiri("Brut kazanc", paraBicimle(bordro.brut_kazanc, bordro.para_birimi)));
+  kart.append(
+    bordroSatiri("Odeme tarihi", bordro.odeme_tarihi ? tarihBicimle(bordro.odeme_tarihi) : "—"),
+  );
 
-  const net = hucre("Net", paraBicimle(bordro.net_odenen, bordro.para_birimi));
-  net.className = "sayi yon-artis";
-  satir.append(net);
-
-  const kalem = hucre("Kalem", String(bordro.kalem_sayisi));
-  kalem.className = "sayi";
-  satir.append(kalem);
-
-  const dugmeHucresi = document.createElement("td");
-  dugmeHucresi.dataset.baslik = "Detay";
   const dugme = document.createElement("button");
   dugme.type = "button";
   dugme.className = "dugme";
@@ -101,8 +96,18 @@ function satirOlustur(bordro, detayKabi) {
     duyur(`${detay.kalemler.length} bordro kalemi yuklendi.`);
     detayKabi.scrollIntoView({ block: "nearest" });
   });
-  dugmeHucresi.append(dugme);
-  satir.append(dugmeHucresi);
+  kart.append(dugme);
+  return kart;
+}
+
+function bordroSatiri(etiket, deger) {
+  const satir = document.createElement("div");
+  satir.className = "bordro-satiri";
+  const sol = document.createElement("span");
+  sol.textContent = etiket;
+  const sag = document.createElement("b");
+  sag.textContent = deger;
+  satir.append(sol, sag);
   return satir;
 }
 

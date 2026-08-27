@@ -199,3 +199,153 @@
     white-space: normal;
   }
 }
+
+/* Urun karti: V1'in `.product-card`'i. */
+.urun-izgarasi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+.urun-karti {
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 16px;
+  background: var(--yuzey);
+  box-shadow: var(--golge-kart);
+}
+
+.urun-karti-basi {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.urun-karti h3 {
+  margin: 0 0 0.2rem;
+  font-size: 0.95rem;
+}
+
+.urun-turu {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--ikincil-metin);
+  font: 700 0.58rem/1.2 var(--govde-yazi);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.urun-olculeri {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.urun-olcusu {
+  min-width: 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--cizgi);
+}
+
+.urun-olcusu span {
+  display: block;
+  color: var(--ikincil-metin);
+  font-size: 0.56rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.urun-olcusu b {
+  display: block;
+  overflow: hidden;
+  margin-top: 0.25rem;
+  font: 700 0.7rem/1.3 var(--tek-aralik);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Bordro karti: V1'in `.payroll-card`'i. */
+.bordro-listesi {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.bordro-karti {
+  padding: 1.25rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 18px;
+  background: var(--yuzey);
+  box-shadow: var(--golge-kart);
+}
+
+.bordro-basi {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.bordro-basi h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1rem;
+}
+
+.bordro-basi p {
+  margin: 0;
+  color: var(--ikincil-metin);
+  font-size: 0.68rem;
+}
+
+.bordro-neti {
+  text-align: right;
+}
+
+.bordro-neti span {
+  display: block;
+  color: var(--ikincil-metin);
+  font-size: 0.6rem;
+}
+
+.bordro-neti strong {
+  display: block;
+  margin-top: 0.2rem;
+  font: 650 1.05rem/1.2 var(--tek-aralik);
+}
+
+.bordro-satiri {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--cizgi);
+  font-size: 0.7rem;
+}
+
+.bordro-satiri:first-of-type {
+  border-top: 0;
+}
+
+.bordro-satiri b {
+  font-family: var(--tek-aralik);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .urun-izgarasi {
+    grid-template-columns: 1fr;
+  }
+
+  .urun-olculeri {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .bordro-basi {
+    display: grid;
+  }
+
+  .bordro-neti {
+    text-align: left;
+  }
+}

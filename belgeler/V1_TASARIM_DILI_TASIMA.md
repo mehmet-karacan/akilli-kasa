@@ -1,8 +1,8 @@
 # V1 Tasarım Dilinin V2'ye Taşınması
 
-**Durum: tasarım dili + ikon seti + hareket satırı tamam; kalan ekran
-yerleşimleri sürüyor. Ölçülen kapsama: V2 CSS 20.694 bayt / V1 41.880 bayt
-(%49), ikon 21/21 (2026-08-27).**
+**Durum: tasarım dili, ikon seti, hareket satırı, filtre çubuğu, ürün ve
+bordro kartları tamam; altı ekran kaldı. Ölçülen kapsama: V2 CSS
+(%55: 23.170/41.880), ikon 21/21 (2026-08-27).**
 
 Bu belge yarıda kalan işi kurtarmak içindir. Her satır tek bir iştir ve
 tamamlandığında burada işaretlenir. Kontrol listesi bölüm 6'dadır.
@@ -234,11 +234,11 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 ### T7 — Ekran yerleşimleri
 
 - [x] T7.1 `genel-bakis` ölçü ızgarasına geçti
-- [~] T7.2 `hareketler` liste düzenine geçti; **filtre çubuğu bekliyor**
-      (`.filtre-cubugu` stili hazır, ekranda filtre alanı yok)
-- [ ] T7.3 `finansal-urunler` ürün kartı ızgarasına geçti
+- [x] T7.2 `hareketler` liste düzeni + filtre çubuğu (ürün, başlangıç, bitiş —
+      üçü de API'de destekli; kategori filtresi veri olmadığı için yok)
+- [x] T7.3 `finansal-urunler` ürün kartı ızgarasına geçti (ikon + tür + 3 ölçü)
 - [ ] T7.4 `urun-detay` bölümlü panel düzenine geçti
-- [ ] T7.5 `bordrolar` bordro kartı düzenine geçti
+- [x] T7.5 `bordrolar` bordro kartı düzenine geçti (tablo → kart; net sağ üstte)
 - [ ] T7.6 `kisi-borclari` borç kartı + olay listesi düzenine geçti
 - [ ] T7.7 `yaklasan-odemeler` ve `takvim` düzeni
 - [ ] T7.8 `yukumluluklar` düzeni
