@@ -1,6 +1,8 @@
 # V1 Tasarım Dilinin V2'ye Taşınması
 
-**Durum: T1–T6 ve T7.1 tamam; kalan ekran yerleşimleri sürüyor (2026-08-27).**
+**Durum: tasarım dili + ikon seti + hareket satırı tamam; kalan ekran
+yerleşimleri sürüyor. Ölçülen kapsama: V2 CSS 20.694 bayt / V1 41.880 bayt
+(%49), ikon 21/21 (2026-08-27).**
 
 Bu belge yarıda kalan işi kurtarmak içindir. Her satır tek bir iştir ve
 tamamlandığında burada işaretlenir. Kontrol listesi bölüm 6'dadır.
@@ -213,10 +215,13 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 - [x] T4.5 Rozet ve etiket görünümü V1 diline getirildi
 - [x] T4.6 Boş durum kesik çerçeveli desene geçti
 - [x] T4.7 Düğme ve form alanı görünümü taşındı (odak halkası korunarak)
+- [x] T4.8 V1'in 21 çizgi ikonu taşındı (`bilesen/ikon.js`, innerHTML'siz)
+- [x] T4.9 Marka işareti ve ölçü kartları ikonlu
+- [x] T4.10 Giriş bloğu (`hero`) eklendi
 
 ### T5 — Liste ve tablo yoğunluğu
 
-- [x] T5.1 Hareket tablosu satır yoğunluğu ve tipografisi V1 diline getirildi
+- [x] T5.1 Hareket satırı V1 diline geçti: ikon rozeti + iki satırlı metin + mono tutar
 - [x] T5.2 Tutar sütunu utility fontla ve yön rengiyle gösterildi
 - [x] T5.3 Mobil kart düzeni korunarak V1 satır dili uygulandı (RS-03)
 
@@ -229,7 +234,8 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 ### T7 — Ekran yerleşimleri
 
 - [x] T7.1 `genel-bakis` ölçü ızgarasına geçti
-- [ ] T7.2 `hareketler` filtre çubuğu + liste düzenine geçti
+- [~] T7.2 `hareketler` liste düzenine geçti; **filtre çubuğu bekliyor**
+      (`.filtre-cubugu` stili hazır, ekranda filtre alanı yok)
 - [ ] T7.3 `finansal-urunler` ürün kartı ızgarasına geçti
 - [ ] T7.4 `urun-detay` bölümlü panel düzenine geçti
 - [ ] T7.5 `bordrolar` bordro kartı düzenine geçti
@@ -272,6 +278,29 @@ değerleri taşınmadı; taşınan, V1'in o kırılımlarda yaptığı iştir.
 
 **Sınıf adları taşınmadı.** V1 İngilizce ve sunumsal (`.kpi`, `.panel`),
 V2 Türkçe ve semantiktir (`.olcu-karti`, `.kart`). Taşınan görünümdür.
+
+---
+
+## 6.2 V2 API'sinde karşılığı olmadığı için taşınamayanlar
+
+Bunlar tasarım eksiği değildir; veri yoktur. Taşınmaları için önce uç
+gerekir.
+
+| V1'deki | Gereken veri | Durum |
+|---|---|---|
+| Donut grafik (kategori dağılımı) | kategori kırılımı | `/dashboard` dönmüyor |
+| Nakit akış grafiği | aylık gelir/gider serisi | uç yok |
+| Hareket satırındaki kategori hapı | `hareket.kategori` | alan yok |
+| Kategori paneli ve filtresi | kategori listesi + eşleme | uç yok |
+
+`kategori` ve `kategori_esleme_kurali` tabloları V2 şemasında **var**;
+eksik olan API yüzeyi. Kategori uçları yazıldığında bu dört öğe de
+tasarım tarafında hazır bileşenlerle karşılanabilir.
+
+Hareket satırının ikonu bu yüzden kategoriden değil, **bilinenden**
+türetiliyor: olay türü TRANSFER ise `transfer`, değilse yöne göre
+`income`/`expense`. Uydurulmuş bir kategori ikonu, olmayan bir
+sınıflandırmayı varmış gibi gösterirdi.
 
 ---
 

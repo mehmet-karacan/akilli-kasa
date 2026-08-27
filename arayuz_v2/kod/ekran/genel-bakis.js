@@ -11,6 +11,7 @@ import { getir } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
+import { ikonOlustur } from "../bilesen/ikon.js";
 
 export async function genelBakisCiz(kap) {
   const veri = await getir(UCLAR.dashboard({}));
@@ -19,18 +20,21 @@ export async function genelBakisCiz(kap) {
   kap.textContent = "";
   const bas = tarihBicimle(veri.donem.baslangic);
   const bit = tarihBicimle(veri.donem.bitis);
-  kap.append(bolumBasligi("Genel Bakis", `${bas} – ${bit}`));
+  kap.append(
+    giris("Genel Bakis", `${bas} – ${bit} donemi. Hesaplanamayan degerler ` +
+      "gerekcesiyle birlikte gosterilir; bos birakilmaz."),
+  );
 
   const izgara = document.createElement("div");
   izgara.className = "olcu-izgarasi";
   const varlik = veri.varlik_ozeti;
   const donem = veri.donem_ozeti;
   izgara.append(
-    olcuKarti("Toplam Varlik", varlik.toplam_varlik, varlik.para_birimi, "₺", null),
-    olcuKarti("Toplam Borc", varlik.toplam_borc, varlik.para_birimi, "!", "olumsuz"),
-    olcuKarti("Net Varlik", varlik.net_varlik, varlik.para_birimi, "=", null),
-    olcuKarti("Donem Geliri", donem.donem_geliri, donem.para_birimi, "+", "olumlu"),
-    olcuKarti("Donem Gideri", donem.donem_gideri, donem.para_birimi, "−", "olumsuz"),
+    olcuKarti("Toplam Varlik", varlik.toplam_varlik, varlik.para_birimi, "bank", null),
+    olcuKarti("Toplam Borc", varlik.toplam_borc, varlik.para_birimi, "card", "olumsuz"),
+    olcuKarti("Net Varlik", varlik.net_varlik, varlik.para_birimi, "finance", null),
+    olcuKarti("Donem Geliri", donem.donem_geliri, donem.para_birimi, "income", "olumlu"),
+    olcuKarti("Donem Gideri", donem.donem_gideri, donem.para_birimi, "expense", "olumsuz"),
   );
   kap.append(izgara);
 
@@ -50,16 +54,19 @@ export async function genelBakisCiz(kap) {
   }
 }
 
-/** Bolum basligi: ad ustte, kapsam altta. */
-function bolumBasligi(ad, altBaslik) {
-  const bolum = document.createElement("div");
-  bolum.className = "bolum-basligi";
+/** Giris blogu: V1'in `hero`'su. Ad ustte, kapsam altta. */
+function giris(ad, altBaslik) {
+  const bolum = document.createElement("section");
+  bolum.className = "hero";
   const kutu = document.createElement("div");
+  const etiket = document.createElement("p");
+  etiket.className = "ust-etiket";
+  etiket.textContent = "PANO";
   const baslik = document.createElement("h2");
   baslik.textContent = ad;
   const alt = document.createElement("p");
   alt.textContent = altBaslik;
-  kutu.append(baslik, alt);
+  kutu.append(etiket, baslik, alt);
   bolum.append(kutu);
   return bolum;
 }
@@ -78,7 +85,7 @@ function olcuKarti(baslik, deger, paraBirimi, simge, ton) {
   const isaret = document.createElement("span");
   isaret.className = "olcu-simgesi";
   isaret.setAttribute("aria-hidden", "true");
-  isaret.textContent = simge;
+  isaret.append(ikonOlustur(simge));
 
   const etiket = document.createElement("p");
   etiket.className = "olcu-etiketi";

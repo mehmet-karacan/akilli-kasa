@@ -1,0 +1,201 @@
+/* Liste, satir ve ikon dili.
+
+   `bilesen.css` 389 satira ulasmisti ve F-02 siniri 400'dur; bilesen
+   dilinin liste tarafi buraya ayrildi. Dosyayi bolmek, siniri
+   yukseltmekten iyidir: sinir tam da dosyanin okunamaz hale gelmesini
+   engellemek icin var. */
+
+.cizgi-ikon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Satir basi ikon rozeti: V1'in `.tx-icon`'u. */
+.ikon-rozeti {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--mercan-yumusak);
+  border-radius: 11px;
+  color: var(--mercan);
+  background: var(--mercan-yumusak);
+}
+
+.ikon-rozeti.artis {
+  border-color: var(--yesil-yumusak);
+  color: var(--yesil);
+  background: var(--yesil-yumusak);
+}
+
+.ikon-rozeti.notr {
+  border-color: var(--mavi-yumusak);
+  color: var(--mavi);
+  background: var(--mavi-yumusak);
+}
+
+.olcu-simgesi .cizgi-ikon,
+.marka-isareti .cizgi-ikon {
+  width: 20px;
+  height: 20px;
+}
+
+.marka-isareti .cizgi-ikon {
+  stroke-width: 2;
+}
+
+/* Hareket satiri: V1'in liste yogunlugu, tablo semantigi korunarak.
+   Tabloyu div'lere cevirmek `<caption>` ve `<th scope>`'u kaybettirirdi
+   (E-06); kaybedilen sey gorunmez ama ekran okuyucuda tablo baslikla
+   birlikte okunmaz olurdu. */
+.hareket-tablosu td {
+  border-bottom: 0;
+  border-top: 1px solid var(--cizgi);
+  padding: 0.55rem 0.5rem;
+  vertical-align: middle;
+}
+
+.hareket-tablosu tbody tr:first-child td {
+  border-top: 0;
+}
+
+.hareket-tablosu .ikon-hucresi {
+  width: 34px;
+  padding-right: 0;
+}
+
+.hareket-satiri {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.hareket-satiri .ikon-rozeti {
+  flex: 0 0 auto;
+}
+
+.hareket-metni {
+  min-width: 0;
+}
+
+.hareket-basligi {
+  display: block;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hareket-alt {
+  display: block;
+  margin-top: 0.15rem;
+  overflow: hidden;
+  color: var(--ikincil-metin);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hareket-tablosu .aciklama-hucresi {
+  max-width: 0;
+  width: 60%;
+}
+
+/* Hap etiket: V1'in `.tx-category`'si. */
+.hap-etiket {
+  display: inline-block;
+  max-width: 145px;
+  overflow: hidden;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 999px;
+  color: var(--ikincil-metin);
+  background: var(--zemin);
+  font-size: 0.62rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Hero: V1 genel bakisinin giris blogu. */
+.hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.1rem;
+  padding: 1.6rem 1.7rem;
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yuvarlak);
+  background: var(--yuzey);
+  box-shadow: var(--golge-kart);
+}
+
+.hero h2 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+
+.hero p {
+  margin: 0;
+  color: var(--ikincil-metin);
+  font-size: 0.82rem;
+  max-width: 46ch;
+}
+
+/* Filtre cubugu: V1'in `.period-bar`'i. */
+.filtre-cubugu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 16px;
+  background: var(--serit-zemin);
+  box-shadow: 0 7px 22px rgb(27 49 83 / 5%);
+  backdrop-filter: blur(14px);
+}
+
+.filtre-cubugu label {
+  margin: 0 0 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.62rem;
+}
+
+.filtre-cubugu input,
+.filtre-cubugu select {
+  max-width: none;
+  min-height: 40px;
+  background: var(--yuzey);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    flex-direction: column;
+    padding: 1.2rem;
+  }
+
+  .hareket-tablosu .ikon-hucresi,
+  .hareket-tablosu .hap-etiket {
+    display: none;
+  }
+
+  .hareket-tablosu .aciklama-hucresi {
+    max-width: none;
+    width: auto;
+  }
+
+  .hareket-basligi {
+    white-space: normal;
+  }
+}

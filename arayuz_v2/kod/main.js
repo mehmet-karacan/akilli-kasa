@@ -7,6 +7,7 @@
  */
 
 import { ApiHatasi } from "./api/istemci.js";
+import { ikonOlustur } from "./bilesen/ikon.js";
 import { belgeMerkeziCiz } from "./ekran/belge-merkezi.js";
 import { genelBakisCiz } from "./ekran/genel-bakis.js";
 import { hareketlerCiz } from "./ekran/hareketler.js";
@@ -132,7 +133,15 @@ function modaliBagla() {
 }
 
 window.addEventListener("hashchange", yonlendir);
+function markayiCiz() {
+  const isaret = document.getElementById("marka-isareti");
+  if (isaret && isaret.childElementCount === 0) {
+    isaret.append(ikonOlustur("finance"));
+  }
+}
+
 window.addEventListener("DOMContentLoaded", () => {
+  markayiCiz();
   temayiBagla();
   kisayollariBagla();
   modaliBagla();

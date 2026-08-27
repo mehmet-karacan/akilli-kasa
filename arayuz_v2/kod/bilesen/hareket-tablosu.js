@@ -1,17 +1,25 @@
 /**
  * Hareket tablosu.
  *
+ * Duzen V1'in liste satirindan tasindi: ikon, iki satirli ana metin,
+ * sagda tek aralikli tutar. V1 bunu `div`lerle kuruyordu; burada tablo
+ * KALIYOR, cunku `<caption>` ve `<th scope>` ekran okuyucuda sutun
+ * basligini hucreye baglar (E-06). Gorunum tasinabilir, semantik
+ * bedavaya harcanmaz.
+ *
+ * Tarih, urun ve yon artik ayri sutun degil, aciklamanin alt satiri.
+ * V1 de boyle yapiyor: bir satirda dort sutun telefonda okunmaz.
+ *
  * Kural F-05: DOM'a `innerHTML` ile metin YAZILMAZ. Aciklama alanlari
  * banka belgelerinden gelir ve isyeri adi her turlu karakteri
  * icerebilir; `textContent` kullanmak bunu bastan imkansiz kilar.
- *
- * E-06: Tabloda `<caption>` ve `<th scope>` bulunur.
  */
 
 import { paraBicimle, tarihBicimle, yonMetni, zamanBicimle } from "../yardimci/bicimleme.js";
+import { ikonOlustur } from "./ikon.js";
 import { kaynakNiteligiRozeti } from "./kalite-rozeti.js";
 
-const BASLIKLAR = ["Tarih", "Aciklama", "Urun", "Yon", "Tutar", "Kanit"];
+const BASLIKLAR = ["Hareket", "Tutar", "Kanit"];
 
 export function hareketTablosuCiz(hareketler, { baslik, kanitAcildi }) {
   const kap = document.createElement("div");
@@ -45,24 +53,31 @@ export function hareketTablosuCiz(hareketler, { baslik, kanitAcildi }) {
   return kap;
 }
 
+/**
+ * Satirin ikonu BILINENDEN turetilir.
+ *
+ * V1 ikonu kategoriden secerdi; V2'nin hareket ucunda kategori alani
+ * YOK. Uydurulmus bir kategori ikonu, olmayan bir siniflandirmayi
+ * varmis gibi gosterirdi. Burada yalniz olay turu ve yon kullanilir.
+ */
+function ikonAdi(hareket, ayak) {
+  if (hareket.olay_turu === "TRANSFER") {
+    return "transfer";
+  }
+  return ayak.yon === "+" ? "income" : "expense";
+}
+
 function satirOlustur(hareket, kanitAcildi) {
   const satir = document.createElement("tr");
   const ayak = hareket.ayak || {};
+  const artis = ayak.yon === "+";
 
-  satir.append(hucre("Tarih", tarihMetni(hareket)));
+  satir.append(hareketHucresi(hareket, ayak, artis));
 
-  const aciklamaHucresi = hucre("Aciklama", hareket.aciklama || "—");
-  const rozet = kaynakNiteligiRozeti(hareket.kaynak_niteligi);
-  if (rozet) {
-    aciklamaHucresi.append(" ", rozet);
-  }
-  satir.append(aciklamaHucresi);
-
-  satir.append(hucre("Urun", ayak.urun ? ayak.urun.gorunen_ad : "—"));
-  satir.append(hucre("Yon", yonMetni(ayak.yon)));
-
-  const tutarHucresi = hucre("Tutar", paraBicimle(ayak.tutar, ayak.para_birimi));
-  tutarHucresi.className = ayak.yon === "+" ? "sayi yon-artis" : "sayi yon-azalis";
+  const tutarHucresi = document.createElement("td");
+  tutarHucresi.dataset.baslik = "Tutar";
+  tutarHucresi.className = artis ? "sayi yon-artis" : "sayi yon-azalis";
+  tutarHucresi.textContent = paraBicimle(ayak.tutar, ayak.para_birimi);
   satir.append(tutarHucresi);
 
   const kanitHucresi = document.createElement("td");
@@ -78,15 +93,46 @@ function satirOlustur(hareket, kanitAcildi) {
   return satir;
 }
 
+function hareketHucresi(hareket, ayak, artis) {
+  const hucre = document.createElement("td");
+  hucre.dataset.baslik = "Hareket";
+  hucre.className = "aciklama-hucresi";
+
+  const sarmal = document.createElement("div");
+  sarmal.className = "hareket-satiri";
+
+  const rozet = document.createElement("span");
+  rozet.className = artis ? "ikon-rozeti artis" : "ikon-rozeti";
+  if (hareket.olay_turu === "TRANSFER") {
+    rozet.className = "ikon-rozeti notr";
+  }
+  rozet.append(ikonOlustur(ikonAdi(hareket, ayak)));
+
+  const metin = document.createElement("div");
+  metin.className = "hareket-metni";
+
+  const ust = document.createElement("b");
+  ust.className = "hareket-basligi";
+  ust.textContent = hareket.aciklama || "—";
+
+  const alt = document.createElement("span");
+  alt.className = "hareket-alt";
+  const urun = ayak.urun ? ayak.urun.gorunen_ad : "—";
+  alt.textContent = `${tarihMetni(hareket)} • ${urun} • ${yonMetni(ayak.yon)}`;
+
+  metin.append(ust, alt);
+  sarmal.append(rozet, metin);
+  hucre.append(sarmal);
+
+  const rozetNitelik = kaynakNiteligiRozeti(hareket.kaynak_niteligi);
+  if (rozetNitelik) {
+    hucre.append(" ", rozetNitelik);
+  }
+  return hucre;
+}
+
 function tarihMetni(hareket) {
   const saat = zamanBicimle(hareket.olay_zamani);
   const tarih = tarihBicimle(hareket.olay_tarihi);
   return saat ? `${tarih} ${saat}` : tarih;
-}
-
-function hucre(baslik, metin) {
-  const td = document.createElement("td");
-  td.dataset.baslik = baslik;
-  td.textContent = metin;
-  return td;
 }
