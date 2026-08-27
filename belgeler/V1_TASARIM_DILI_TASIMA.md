@@ -265,7 +265,8 @@ Her madde tek iştir. Tamamlananın kutusu işaretlenir ve commit'i yazılır.
 - [x] T9.7 Ekrandaki bütün metinler Türkçe karakterle yazıldı
 - [x] T9.8 API'nin ekrana bastığı metinler (kapı notu, kapsam gerekçesi) Türkçeleştirildi
 - [x] T9.9 Maskeli referanslar bölümü kaldırıldı
-- [ ] T9.10 V1'in grafikleri — kategori uçları yazılmadan yapılamaz
+- [x] T9.10 Nakit akış grafiği taşındı (`/api/v2/aylik-akis` + `bilesen/akis-grafigi.js`)
+- [~] T9.11 Kategori dağılımı (donut) — **veri yok, ölçüldü**: aşağıya bakın
 
 ---
 
@@ -308,6 +309,35 @@ sonuç yine string dönüyor. Arayüzde toplama kaçınılmaz olduğunda bile
 on iki ekrana kopyalanacaktı; `bilesen/olcu.js` içinde tek yerde durur.
 Kopyalansaydı bir ölçünün yazı boyutu bir ekranda değişir, ötekilerde
 kalırdı — aynı sayı iki ekranda iki farklı şey gibi görünürdü.
+
+---
+
+## 6.4 Kategori dağılımı neden taşınamadı (ölçüldü, 2026-08-27)
+
+Donut grafiği için kategori kırılımı gerekiyordu. Uç yazmadan önce veri
+ölçüldü ve sonuç ikisini birden kapattı:
+
+```text
+V2     kategori tanimi 11   kategori esleme kurali 0
+       islem 1011           kategorili islem 0
+       isyeri 0             isyerili islem 0
+
+Legacy islem 1335           kategorili islem 0
+       kategori 0           kural 0
+```
+
+**Kategorileme hiçbir sistemde hiç doldurulmamış.** Bu bir V2 gerilemesi
+değildir; V1'in donut'u da boş veri üstünde duruyordu. Dolayısıyla V1
+kapanırken kaybedilen bir kategori verisi yok.
+
+Kategori dağılımı istenirse yapılacak iş bir grafik değil, bir
+**sınıflandırma yeteneğidir**: eşleme kuralları, işyeri çözümlemesi ve
+—bu projenin diğer kimlik kapıları gibi— kullanıcı onayı. Ayrı bir faz
+olarak ele alınmalıdır.
+
+Nakit akış grafiği ise gerçek veriye dayanıyor ve taşındı: 1011 işlem,
+8 ay. Serinin toplamı panonun dönem özetiyle **kuruşu kuruşuna** eşit ve
+bu bir test kapısı (`test_seri_toplami_panonun_donem_ozetine_esittir`).
 
 ---
 

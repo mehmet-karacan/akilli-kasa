@@ -15,6 +15,7 @@ import { degerSatiri, girisBlogu, olcuIzgarasi, paraOlcusu } from "../bilesen/ol
 import { donemAraligi } from "../durum/magaza.js";
 import { hareketTablosuCiz } from "../bilesen/hareket-tablosu.js";
 import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
+import { akisGrafigiCiz } from "../bilesen/akis-grafigi.js";
 
 export async function genelBakisCiz(kap) {
   const aralik = donemAraligi();
@@ -48,6 +49,7 @@ export async function genelBakisCiz(kap) {
   );
 
   kap.append(await icgoruIzgarasi(veri, aralik));
+  kap.append(await sonHareketler(aralik));
 
   if (donem.transfer_adayi_sayisi > 0) {
     kap.append(
@@ -82,33 +84,22 @@ async function icgoruIzgarasi(veri, aralik) {
   const sol = document.createElement("section");
   sol.className = "kart";
   const solBaslik = document.createElement("h3");
-  solBaslik.textContent = "Son hareketler";
+  solBaslik.textContent = "Aylık akış";
   sol.append(solBaslik);
 
   try {
-    const hareketler = await getir(
-      UCLAR.hareketler({ baslangic: aralik.baslangic, bitis: aralik.bitis, limit: 8 }),
+    const akis = await getir(
+      UCLAR.aylikAkis({ baslangic: aralik.baslangic, bitis: aralik.bitis }),
     );
-    if (hareketler.hareketler.length === 0) {
-      const bos = document.createElement("p");
-      bos.className = "bos-durum";
-      bos.textContent = "Bu dönemde hareket yok.";
-      sol.append(bos);
-    } else {
-      sol.append(
-        hareketTablosuCiz(hareketler.hareketler, {
-          baslik: "Dönemin son hareketleri",
-          kanitAcildi: async (uuid, tetikleyen) => {
-            const detay = await getir(UCLAR.hareket(uuid));
-            kanitPaneliniAc(detay, tetikleyen);
-          },
-        }),
-      );
-    }
+    sol.append(akisGrafigiCiz(akis));
+    const not = document.createElement("p");
+    not.className = "kapsam-notu";
+    not.textContent = akis.kapsam_notu;
+    sol.append(not);
   } catch {
     const uyari = document.createElement("p");
     uyari.className = "bos-durum";
-    uyari.textContent = "Hareketler yüklenemedi; panonun geri kalanı geçerlidir.";
+    uyari.textContent = "Aylık akış yüklenemedi; panonun geri kalanı geçerlidir.";
     sol.append(uyari);
   }
 
@@ -129,6 +120,43 @@ async function icgoruIzgarasi(veri, aralik) {
 
   izgara.append(sol, sag);
   return izgara;
+}
+
+/** Son hareketler: V1'de panonun altindaki liste paneli. */
+async function sonHareketler(aralik) {
+  const bolum = document.createElement("section");
+  bolum.className = "kart";
+  const baslik = document.createElement("h3");
+  baslik.textContent = "Son hareketler";
+  bolum.append(baslik);
+
+  try {
+    const veri = await getir(
+      UCLAR.hareketler({ baslangic: aralik.baslangic, bitis: aralik.bitis, limit: 8 }),
+    );
+    if (veri.hareketler.length === 0) {
+      const bos = document.createElement("p");
+      bos.className = "bos-durum";
+      bos.textContent = "Bu dönemde hareket yok.";
+      bolum.append(bos);
+      return bolum;
+    }
+    bolum.append(
+      hareketTablosuCiz(veri.hareketler, {
+        baslik: "Dönemin son hareketleri",
+        kanitAcildi: async (uuid, tetikleyen) => {
+          const detay = await getir(UCLAR.hareket(uuid));
+          kanitPaneliniAc(detay, tetikleyen);
+        },
+      }),
+    );
+  } catch {
+    const uyari = document.createElement("p");
+    uyari.className = "bos-durum";
+    uyari.textContent = "Hareketler yüklenemedi; panonun geri kalanı geçerlidir.";
+    bolum.append(uyari);
+  }
+  return bolum;
 }
 
 function kapsamNotu(metin) {

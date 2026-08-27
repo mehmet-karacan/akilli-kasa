@@ -421,6 +421,61 @@ class TestDashboard:
         assert cevap.status_code == 200
 
 
+class TestAylikAkis:
+    """Grafigin serisi ile panonun ozeti AYNI kaynaktan gelmelidir."""
+
+    DONEM = {"baslangic": "2026-01-01", "bitis": "2026-12-31"}
+
+    def test_seri_toplami_panonun_donem_ozetine_esittir(self, istemci: TestClient) -> None:
+        """Iki ekran ayni donem icin FARKLI sayi gosteremez.
+
+        Grafik ayri bir sorgudan beslenir; kurallari (transfer harici,
+        iptal gizli) panodan ayrisirsa kullanici hangisine inanacagini
+        bilemez. Esitlik iddia degil, olcum.
+        """
+
+        akis = istemci.get(f"{ONEK}/aylik-akis", params=self.DONEM).json()
+        pano = istemci.get(
+            f"{ONEK}/dashboard",
+            params={
+                "donem_baslangici": self.DONEM["baslangic"],
+                "donem_bitisi": self.DONEM["bitis"],
+            },
+        ).json()
+
+        gelir = sum((Decimal(ay["gelir"]) for ay in akis["aylar"]), Decimal("0"))
+        gider = sum((Decimal(ay["gider"]) for ay in akis["aylar"]), Decimal("0"))
+        assert str(gelir) == pano["donem_ozeti"]["donem_geliri"]
+        assert str(gider) == pano["donem_ozeti"]["donem_gideri"]
+
+    def test_iptal_islem_seriye_girmez(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/aylik-akis", params=self.DONEM).json()
+        assert len(govde["aylar"]) == 1
+        assert govde["aylar"][0]["ay"] == "2026-03"
+        assert govde["aylar"][0]["gider"] == "250.00"
+
+    def test_olcek_sunucudan_gelir(self, istemci: TestClient) -> None:
+        """Arayuz olcegi kendi hesaplasa parayi sayiya cevirmek zorunda kalirdi."""
+
+        govde = istemci.get(f"{ONEK}/aylik-akis", params=self.DONEM).json()
+        assert govde["en_yuksek"] == "250.00"
+        assert isinstance(govde["en_yuksek"], str)
+
+    def test_ters_aralik_reddedilir(self, istemci: TestClient) -> None:
+        cevap = istemci.get(
+            f"{ONEK}/aylik-akis",
+            params={"baslangic": "2026-12-01", "bitis": "2026-01-01"},
+        )
+        assert cevap.status_code == 400
+        assert cevap.json()["hata"]["kod"] == "GECERSIZ_TARIH_ARALIGI"
+
+    def test_alt_sinir_yoktur(self, istemci: TestClient) -> None:
+        """Kural A-07."""
+
+        cevap = istemci.get(f"{ONEK}/aylik-akis", params={"baslangic": "2019-01-01"})
+        assert cevap.status_code == 200
+
+
 class TestYaklasanOdemeler:
     """Vade projeksiyonunun API yuzeyi."""
 

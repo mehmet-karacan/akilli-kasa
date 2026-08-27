@@ -270,6 +270,96 @@ def _donemi_hesapla(oturum: Session, bas: date, bit: date) -> DonemOzeti:
     )
 
 
+class AyAkisi(V2Sema):
+    """Bir ayin gelir/gider akisi."""
+
+    ay: str
+    gelir: Para
+    gider: Para
+    net: Para
+
+
+class AylikAkis(V2Sema):
+    """Aylik nakit akisi ve olcek bilgisi.
+
+    `en_yuksek` cubuklarin olceklenmesi icindir. Olcek SUNUCUDAN gelir;
+    arayuz kendi olcegini hesaplasaydi para degerlerini sayiya cevirmek
+    zorunda kalirdi (kural A-04).
+    """
+
+    aylar: tuple[AyAkisi, ...]
+    para_birimi: str
+    en_yuksek: Para
+    kapsam_notu: str
+
+
+@router.get("/aylik-akis", response_model=AylikAkis)
+def aylik_akis(
+    oturum: Annotated[Session, Depends(v2_oturumu)],
+    baslangic: Annotated[date | None, Query()] = None,
+    bitis: Annotated[date | None, Query()] = None,
+) -> AylikAkis:
+    """Aylik gelir/gider serisini dondur.
+
+    Panonun donem ozetiyle AYNI kurali kullanir: transferler disarida
+    (K-05), iptal islemler gizli. Iki ekran ayni donem icin farkli sayi
+    gosterirse kullanici hangisine inanacagini bilemez.
+
+    Tarih araliginin ALT SINIRI YOKTUR (kural A-07).
+    """
+
+    if baslangic and bitis and bitis < baslangic:
+        raise ApiHatasi(
+            HataKodu.GECERSIZ_TARIH_ARALIGI,
+            "Bitis tarihi baslangictan once olamaz.",
+            durum_kodu=400,
+        )
+
+    ay_sutunu = func.to_char(Islem.olay_tarihi, "YYYY-MM").label("ay")
+    kosullar = [
+        Islem.durum.not_in(GIZLI_DURUMLAR),
+        Islem.olay_turu != "TRANSFER",
+    ]
+    if baslangic:
+        kosullar.append(Islem.olay_tarihi >= baslangic)
+    if bitis:
+        kosullar.append(Islem.olay_tarihi <= bitis)
+
+    sorgu = (
+        select(
+            ay_sutunu,
+            IslemAyagi.yon,
+            func.coalesce(func.sum(IslemAyagi.tutar), 0).label("tutar"),
+        )
+        .join(Islem, Islem.id == IslemAyagi.islem_id)
+        .where(*kosullar)
+        .group_by(ay_sutunu, IslemAyagi.yon)
+        .order_by(ay_sutunu)
+    )
+
+    toplamlar: dict[str, dict[str, Decimal]] = {}
+    for ay, yon, tutar in oturum.execute(sorgu):
+        kutu = toplamlar.setdefault(ay, {"+": Decimal("0"), "-": Decimal("0")})
+        kutu[yon] = Decimal(str(tutar or 0))
+
+    aylar = tuple(
+        AyAkisi(ay=ay, gelir=deger["+"], gider=deger["-"], net=deger["+"] - deger["-"])
+        for ay, deger in sorted(toplamlar.items())
+    )
+    en_yuksek = max((max(ay.gelir, ay.gider) for ay in aylar), default=Decimal("0"))
+
+    return AylikAkis(
+        aylar=aylar,
+        para_birimi="TRY",
+        en_yuksek=en_yuksek,
+        kapsam_notu=(
+            "Transferler seriye GİRMEZ (kural K-05); mutabakatı onaylanmamış "
+            "kart ödemeleri henüz transfer etiketi taşımadığı için gideri "
+            "yüksek gösterebilir. Etkinin büyüklüğü panoda ölçülür."
+        ),
+    )
+
+
 def _aday_tutari(oturum: Session, bas: date, bit: date) -> Decimal:
     """Onaylanmamis transfer adaylarinin donem icindeki cikis tutari."""
 
