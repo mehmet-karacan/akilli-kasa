@@ -16,6 +16,7 @@ import { ikonOlustur } from "../bilesen/ikon.js";
 import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
 import { girisBlogu } from "../bilesen/olcu.js";
+import { birimAdi } from "../yardimci/bicimleme.js";
 
 /** Urun turunun ikonu. Bilinmeyen tur `other` ikonuna duser. */
 const TUR_IKONU = {
@@ -31,11 +32,7 @@ export async function urunlerCiz(kap, { urunSecildi }) {
 
   kap.textContent = "";
   kap.append(
-    girisBlogu(
-      "ÜRÜN",
-      "Finansal Ürünler",
-      `${veri.urunler.length} ürün.`,
-    ),
+    girisBlogu("ÜRÜN", "Finansal Ürünler", `${veri.urunler.length} ürün`),
   );
 
   if (veri.urunler.length === 0) {
@@ -125,7 +122,7 @@ function urunKarti(urun, urunSecildi) {
   olculer.append(
     olcu("Kurum", urun.kurum.ad),
     olcu("Hareket", String(urun.hareket_sayisi)),
-    olcu("Birim", urun.para_birimi),
+    olcu("Birim", birimAdi(urun.para_birimi)),
   );
   kart.append(olculer);
 

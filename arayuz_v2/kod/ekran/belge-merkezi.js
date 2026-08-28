@@ -17,12 +17,7 @@ export async function belgeMerkeziCiz(kap) {
   kap.textContent = "";
 
   kap.append(
-    girisBlogu(
-      "KANIT",
-      "Belge Merkezi",
-      "Eski ayrıştırıcı sürümlerinin koşuları da görünür: kanıt zinciri " +
-        "yalnızca eklenir ve hangi koşunun canonical akışa girdiği gizlenmez.",
-    ),
+    girisBlogu("KANIT", "Belge Merkezi", null),
   );
 
   kap.append(durumOlculeri(veri));
@@ -77,7 +72,7 @@ function kosuSatiri(kosu) {
   const satir = document.createElement("tr");
   satir.append(hucre("Parser", kosu.isleyici_adi));
   satir.append(hucre("Sürüm", kosu.isleyici_surumu));
-  satir.append(hucre("Aile", kosu.belge_ailesi || "—"));
+  satir.append(hucre("Aile", kosu.belge_ailesi || "-"));
 
   const durumHucresi = document.createElement("td");
   durumHucresi.dataset.baslik = "Durum";

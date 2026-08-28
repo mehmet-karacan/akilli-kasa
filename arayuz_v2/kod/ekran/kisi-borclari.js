@@ -15,7 +15,13 @@
 import { getir, gonder } from "../api/istemci.js";
 import { UCLAR } from "../api/uclar.js";
 import { rozetOlustur } from "../bilesen/kalite-rozeti.js";
-import { oranBicimle, paraBicimle, paraTopla, tarihBicimle } from "../yardimci/bicimleme.js";
+import {
+  birimAdi,
+  oranBicimle,
+  paraBicimle,
+  paraTopla,
+  tarihBicimle,
+} from "../yardimci/bicimleme.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
 import {
   degerSatiri,
@@ -34,7 +40,7 @@ export async function kisiBorclariCiz(kap) {
   ]);
   kap.textContent = "";
 
-  kap.append(girisBlogu("KAPI", "Kişi Borçları", adayVerisi.kapi_notu));
+  kap.append(girisBlogu("BORÇ", "Kişi Borçları", null));
   kap.append(olculer(borclar, adayVerisi));
   kap.append(borcBolumu(borclar), adayBolumu(adayVerisi, bilinenKisiler(borclar), kap));
 }
@@ -53,7 +59,7 @@ function olculer(borclar, adayVerisi) {
     olcuKarti("Bekleyen kanıt", String(adayVerisi.atanmamis_borc), "search", "olumsuz"),
     olcuKarti("Borç olayı", String(olayToplam), "count", null),
     paraOlcusu(
-      "Kurulmuş borçların TRY karşılığı",
+      "Kurulmuş borçların TL karşılığı",
       borclar.length === 0 ? null : tryToplam,
       "TRY",
       "finance",
@@ -97,7 +103,7 @@ function borcBolumu(borclar) {
 
 function borcKarti(borc) {
   const kart = veriKarti({
-    baslik: `${borc.alacakli.gorunen_ad} alacaklı — ${borc.borclu.gorunen_ad} borçlu`,
+    baslik: `${borc.alacakli.gorunen_ad} alacaklı - ${borc.borclu.gorunen_ad} borçlu`,
     altBaslik: borc.durum.replace(/_/g, " "),
     ikon: "transfer",
     vurguEtiketi: "Toplam",
@@ -106,7 +112,7 @@ function borcKarti(borc) {
   });
 
   kart.append(
-    degerSatiri("TRY karşılığı", paraBicimle(borc.toplam_try)),
+    degerSatiri("TL karşılığı", paraBicimle(borc.toplam_try)),
     degerSatiri("Başlangıç", tarihBicimle(borc.baslangic_tarihi)),
     degerSatiri("Olay sayısı", String(borc.kullandirimlar.length)),
   );
@@ -139,7 +145,7 @@ function kullandirimTablosu(borc) {
 
   const ust = document.createElement("thead");
   const baslikSatiri = document.createElement("tr");
-  for (const ad of ["Tarih", "Miktar", "Kur", "TRY karşılığı", "Açıklama"]) {
+  for (const ad of ["Tarih", "Miktar", "Kur", "TL karşılığı", "Açıklama"]) {
     const hucre = document.createElement("th");
     hucre.scope = "col";
     hucre.textContent = ad;
@@ -166,10 +172,10 @@ function kullandirimSatiri(kullandirim, birim) {
   const kur = hucre("Kur", oranBicimle(kullandirim.kur));
   kur.className = "sayi";
   tr.append(kur);
-  const karsilik = hucre("TRY karşılığı", paraBicimle(kullandirim.try_karsiligi));
+  const karsilik = hucre("TL karşılığı", paraBicimle(kullandirim.try_karsiligi));
   karsilik.className = "sayi";
   tr.append(karsilik);
-  tr.append(hucre("Açıklama", kullandirim.aciklama || "—"));
+  tr.append(hucre("Açıklama", kullandirim.aciklama || "-"));
   return tr;
 }
 
@@ -200,7 +206,7 @@ function adayKarti(aday, sira, kisiler, kap) {
     baslik: aday.kaynak_gorunen_ad,
     altBaslik:
       `${aday.olay_sayisi} olay • ` +
-      `${tarihBicimle(aday.ilk_olay)} – ${tarihBicimle(aday.son_olay)}`,
+      `${tarihBicimle(aday.ilk_olay)} - ${tarihBicimle(aday.son_olay)}`,
     ikon: "search",
     vurguEtiketi: "Toplam",
     vurguDegeri: paraBicimle(aday.toplam_asil_miktar, aday.doviz_birimi),
@@ -214,7 +220,7 @@ function adayKarti(aday, sira, kisiler, kap) {
       aday.atanmis_mi ? "bilgi" : "uyari",
     ),
   );
-  kart.append(durum, degerSatiri("TRY karşılığı", paraBicimle(aday.toplam_try)));
+  kart.append(durum, degerSatiri("TL karşılığı", paraBicimle(aday.toplam_try)));
 
   if (!aday.atanmis_mi) {
     kart.append(atamaFormu(aday, sira, kisiler, kap));
@@ -226,18 +232,11 @@ function atamaFormu(aday, sira, kisiler, kap) {
   const form = document.createElement("form");
   const onek = `borc-${sira}`;
 
-  const uyari = document.createElement("p");
-  uyari.className = "kapsam-notu";
-  uyari.textContent =
-    "Kişi zaten listede varsa SEÇİN; aynı insan için ikinci bir kayıt açmak " +
-    "onun mali geçmişini ikiye böler.";
-  form.append(uyari);
-
-  const alacakli = tarafAlani(form, `${onek}-alacakli`, "Alacaklı — parayı VEREN taraf", kisiler);
-  const borclu = tarafAlani(form, `${onek}-borclu`, "Borçlu — parayı ALAN taraf", kisiler);
+  const alacakli = tarafAlani(form, `${onek}-alacakli`, "Alacaklı - parayı VEREN taraf", kisiler);
+  const borclu = tarafAlani(form, `${onek}-borclu`, "Borçlu - parayı ALAN taraf", kisiler);
 
   const birim = document.createElement("p");
-  birim.textContent = `Değer birimi: ${aday.doviz_birimi} (kanıttan)`;
+  birim.textContent = `Değer birimi: ${birimAdi(aday.doviz_birimi)}`;
   form.append(birim);
 
   const aciklama = alanOlustur(form, `${onek}-aciklama`, "Açıklama (isteğe bağlı)", false);

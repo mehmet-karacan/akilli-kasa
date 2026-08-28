@@ -24,11 +24,7 @@ export async function urunDetayCiz(kap, uuid) {
   kap.textContent = "";
 
   kap.append(
-    girisBlogu(
-      urun.urun_turu.replace(/_/g, " "),
-      urun.gorunen_ad,
-      `${urun.kurum.ad}`,
-    ),
+    girisBlogu(urun.urun_turu.replace(/_/g, " "), urun.gorunen_ad, urun.kurum.ad),
   );
 
   kap.append(ozetBolumu(urun));
@@ -87,15 +83,10 @@ async function krediBolumu(uuid) {
   bolum.append(baslik);
 
   const kredi = await getir(UCLAR.kredi(uuid));
-  const not = document.createElement("p");
-  not.className = "kapsam-notu";
-  not.textContent = kredi.kapsam_notu;
-  bolum.append(not);
-
   for (const plan of kredi.planlar) {
     const ozet = document.createElement("p");
     ozet.textContent =
-      `Revizyon ${plan.revizyon_no} (${plan.durum}) — ` +
+      `Revizyon ${plan.revizyon_no} (${plan.durum}) - ` +
       `${plan.listelenen_taksit}/${plan.toplam_taksit} taksit listelendi`;
     bolum.append(ozet);
   }

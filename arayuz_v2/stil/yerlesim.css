@@ -201,3 +201,115 @@
     font-size: 0.55rem;
   }
 }
+
+/* Detay izgarasi: V1'in `detail-grid`'i. Solda liste, sagda ozet. */
+.detay-izgarasi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 1rem;
+  align-items: start;
+}
+
+.detay-ozeti {
+  position: sticky;
+  top: 9rem;
+}
+
+.detay-ozeti h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+}
+
+@media (max-width: 1024px) {
+  .detay-izgarasi {
+    grid-template-columns: 1fr;
+  }
+
+  .detay-ozeti {
+    position: static;
+  }
+}
+
+/* Olcu karti: V1'in KPI'si. Simge + etiket + deger + yardimci metin. */
+.olcu-karti {
+  padding: 1.15rem 1.2rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 18px;
+  background: var(--yuzey);
+  box-shadow: var(--golge-kart);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.olcu-karti:hover {
+  box-shadow: var(--golge-kart-uzeri);
+}
+
+.olcu-simgesi {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 0.8rem;
+  border-radius: 11px;
+  color: var(--mavi);
+  background: var(--mavi-yumusak);
+  font: 700 0.85rem/1 var(--govde-yazi);
+}
+
+.olcu-karti.olumlu .olcu-simgesi {
+  color: var(--yesil);
+  background: var(--yesil-yumusak);
+}
+
+.olcu-karti.olumsuz .olcu-simgesi {
+  color: var(--mercan);
+  background: var(--mercan-yumusak);
+}
+
+/* V1'in olcu etiketi, adin solunda kucuk renkli bir kare tasir. */
+.olcu-etiketi {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ikincil-metin);
+  font: 700 0.75rem/1.2 var(--govde-yazi);
+}
+
+.olcu-etiketi::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 3px;
+  background: var(--mavi);
+}
+
+.olcu-karti.olumlu .olcu-etiketi::before {
+  background: var(--yesil);
+}
+
+.olcu-karti.olumsuz .olcu-etiketi::before {
+  background: var(--mercan);
+}
+
+.olcu-notu {
+  color: var(--ikincil-metin);
+  font-size: 0.7rem;
+}
+
+/* Hesaplanamayan deger, bir SAYIYA benzemez. */
+.buyuk-deger.hesaplanamadi {
+  color: var(--ikincil-metin);
+  font: 600 0.95rem/1.3 var(--govde-yazi);
+  letter-spacing: normal;
+}
+
+.bolum-basligi h2 {
+  margin: 0 0 0.3rem;
+}
+
+.bolum-basligi p {
+  margin: 0;
+  color: var(--ikincil-metin);
+  font-size: 0.8rem;
+}

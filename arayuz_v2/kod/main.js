@@ -15,10 +15,9 @@ import { hareketlerCiz } from "./ekran/hareketler.js";
 import { urunlerCiz } from "./ekran/finansal-urunler.js";
 import { urunDetayCiz } from "./ekran/urun-detay.js";
 import { bordrolarCiz } from "./ekran/bordrolar.js";
-import { kartAtamaCiz } from "./ekran/kart-atama.js";
 import { kartHareketleriCiz } from "./ekran/kart-hareketleri.js";
 import { kisiBorclariCiz } from "./ekran/kisi-borclari.js";
-import { yukumluluklarCiz } from "./ekran/yukumluluklar.js";
+import { krediCiz } from "./ekran/krediler.js";
 import { mutabakatCiz } from "./ekran/mutabakat.js";
 import { yaklasanOdemelerCiz } from "./ekran/yaklasan-odemeler.js";
 import { anaIcerigeOdaklan, duyur } from "./yardimci/erisilebilirlik.js";
@@ -34,10 +33,9 @@ const GIT_KISAYOLLARI = {
   y: "#/odemeler",
   o: "#/bordrolar",
   t: "#/kart-hareketleri",
-  l: "#/yukumluluklar",
+  r: "#/krediler",
   i: "#/kisi-borclari",
   m: "#/mutabakat",
-  k: "#/kart-atama",
   b: "#/belgeler",
 };
 
@@ -65,14 +63,12 @@ async function yonlendir() {
       await bordrolarCiz(kap);
     } else if (yol.startsWith("#/kart-hareketleri")) {
       await kartHareketleriCiz(kap);
-    } else if (yol.startsWith("#/yukumluluklar")) {
-      await yukumluluklarCiz(kap);
+    } else if (yol.startsWith("#/krediler")) {
+      await krediCiz(kap);
     } else if (yol.startsWith("#/kisi-borclari")) {
       await kisiBorclariCiz(kap);
     } else if (yol.startsWith("#/mutabakat")) {
       await mutabakatCiz(kap);
-    } else if (yol.startsWith("#/kart-atama")) {
-      await kartAtamaCiz(kap);
     } else if (yol.startsWith("#/belgeler")) {
       await belgeMerkeziCiz(kap);
     } else {

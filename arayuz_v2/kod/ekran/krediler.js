@@ -1,5 +1,10 @@
 /**
- * Yukumluluk ekrani.
+ * Krediler ekrani.
+ *
+ * Yukumluluk kaydi bugun yalnizca kredi taksitlerini tasiyor; ekran o
+ * yuzden "Krediler" adiyla duruyor. Tablo adi `yukumluluk` kalmaya
+ * devam eder: sema, kredi disindaki periyodik yukumluluk turlerini de
+ * tanimliyor ve ekran adi ugruna sema adi degistirilmez.
  *
  * `kalan_toplam` saklanmis bir kolondan degil, vadelerden ve
  * ONAYLANMIS odemelerden turetilir. Tutari bilinmeyen vade toplama
@@ -20,23 +25,18 @@ import {
   veriKarti,
 } from "../bilesen/olcu.js";
 
-export async function yukumluluklarCiz(kap) {
+export async function krediCiz(kap) {
   const veri = await getir(UCLAR.yukumluluklar({}));
   kap.textContent = "";
 
   kap.append(
-    girisBlogu(
-      "YÜKÜMLÜLÜK",
-      "Yükümlülükler",
-      "Kalan toplam saklanmış bir kolondan değil, vadelerden ve onaylanmış " +
-        "ödemelerden türetilir.",
-    ),
+    girisBlogu("KREDİ", "Krediler", null),
   );
 
   if (veri.toplam === 0) {
     const bos = document.createElement("p");
     bos.className = "bos-durum";
-    bos.textContent = "Kayıtlı yükümlülük yok.";
+    bos.textContent = "Kayıtlı kredi yok.";
     kap.append(bos);
     return;
   }
@@ -45,7 +45,7 @@ export async function yukumluluklarCiz(kap) {
   const vade = veri.yukumluluklar.reduce((toplam, y) => toplam + y.vade_sayisi, 0);
   kap.append(
     olcuIzgarasi([
-      olcuKarti("Yukumluluk", String(veri.toplam), "bill", null),
+      olcuKarti("Kredi", String(veri.toplam), "finance", null),
       paraOlcusu("Kalan toplam", veri.kalan_genel_toplam, "TRY", "finance", "olumsuz"),
       olcuKarti("Bekleyen vade", String(bekleyen), "calendar", null),
       olcuKarti("Toplam vade", String(vade), "count", null),
@@ -77,14 +77,5 @@ function yukumlulukKarti(yukumluluk) {
     degerSatiri("Son vade", tarihBicimle(yukumluluk.son_vade)),
   );
 
-  if (yukumluluk.bekleyen_vade < yukumluluk.vade_sayisi) {
-    const not = document.createElement("p");
-    not.className = "kapsam-notu";
-    const fark = yukumluluk.vade_sayisi - yukumluluk.bekleyen_vade;
-    not.textContent =
-      `${fark} vade kalan toplama girmiyor: ödenmiş ya da tutarı kaynakta ` +
-      "bulunmayan vadeler toplama katılmaz.";
-    kart.append(not);
-  }
   return kart;
 }

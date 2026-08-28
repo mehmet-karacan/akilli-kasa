@@ -25,7 +25,7 @@ export async function bordrolarCiz(kap) {
     girisBlogu(
       "BORDRO",
       "Bordrolar",
-      "Tarih filtresinin alt sınırı yoktur; 2022 dönemi de listede.",
+      `${veri.toplam} dönem, ${veri.en_eski_donem} - ${veri.en_yeni_donem}`,
     ),
   );
 
@@ -36,12 +36,6 @@ export async function bordrolarCiz(kap) {
     kap.append(bos);
     return;
   }
-
-  const ozet = document.createElement("p");
-  ozet.textContent =
-    `${veri.toplam} donem • ${veri.en_eski_donem} – ${veri.en_yeni_donem} • ` +
-    `net toplam ${paraBicimle(veri.net_toplam)}`;
-  kap.append(ozet);
 
   const detay = document.createElement("div");
   const liste = kartListesi();
@@ -69,7 +63,7 @@ function bordroKarti(bordro, detayKabi) {
 
   kart.append(degerSatiri("Brüt kazanç", paraBicimle(bordro.brut_kazanc, bordro.para_birimi)));
   kart.append(
-    degerSatiri("Ödeme tarihi", bordro.odeme_tarihi ? tarihBicimle(bordro.odeme_tarihi) : "—"),
+    degerSatiri("Ödeme tarihi", bordro.odeme_tarihi ? tarihBicimle(bordro.odeme_tarihi) : "-"),
   );
 
   const dugme = document.createElement("button");
@@ -94,11 +88,6 @@ function detayBolumu(detay) {
   const baslik = document.createElement("h3");
   baslik.textContent = `${AY_ADLARI[detay.donem_ayi - 1]} ${detay.donem_yili} kalemleri`;
   bolum.append(baslik);
-
-  const not = document.createElement("p");
-  not.className = "kapsam-notu";
-  not.textContent = detay.kapsam_notu;
-  bolum.append(not);
 
   const turler = document.createElement("p");
   turler.textContent = Object.entries(detay.kalem_toplamlari)

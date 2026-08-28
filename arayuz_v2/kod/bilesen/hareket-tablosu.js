@@ -77,6 +77,9 @@ function satirOlustur(hareket, kanitAcildi) {
   const tutarHucresi = document.createElement("td");
   tutarHucresi.dataset.baslik = "Tutar";
   tutarHucresi.className = artis ? "sayi yon-artis" : "sayi yon-azalis";
+  // Ham deger, yan ozetin toplayabilmesi icin satirda kalir: bicimlenmis
+  // metni geri cozmek, bicimlemeyi iki yerde tanimlamak olurdu (F-06).
+  tutarHucresi.dataset.tutar = String(ayak.tutar ?? "0");
   tutarHucresi.textContent = paraBicimle(ayak.tutar, ayak.para_birimi);
   satir.append(tutarHucresi);
 
@@ -113,11 +116,11 @@ function hareketHucresi(hareket, ayak, artis) {
 
   const ust = document.createElement("b");
   ust.className = "hareket-basligi";
-  ust.textContent = hareket.aciklama || "—";
+  ust.textContent = hareket.aciklama || "-";
 
   const alt = document.createElement("span");
   alt.className = "hareket-alt";
-  const urun = ayak.urun ? ayak.urun.gorunen_ad : "—";
+  const urun = ayak.urun ? ayak.urun.gorunen_ad : "-";
   alt.textContent = `${tarihMetni(hareket)} • ${urun} • ${yonMetni(ayak.yon)}`;
 
   metin.append(ust, alt);

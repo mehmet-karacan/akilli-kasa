@@ -24,12 +24,7 @@ export async function mutabakatCiz(kap) {
   kap.textContent = "";
 
   kap.append(
-    girisBlogu(
-      "KARAR",
-      "Mutabakat Adayları",
-      "Otomatik onay kapalıdır. Eşik, gerçek skor dağılımı görülmeden " +
-        "seçilemez; her aday tek tek karara bağlanır.",
-    ),
+    girisBlogu("KARAR", "Mutabakat Adayları", null),
   );
 
   kap.append(dagilimBolumu(veri));
@@ -80,7 +75,7 @@ function adayKarti(aday, kap) {
     }
     kart.append(
       degerSatiri(
-        `${etiket}: ${tarihBicimle(taraf.islem_tarihi)} — ${taraf.aciklama || "—"}`,
+        `${etiket}: ${tarihBicimle(taraf.islem_tarihi)} - ${taraf.aciklama || "-"}`,
         paraBicimle(taraf.tutar),
       ),
     );

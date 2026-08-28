@@ -26,7 +26,7 @@ export function tazelikCubuguCiz(tazelik) {
   if (tazelik.en_eski_kanit_tarihi && tazelik.en_yeni_kanit_tarihi) {
     const bas = tarihBicimle(tazelik.en_eski_kanit_tarihi);
     const bit = tarihBicimle(tazelik.en_yeni_kanit_tarihi);
-    parcalar.push(`Kanıt aralığı: ${bas} – ${bit}`);
+    parcalar.push(`Kanıt aralığı: ${bas} - ${bit}`);
   }
   if (tazelik.acik_mutabakat_adayi > 0) {
     parcalar.push(`Açık mutabakat adayı: ${tazelik.acik_mutabakat_adayi}`);

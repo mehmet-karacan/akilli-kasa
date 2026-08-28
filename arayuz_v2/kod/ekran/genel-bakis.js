@@ -28,12 +28,7 @@ export async function genelBakisCiz(kap) {
   const bas = tarihBicimle(veri.donem.baslangic);
   const bit = tarihBicimle(veri.donem.bitis);
   kap.append(
-    girisBlogu(
-      "PANO",
-      "Genel Bakış",
-      `${bas} – ${bit} dönemi. Hesaplanamayan değerler gerekçesiyle ` +
-        "birlikte gösterilir; boş bırakılmaz.",
-    ),
+    girisBlogu("PANO", "Genel Bakış", `${bas} - ${bit}`),
   );
 
   const varlik = veri.varlik_ozeti;
@@ -54,10 +49,8 @@ export async function genelBakisCiz(kap) {
   if (donem.transfer_adayi_sayisi > 0) {
     kap.append(
       kapsamNotu(
-        `Dönem gideri, mutabakatı onaylanmamış ${donem.transfer_adayi_sayisi} transfer ` +
-          `adayını içeriyor (${paraBicimle(donem.transfer_adayi_tutari, donem.para_birimi)}). ` +
-          "Kart borcu ödemesi bir gider değil transferdir; iki ayağı birleştirilene kadar " +
-          "tek yönlü çıkış olarak görünür.",
+        `Dönem giderinde ${donem.transfer_adayi_sayisi} onaylanmamış transfer adayı var: ` +
+          `${paraBicimle(donem.transfer_adayi_tutari, donem.para_birimi)}`,
       ),
     );
   }
@@ -92,10 +85,6 @@ async function icgoruIzgarasi(veri, aralik) {
       UCLAR.aylikAkis({ baslangic: aralik.baslangic, bitis: aralik.bitis }),
     );
     sol.append(akisGrafigiCiz(akis));
-    const not = document.createElement("p");
-    not.className = "kapsam-notu";
-    not.textContent = akis.kapsam_notu;
-    sol.append(not);
   } catch {
     const uyari = document.createElement("p");
     uyari.className = "bos-durum";
@@ -114,8 +103,8 @@ async function icgoruIzgarasi(veri, aralik) {
     degerSatiri("Son içe aktarma", tarihBicimle(tazelik.son_import_zamani)),
     degerSatiri("En eski kanıt", tarihBicimle(tazelik.en_eski_kanit_tarihi)),
     degerSatiri("En yeni kanıt", tarihBicimle(tazelik.en_yeni_kanit_tarihi)),
-    degerSatiri("Açık mutabakat adayı", String(tazelik.acik_mutabakat_adayi ?? "—")),
-    degerSatiri("Kartı belirsiz satır", String(tazelik.kart_belirsiz_satir ?? "—")),
+    degerSatiri("Açık mutabakat adayı", String(tazelik.acik_mutabakat_adayi ?? "-")),
+    degerSatiri("Kartı belirsiz satır", String(tazelik.kart_belirsiz_satir ?? "-")),
   );
 
   izgara.append(sol, sag);

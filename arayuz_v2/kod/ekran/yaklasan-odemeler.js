@@ -42,10 +42,9 @@ export async function yaklasanOdemelerCiz(kap) {
 
   kap.append(
     girisBlogu(
-      "TAKVIM",
+      "TAKVİM",
       "Yaklaşan Ödemeler",
-      `${tarihBicimle(veri.ufuk.baslangic)} – ${tarihBicimle(veri.ufuk.bitis)} ufku. ` +
-        "Tutarı ya da vadesi bilinmeyen yükümlülük gizlenmez.",
+      `${tarihBicimle(veri.ufuk.baslangic)} - ${tarihBicimle(veri.ufuk.bitis)}`,
     ),
   );
 
@@ -102,7 +101,7 @@ function grupKarti(anahtar, vadeler) {
 function vadeSatiri(vade) {
   const tarih = vade.vade_tarihi ? tarihBicimle(vade.vade_tarihi) : "Vade bilinmiyor";
   const kalan = vade.kalan === null ? "Tutar bilinmiyor" : paraBicimle(vade.kalan);
-  const satir = degerSatiri(`${tarih} — ${vade.baslik}`, kalan);
+  const satir = degerSatiri(`${tarih} - ${vade.baslik}`, kalan);
   if (vade.aciklama) {
     satir.append(" ", rozetOlustur(vade.aciklama, "uyari"));
   }

@@ -21,18 +21,14 @@ import { hareketTablosuCiz } from "../bilesen/hareket-tablosu.js";
 import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
-import { girisBlogu } from "../bilesen/olcu.js";
+import { degerSatiri, girisBlogu } from "../bilesen/olcu.js";
+import { paraBicimle, paraTopla } from "../yardimci/bicimleme.js";
 import { donemAraligi } from "../durum/magaza.js";
 
 export async function hareketlerCiz(kap, secenekler = {}) {
   kap.textContent = "";
   kap.append(
-    girisBlogu(
-      "DEFTER",
-      "Hareketler",
-      "Bütün hesap ve kartların tek defteri. Tarih filtresinin alt sınırı " +
-        "yoktur; kanıt 2022'ye kadar gider.",
-    ),
+    girisBlogu("DEFTER", "Hareketler", null),
   );
 
   // Ust cubukta secilen donem buraya VARSAYILAN olarak duser; ekranin
@@ -45,12 +41,19 @@ export async function hareketlerCiz(kap, secenekler = {}) {
     bitis: aralik.bitis,
   };
 
+  const izgara = document.createElement("div");
+  izgara.className = "detay-izgarasi";
+
   const liste = document.createElement("div");
-  kap.append(await filtreCubugu(durum, liste), liste);
-  await sayfaYukle(liste, durum, true);
+  const ozet = document.createElement("section");
+  ozet.className = "kart detay-ozeti";
+  izgara.append(liste, ozet);
+
+  kap.append(await filtreCubugu(durum, liste, ozet), izgara);
+  await sayfaYukle(liste, durum, true, ozet);
 }
 
-async function filtreCubugu(durum, liste) {
+async function filtreCubugu(durum, liste, ozet) {
   const form = document.createElement("form");
   form.className = "filtre-cubugu";
 
@@ -84,7 +87,7 @@ async function filtreCubugu(durum, liste) {
     durum.baslangic = baslangic.value || null;
     durum.bitis = bitis.value || null;
     durum.imlec = null;
-    await sayfaYukle(liste, durum, true);
+    await sayfaYukle(liste, durum, true, ozet);
   });
   return form;
 }
@@ -103,6 +106,41 @@ async function urunSecenekleri() {
   } catch {
     return [];
   }
+}
+
+/**
+ * Yan ozet: V1'in `detail-summary` paneli.
+ *
+ * Toplamlar LISTELENEN satirlardan cikarilir ve baslik bunu soyler;
+ * sayfalama devam ederken butun donemin toplamiymis gibi gosterilseydi
+ * kullanici eksik bir toplama bakardi.
+ */
+function ozetiCiz(ozet, liste) {
+  const satirlar = [...liste.querySelectorAll("tbody tr")];
+  const girisler = [];
+  const cikislar = [];
+  for (const satir of satirlar) {
+    const hucre = satir.querySelector(".sayi");
+    if (!hucre) {
+      continue;
+    }
+    const tutar = hucre.dataset.tutar || "0";
+    (hucre.classList.contains("yon-artis") ? girisler : cikislar).push(tutar);
+  }
+
+  const giris = paraTopla(girisler);
+  const cikis = paraTopla(cikislar);
+  const net = paraTopla([giris, `-${cikis}`]);
+
+  ozet.textContent = "";
+  const baslik = document.createElement("h3");
+  baslik.textContent = `Listelenen ${satirlar.length} hareket`;
+  ozet.append(baslik);
+  ozet.append(
+    degerSatiri("Giriş", paraBicimle(giris)),
+    degerSatiri("Çıkış", paraBicimle(cikis)),
+    degerSatiri("Net", paraBicimle(net)),
+  );
 }
 
 function etiketle(kimlik, metin) {
@@ -124,7 +162,7 @@ function tarihAlani(form, kimlik, metin, deger) {
   return alan;
 }
 
-async function sayfaYukle(liste, durum, ilk) {
+async function sayfaYukle(liste, durum, ilk, ozet) {
   const veri = await getir(
     UCLAR.hareketler({
       cursor: durum.imlec,
@@ -162,6 +200,7 @@ async function sayfaYukle(liste, durum, ilk) {
     }),
   );
   duyur(`${veri.hareketler.length} hareket yüklendi.`);
+  ozetiCiz(ozet, liste);
 
   if (veri.next_cursor) {
     const dugme = document.createElement("button");
@@ -170,7 +209,7 @@ async function sayfaYukle(liste, durum, ilk) {
     dugme.textContent = "Sonraki sayfa";
     dugme.addEventListener("click", async () => {
       durum.imlec = veri.next_cursor;
-      await sayfaYukle(liste, durum, false);
+      await sayfaYukle(liste, durum, false, ozet);
     });
     liste.append(dugme);
   }

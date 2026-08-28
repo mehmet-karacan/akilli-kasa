@@ -13,10 +13,21 @@
 const BINLIK_AYIRACI = ".";
 const ONDALIK_AYIRACI = ",";
 
+/**
+ * Para biriminin EKRANDA gorunen adi.
+ *
+ * Kod ile ad ayni sey degildir: ISO kodu TRY'dir ama para birimi
+ * TL diye anilir ve ekranda oyle yazilmalidir. Diger birimler kendi
+ * kodlariyla gosterilir.
+ */
+export function birimAdi(kod) {
+  return kod === "TRY" ? "TL" : String(kod || "");
+}
+
 /** Para stringini Turkce bicimde goster. Girdi ORNEK: "1234.56". */
 export function paraBicimle(deger, paraBirimi = "TRY") {
   if (deger === null || deger === undefined || deger === "") {
-    return "—";
+    return "-";
   }
   const metin = String(deger);
   const eksi = metin.startsWith("-");
@@ -24,7 +35,7 @@ export function paraBicimle(deger, paraBirimi = "TRY") {
   const [tam, ondalik = "00"] = mutlak.split(".");
   const gruplu = tam.replace(/\B(?=(\d{3})+(?!\d))/g, BINLIK_AYIRACI);
   const isaret = eksi ? "-" : "";
-  const simge = paraBirimi === "TRY" ? " TL" : ` ${paraBirimi}`;
+  const simge = ` ${birimAdi(paraBirimi)}`;
   return `${isaret}${gruplu}${ONDALIK_AYIRACI}${ondalik}${simge}`;
 }
 
@@ -37,7 +48,7 @@ export function paraBicimle(deger, paraBirimi = "TRY") {
  */
 export function oranBicimle(deger) {
   if (deger === null || deger === undefined || deger === "") {
-    return "—";
+    return "-";
   }
   return String(deger).replace(".", ONDALIK_AYIRACI);
 }
@@ -76,7 +87,7 @@ function _kurusaCevir(metin) {
 /** ISO tarihi gg.aa.yyyy olarak goster. */
 export function tarihBicimle(iso) {
   if (!iso) {
-    return "—";
+    return "-";
   }
   const [yil, ay, gun] = String(iso).slice(0, 10).split("-");
   return `${gun}.${ay}.${yil}`;
