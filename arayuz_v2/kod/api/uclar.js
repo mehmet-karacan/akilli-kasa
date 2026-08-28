@@ -10,6 +10,7 @@ export const TABAN = "/api/v2";
 export const UCLAR = {
   dashboard: (sorgu) => yolKur("/dashboard", sorgu),
   aylikAkis: (sorgu) => yolKur("/aylik-akis", sorgu),
+  urunDagilimi: (sorgu) => yolKur("/urun-dagilimi", sorgu),
   hareketler: (sorgu) => yolKur("/hareketler", sorgu),
   hareket: (uuid) => `${TABAN}/hareketler/${encodeURIComponent(uuid)}`,
   urunler: () => `${TABAN}/finansal-urunler`,

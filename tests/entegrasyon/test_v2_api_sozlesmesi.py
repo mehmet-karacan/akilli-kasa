@@ -476,6 +476,55 @@ class TestAylikAkis:
         assert cevap.status_code == 200
 
 
+class TestUrunDagilimi:
+    """Cikis paylari, donem giderinin ayni kaynaktan dagilimidir."""
+
+    DONEM = {"baslangic": "2026-01-01", "bitis": "2026-12-31"}
+
+    def test_paylarin_toplami_donem_giderine_esittir(self, istemci: TestClient) -> None:
+        """Bir pasta diliminin toplami butunu vermelidir.
+
+        Dagilim ayri bir sorgudan beslenir; kurallari (transfer harici,
+        iptal gizli) panodan ayrisirsa dilimler toplandiginda gider
+        tutmaz ve grafik sessizce yanlis bir resim cizer.
+        """
+
+        dagilim = istemci.get(f"{ONEK}/urun-dagilimi", params=self.DONEM).json()
+        pano = istemci.get(
+            f"{ONEK}/dashboard",
+            params={
+                "donem_baslangici": self.DONEM["baslangic"],
+                "donem_bitisi": self.DONEM["bitis"],
+            },
+        ).json()
+
+        toplam = sum((Decimal(pay["tutar"]) for pay in dagilim["paylar"]), Decimal("0"))
+        assert str(toplam) == pano["donem_ozeti"]["donem_gideri"]
+        assert dagilim["toplam"] == pano["donem_ozeti"]["donem_gideri"]
+
+    def test_buyukten_kucuge_siralanir(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/urun-dagilimi", params=self.DONEM).json()
+        tutarlar = [Decimal(pay["tutar"]) for pay in govde["paylar"]]
+        assert tutarlar == sorted(tutarlar, reverse=True)
+
+    def test_iptal_islem_dagilima_girmez(self, istemci: TestClient) -> None:
+        govde = istemci.get(f"{ONEK}/urun-dagilimi", params=self.DONEM).json()
+        assert len(govde["paylar"]) == 1
+        assert govde["paylar"][0]["tutar"] == "250.00"
+
+    def test_islem_sayisi_donem_ozetinde_doner(self, istemci: TestClient) -> None:
+        """V1'in dorduncu KPI'si islem sayisiydi; ozet onu da tasimali."""
+
+        govde = istemci.get(
+            f"{ONEK}/dashboard",
+            params={
+                "donem_baslangici": self.DONEM["baslangic"],
+                "donem_bitisi": self.DONEM["bitis"],
+            },
+        ).json()
+        assert govde["donem_ozeti"]["islem_sayisi"] == 1
+
+
 class TestYaklasanOdemeler:
     """Vade projeksiyonunun API yuzeyi."""
 

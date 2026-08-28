@@ -32,7 +32,7 @@ from akilli_kasa.v2.api.tipler import Donem, Para, V2Sema, VeriTazeligi
 from akilli_kasa.v2.hareket import Islem, IslemAyagi, IslemKaynagi, MutabakatAdayi
 from akilli_kasa.v2.hesap_kaniti import HesapEkstresi
 from akilli_kasa.v2.kart_kaniti import KartEkstresi
-from akilli_kasa.v2.kurum_urun import BankaHesabi, KartHesabi
+from akilli_kasa.v2.kurum_urun import BankaHesabi, FinansalUrun, KartHesabi
 
 router = APIRouter(tags=["dashboard"])
 
@@ -51,6 +51,7 @@ class DonemOzeti(V2Sema):
 
     donem_geliri: Para
     donem_gideri: Para
+    islem_sayisi: int
     para_birimi: str
     transfer_adayi_sayisi: int
     transfer_adayi_tutari: Para
@@ -261,9 +262,24 @@ def _donemi_hesapla(oturum: Session, bas: date, bit: date) -> DonemOzeti:
     )
     aday_tutari = _aday_tutari(oturum, bas, bit)
 
+    islem_sayisi = (
+        oturum.scalar(
+            select(func.count())
+            .select_from(Islem)
+            .where(
+                Islem.durum.not_in(GIZLI_DURUMLAR),
+                Islem.olay_turu != "TRANSFER",
+                Islem.olay_tarihi >= bas,
+                Islem.olay_tarihi <= bit,
+            )
+        )
+        or 0
+    )
+
     return DonemOzeti(
         donem_geliri=toplam("+"),
         donem_gideri=toplam("-"),
+        islem_sayisi=islem_sayisi,
         para_birimi="TRY",
         transfer_adayi_sayisi=aday_sayisi,
         transfer_adayi_tutari=aday_tutari,
@@ -358,6 +374,83 @@ def aylik_akis(
             "yüksek gösterebilir. Etkinin büyüklüğü panoda ölçülür."
         ),
     )
+
+
+class UrunPayi(V2Sema):
+    """Bir urunun donem icindeki cikis payi."""
+
+    urun_uuid: str
+    gorunen_ad: str
+    urun_turu: str
+    tutar: Para
+
+
+class UrunDagilimi(V2Sema):
+    """Cikislarin urun bazinda dagilimi.
+
+    V1'in ayni yerinde KATEGORI dagilimi vardi. Kategori hicbir islemde
+    dolu degil (olculdu: V2'de 0/1011, legacy'de 0/1335), bu yuzden
+    dagilim var olan boyutla -- finansal urunle -- kuruluyor. Olmayan
+    bir siniflandirmayi bos bir grafikle varmis gibi gostermek yerine,
+    gercekten cevaplanabilen soru cevaplaniyor: para hangi hesaptan ve
+    karttan cikti?
+    """
+
+    paylar: tuple[UrunPayi, ...]
+    toplam: Para
+    para_birimi: str
+
+
+@router.get("/urun-dagilimi", response_model=UrunDagilimi)
+def urun_dagilimi(
+    oturum: Annotated[Session, Depends(v2_oturumu)],
+    baslangic: Annotated[date | None, Query()] = None,
+    bitis: Annotated[date | None, Query()] = None,
+) -> UrunDagilimi:
+    """Donem cikislarini urune gore topla, buyukten kucuge dondur."""
+
+    if baslangic and bitis and bitis < baslangic:
+        raise ApiHatasi(
+            HataKodu.GECERSIZ_TARIH_ARALIGI,
+            "Bitis tarihi baslangictan once olamaz.",
+            durum_kodu=400,
+        )
+
+    kosullar = [
+        IslemAyagi.yon == "-",
+        Islem.durum.not_in(GIZLI_DURUMLAR),
+        Islem.olay_turu != "TRANSFER",
+    ]
+    if baslangic:
+        kosullar.append(Islem.olay_tarihi >= baslangic)
+    if bitis:
+        kosullar.append(Islem.olay_tarihi <= bitis)
+
+    sorgu = (
+        select(
+            FinansalUrun.uuid,
+            FinansalUrun.gorunen_ad,
+            FinansalUrun.urun_turu,
+            func.coalesce(func.sum(IslemAyagi.tutar), 0).label("tutar"),
+        )
+        .join(Islem, Islem.id == IslemAyagi.islem_id)
+        .join(FinansalUrun, FinansalUrun.id == IslemAyagi.finansal_urun_id)
+        .where(*kosullar)
+        .group_by(FinansalUrun.uuid, FinansalUrun.gorunen_ad, FinansalUrun.urun_turu)
+        .order_by(func.coalesce(func.sum(IslemAyagi.tutar), 0).desc())
+    )
+
+    paylar = tuple(
+        UrunPayi(
+            urun_uuid=str(uuid_degeri),
+            gorunen_ad=gorunen_ad,
+            urun_turu=urun_turu,
+            tutar=Decimal(str(tutar or 0)),
+        )
+        for uuid_degeri, gorunen_ad, urun_turu, tutar in oturum.execute(sorgu)
+    )
+    toplam = sum((pay.tutar for pay in paylar), Decimal("0"))
+    return UrunDagilimi(paylar=paylar, toplam=toplam, para_birimi="TRY")
 
 
 def _aday_tutari(oturum: Session, bas: date, bit: date) -> Decimal:
