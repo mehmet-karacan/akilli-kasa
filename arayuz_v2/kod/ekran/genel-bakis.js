@@ -18,7 +18,8 @@ import { dagilimListesi, dilimleriHazirla, donutCiz } from "../bilesen/donut.js"
 import { hareketTablosuCiz } from "../bilesen/hareket-tablosu.js";
 import { ikonOlustur } from "../bilesen/ikon.js";
 import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
-import { degerSatiri, olcuIzgarasi, olcuKarti, paraOlcusu } from "../bilesen/olcu.js";
+import { olcuIzgarasi, olcuKarti, paraOlcusu } from "../bilesen/olcu.js";
+import { detayOlcusu } from "../bilesen/modal.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
 import { donemAraligi } from "../durum/magaza.js";
 import { paraBicimle, paraTopla, tarihBicimle } from "../yardimci/bicimleme.js";
@@ -33,6 +34,10 @@ export async function genelBakisCiz(kap) {
   kap.textContent = "";
   kap.append(girisBolumu(veri));
   kap.append(olculer(veri));
+  const bekleyen = bekleyenSeridi(veri);
+  if (bekleyen) {
+    kap.append(bekleyen);
+  }
   kap.append(await icgoruIzgarasi(aralik));
   kap.append(await detayIzgarasi(aralik));
   kap.append(await urunPaneli());
@@ -109,6 +114,41 @@ function fark(donem) {
 
 function farkTonu(donem) {
   return fark(donem).startsWith("-") ? "olumsuz" : "olumlu";
+}
+
+/**
+ * Bekleyen kayit seridi (V1'in `pending-note`'u).
+ *
+ * Onaylanmamis transfer adaylari donem giderini yukseltir. Serit bunu
+ * bir sayiyla soyler ve karar ekranina gotururur; uyari degil OLCUMDUR.
+ */
+function bekleyenSeridi(veri) {
+  const donem = veri.donem_ozeti;
+  const acik = veri.veri_tazeligi ? veri.veri_tazeligi.acik_mutabakat_adayi : 0;
+  if (!donem.transfer_adayi_sayisi && !acik) {
+    return null;
+  }
+
+  const serit = document.createElement("aside");
+  serit.className = "bekleyen-serit";
+
+  const metin = document.createElement("span");
+  metin.textContent =
+    `${donem.transfer_adayi_sayisi} transfer adayı dönem giderinde: ` +
+    paraBicimle(donem.transfer_adayi_tutari, donem.para_birimi);
+
+  const eylemler = document.createElement("div");
+  eylemler.className = "bekleyen-eylemler";
+  const sayi = document.createElement("b");
+  sayi.textContent = `${acik} açık aday`;
+  const bag = document.createElement("a");
+  bag.className = "dugme";
+  bag.href = "#/mutabakat";
+  bag.textContent = "Mutabakata git";
+  eylemler.append(sayi, bag);
+
+  serit.append(metin, eylemler);
+  return serit;
 }
 
 /** V1'in `insight-grid`'i: aylik ritim + paylar. */
@@ -204,6 +244,7 @@ async function sonHareketler(aralik) {
     }
     panel.append(
       hareketTablosuCiz(veri.hareketler, {
+        kaydirilabilir: true,
         baslik: "Dönemin son hareketleri",
         kanitAcildi: async (uuid, tetikleyen) => {
           const detay = await getir(UCLAR.hareket(uuid));
@@ -260,10 +301,14 @@ function kurumKarti(kurum, urunler) {
 
   const hareket = urunler.reduce((toplam, urun) => toplam + urun.hareket_sayisi, 0);
   kart.append(bas);
-  kart.append(
-    degerSatiri("Ürün", String(urunler.length)),
-    degerSatiri("Hareket", String(hareket)),
+
+  const olculer = document.createElement("div");
+  olculer.className = "kurum-olculeri";
+  olculer.append(
+    detayOlcusu({ etiket: "Ürün", deger: String(urunler.length), ikon: "bank" }),
+    detayOlcusu({ etiket: "Hareket", deger: String(hareket), ikon: "count" }),
   );
+  kart.append(olculer);
   return kart;
 }
 

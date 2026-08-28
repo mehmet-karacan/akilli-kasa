@@ -94,7 +94,10 @@ function kurumGrubu(kurum, urunler, urunSecildi) {
 
 function urunKarti(urun, urunSecildi) {
   const kart = document.createElement("section");
-  kart.className = "urun-karti";
+  // V1'de kredi karti urunu KOYU bir kart yuzeyinde durur; fiziksel
+  // karta benzemesi, listede aranan seyi hizli buldurur.
+  const kartMi = urun.urun_turu.startsWith("KART");
+  kart.className = kartMi ? "urun-karti kart-urunu" : "urun-karti";
 
   const bas = document.createElement("div");
   bas.className = "urun-karti-basi";

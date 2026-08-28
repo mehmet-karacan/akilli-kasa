@@ -21,7 +21,8 @@ import { hareketTablosuCiz } from "../bilesen/hareket-tablosu.js";
 import { kanitPaneliniAc } from "../bilesen/kanit-paneli.js";
 import { tazelikCubuguCiz } from "../bilesen/tazelik-cubugu.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
-import { degerSatiri, girisBlogu } from "../bilesen/olcu.js";
+import { girisBlogu } from "../bilesen/olcu.js";
+import { detayOlcusu } from "../bilesen/modal.js";
 import { paraBicimle, paraTopla } from "../yardimci/bicimleme.js";
 import { donemAraligi } from "../durum/magaza.js";
 
@@ -137,9 +138,9 @@ function ozetiCiz(ozet, liste) {
   baslik.textContent = `Listelenen ${satirlar.length} hareket`;
   ozet.append(baslik);
   ozet.append(
-    degerSatiri("Giriş", paraBicimle(giris)),
-    degerSatiri("Çıkış", paraBicimle(cikis)),
-    degerSatiri("Net", paraBicimle(net)),
+    detayOlcusu({ etiket: "Giriş", deger: paraBicimle(giris), ikon: "income", ton: "olumlu" }),
+    detayOlcusu({ etiket: "Çıkış", deger: paraBicimle(cikis), ikon: "expense", ton: "olumsuz" }),
+    detayOlcusu({ etiket: "Net", deger: paraBicimle(net), ikon: "finance", ton: null }),
   );
 }
 

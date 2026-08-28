@@ -21,9 +21,9 @@ import { kaynakNiteligiRozeti } from "./kalite-rozeti.js";
 
 const BASLIKLAR = ["Hareket", "Tutar", "Kanıt"];
 
-export function hareketTablosuCiz(hareketler, { baslik, kanitAcildi }) {
+export function hareketTablosuCiz(hareketler, { baslik, kanitAcildi, kaydirilabilir }) {
   const kap = document.createElement("div");
-  kap.className = "tablo-kabi";
+  kap.className = kaydirilabilir ? "tablo-kabi kaydirilabilir" : "tablo-kabi";
 
   const tablo = document.createElement("table");
   tablo.className = "hareket-tablosu";

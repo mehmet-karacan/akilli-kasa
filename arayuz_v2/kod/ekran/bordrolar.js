@@ -11,6 +11,7 @@ import { UCLAR } from "../api/uclar.js";
 import { paraBicimle, tarihBicimle } from "../yardimci/bicimleme.js";
 import { duyur } from "../yardimci/erisilebilirlik.js";
 import { degerSatiri, girisBlogu, kartListesi, veriKarti } from "../bilesen/olcu.js";
+import { modalAc, modalOzeti } from "../bilesen/modal.js";
 
 const AY_ADLARI = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
@@ -72,31 +73,41 @@ function bordroKarti(bordro, detayKabi) {
   dugme.textContent = "Kalemler";
   dugme.addEventListener("click", async () => {
     const detay = await getir(UCLAR.bordro(bordro.uuid));
-    detayKabi.textContent = "";
-    detayKabi.append(detayBolumu(detay));
+    modalAc({
+      baslik: `${AY_ADLARI[detay.donem_ayi - 1]} ${detay.donem_yili}`,
+      altBaslik: `${detay.kalemler.length} kalem`,
+      tetikleyen: dugme,
+      govdeCiz: (govde) => govde.append(detayBolumu(detay)),
+    });
     duyur(`${detay.kalemler.length} bordro kalemi yüklendi.`);
-    detayKabi.scrollIntoView({ block: "nearest" });
   });
   kart.append(dugme);
   return kart;
 }
 
+/**
+ * Bordro kalemleri: V1'in `payroll-sections`'i.
+ *
+ * Ustte kalem turlerinin toplamlari olcu bloklari olarak, altta tam
+ * liste. V1 de bunu modal govdesinde boyle gosterir.
+ */
 function detayBolumu(detay) {
-  const bolum = document.createElement("section");
-  bolum.className = "kart";
+  const bolum = document.createElement("div");
 
-  const baslik = document.createElement("h3");
-  baslik.textContent = `${AY_ADLARI[detay.donem_ayi - 1]} ${detay.donem_yili} kalemleri`;
-  bolum.append(baslik);
-
-  const turler = document.createElement("p");
-  turler.textContent = Object.entries(detay.kalem_toplamlari)
-    .map(([tur, tutar]) => `${tur.replace(/_/g, " ")}: ${paraBicimle(tutar)}`)
-    .join("  •  ");
-  bolum.append(turler);
+  bolum.append(
+    modalOzeti(
+      Object.entries(detay.kalem_toplamlari).map(([tur, tutar]) => ({
+        etiket: tur.replace(/_/g, " "),
+        deger: tutar,
+        paraBirimi: "TRY",
+        ikon: tur.includes("KESINTI") ? "deduction" : "payroll",
+        ton: tur.includes("KESINTI") ? "olumsuz" : "olumlu",
+      })),
+    ),
+  );
 
   const kabi = document.createElement("div");
-  kabi.className = "tablo-kabi";
+  kabi.className = "tablo-kabi kaydirilabilir";
   const tablo = document.createElement("table");
 
   const yazi = document.createElement("caption");

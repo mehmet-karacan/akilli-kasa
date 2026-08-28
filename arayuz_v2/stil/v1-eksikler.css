@@ -1,0 +1,254 @@
+/* V1'de olup V2'de eksik kalan bilesenler.
+
+   Karsilik matrisindeki 38 "EKSIK" maddesi burada kapatilir:
+   modal ailesi, hesap kartlari, bordro kirilimi, detay olculeri,
+   bekleyen uyarisi, kart yuzeyi ve kaydirilabilir listeler. */
+
+/* --- Modal ailesi (V1: modal, modal-head, modal-body, modal-close) --- */
+.genel-modal {
+  width: min(760px, calc(100% - 2rem));
+  max-height: min(82vh, 780px);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--yuzey);
+  color: var(--metin);
+  box-shadow: 0 34px 90px rgb(15 29 53 / 40%);
+}
+
+.genel-modal::backdrop {
+  background: rgb(19 33 59 / 60%);
+  backdrop-filter: blur(7px);
+}
+
+.modal-basi {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding: 1.3rem 1.3rem 1rem;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+.modal-basi h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.modal-basi p {
+  margin: 0.35rem 0 0;
+  color: var(--ikincil-metin);
+  font-size: 0.72rem;
+}
+
+.modal-kapat {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border: 1px solid var(--cizgi);
+  border-radius: 13px;
+  color: var(--metin);
+  background: var(--yuzey);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.modal-govdesi {
+  padding: 1.1rem 1.3rem 1.4rem;
+  max-height: calc(82vh - 100px);
+  overflow: auto;
+}
+
+/* --- Modal ozeti (V1: modal-summary, modal-stat) --- */
+.modal-ozeti {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.modal-olcusu {
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 14px;
+  background: var(--zemin);
+}
+
+.modal-olcusu span {
+  display: block;
+  color: var(--ikincil-metin);
+  font-size: 0.62rem;
+}
+
+.modal-olcusu strong {
+  display: block;
+  margin-top: 0.25rem;
+  font: 650 0.95rem/1.2 var(--tek-aralik);
+}
+
+.modal-olcu-simgesi {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 0.5rem;
+  border-radius: 9px;
+  color: var(--mavi);
+  background: var(--mavi-yumusak);
+}
+
+.modal-olcusu.olumlu strong {
+  color: var(--yesil);
+}
+
+.modal-olcusu.olumsuz strong {
+  color: var(--mercan);
+}
+
+/* --- Detay olcusu (V1: detail-stat, detail-stat-icon) --- */
+.detay-olcusu {
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--cizgi);
+  border-radius: 14px;
+  background: var(--yuzey);
+  box-shadow: var(--golge-kart);
+}
+
+.detay-olcu-basi {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ikincil-metin);
+  font: 700 0.66rem/1.2 var(--govde-yazi);
+}
+
+.detay-olcu-simgesi {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 9px;
+  color: var(--mavi);
+  background: var(--mavi-yumusak);
+}
+
+.detay-olcusu strong {
+  display: block;
+  margin-top: 0.5rem;
+  font: 650 1rem/1.2 var(--tek-aralik);
+}
+
+.detay-olcusu.olumlu .detay-olcu-simgesi {
+  color: var(--yesil);
+  background: var(--yesil-yumusak);
+}
+
+.detay-olcusu.olumsuz .detay-olcu-simgesi {
+  color: var(--mercan);
+  background: var(--mercan-yumusak);
+}
+
+/* --- Bekleyen uyarisi (V1: pending-note) --- */
+.bekleyen-serit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--altin);
+  border-radius: 14px;
+  background: var(--uyari-zemin);
+  color: var(--uyari-metin);
+  font-size: 0.78rem;
+}
+
+.bekleyen-eylemler {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  flex: 0 0 auto;
+}
+
+/* --- Kart yuzeyi (V1: card-product, credit-product) --- */
+.urun-karti.kart-urunu {
+  color: #eef3ff;
+  background: linear-gradient(140deg, #1d2b45 0%, #27406b 100%);
+  border-color: #2f4468;
+}
+
+.urun-karti.kart-urunu .urun-turu,
+.urun-karti.kart-urunu .urun-olcusu span {
+  color: #b7c7e2;
+}
+
+.urun-karti.kart-urunu .urun-olcusu {
+  border-color: rgb(255 255 255 / 14%);
+}
+
+.urun-karti.kart-urunu .dugme {
+  color: #0d1728;
+  background: #d7e3f7;
+}
+
+/* --- Kaydirilabilir liste (V1: rich-list, scrollable) --- */
+.kaydirilabilir {
+  max-height: clamp(320px, 52vh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* --- Kurum olculeri (V1: institution-metrics) --- */
+.kurum-olculeri {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+
+/* --- Bakiye cizgisi (V1: balance-line) --- */
+.bakiye-cizgisi {
+  height: 6px;
+  margin-top: 0.6rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--cizgi);
+}
+
+.bakiye-cizgisi i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mercan);
+}
+
+/* --- Ek tonlar (V1: tone-gold, tone-violet) --- */
+.ton-altin {
+  color: var(--altin);
+}
+
+.ton-mor {
+  color: var(--mor);
+}
+
+@media (max-width: 640px) {
+  .genel-modal {
+    width: 100%;
+    max-width: none;
+    max-height: 90vh;
+    margin: auto auto 0;
+    border-radius: 24px 24px 0 0;
+  }
+
+  .modal-govdesi {
+    max-height: calc(90vh - 100px);
+  }
+
+  .bekleyen-serit {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
